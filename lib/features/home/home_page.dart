@@ -1180,13 +1180,32 @@ class HomePage extends StatelessWidget {
                             color: p.neutralGlyph,
                           ),
                         ),
-                        title: Text(
-                          device.formattedName,
-                          style: TextStyle(
-                            fontSize: 15,
-                            fontWeight: FontWeight.w600,
-                            color: p.ink,
-                          ),
+                        title: Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                device.formattedName,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.w600,
+                                  color: p.ink,
+                                ),
+                              ),
+                            ),
+                            if (controller.defaultDeviceId.value == device.id)
+                              Padding(
+                                padding: const EdgeInsets.only(left: 6),
+                                child: Text(
+                                  '默认设备',
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    color: p.brandInk,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ),
+                          ],
                         ),
                         subtitle: Text(
                           device.note?.isNotEmpty == true
@@ -1194,14 +1213,41 @@ class HomePage extends StatelessWidget {
                               : 'ID: ${device.id}',
                           style: TextStyle(fontSize: 13, color: p.inkSecondary),
                         ),
-                        trailing: IconButton(
-                          icon: Icon(
-                            Ionicons.trash_outline,
-                            color: p.destructive,
-                          ),
-                          onPressed: () {
-                            _showDeleteConfirm(context, controller, device);
-                          },
+                        trailing: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.end,
+                          children: [
+                            Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                TextButton(
+                                  onPressed: () async {
+                                    if (controller.defaultDeviceId.value ==
+                                        device.id) {
+                                      await controller.clearDefaultDevice();
+                                    } else {
+                                      await controller.setDefaultDevice(device);
+                                    }
+                                  },
+                                  child: Text(
+                                    controller.defaultDeviceId.value == device.id
+                                        ? '取消默认'
+                                        : '设为默认',
+                                  ),
+                                ),
+                                IconButton(
+                                  tooltip: '删除设备',
+                                  icon: Icon(
+                                    Ionicons.trash_outline,
+                                    color: p.destructive,
+                                  ),
+                                  onPressed: () {
+                                    _showDeleteConfirm(context, controller, device);
+                                  },
+                                ),
+                              ],
+                            ),
+                          ],
                         ),
                       );
                     },

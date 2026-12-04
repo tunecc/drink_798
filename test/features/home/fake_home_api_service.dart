@@ -224,6 +224,23 @@ class FakeHomeApiService extends DrinkApiService {
   }
 }
 
+/// 设备列表按调用次序返回不同顺序的替身，用于验证刷新按 ID 保留选择。
+class ReorderingDeviceListApiService extends FakeHomeApiService {
+  ReorderingDeviceListApiService({required this.responses, this.gate})
+    : super(devices: responses.first);
+
+  final List<List<Map<String, dynamic>>> responses;
+  final Completer<void>? gate;
+
+  @override
+  Future<List<Map<String, dynamic>>> getDeviceList() async {
+    deviceListCalls++;
+    final index = deviceListCalls - 1;
+    if (gate != null && deviceListCalls > 1) await gate!.future;
+    return responses[index < responses.length ? index : responses.length - 1];
+  }
+}
+
 /// 设备列表请求一直挂起的替身，用于断言加载中状态。
 ///
 /// 用 Completer 而不是 Future.delayed：测试收尾时不能留下 pending Timer。

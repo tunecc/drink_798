@@ -404,6 +404,685 @@ void main() {
     });
   });
 
+
+  group('device selection preferences', () {
+    testWidgets('restores the explicit default before the last selection', (
+      tester,
+    ) async {
+      SharedPreferences.setMockInitialValues({
+        'default_device_id': '102',
+        'last_selected_device_id': '101',
+      });
+
+      await pumpHomePage(tester);
+
+      expect(Get.find<HomeController>().currentDevice!.id, '102');
+    });
+
+    testWidgets('restores the last selected device when no default exists', (
+      tester,
+    ) async {
+      SharedPreferences.setMockInitialValues({
+        'last_selected_device_id': '102',
+      });
+
+      await pumpHomePage(tester);
+
+      expect(Get.find<HomeController>().currentDevice!.id, '102');
+    });
+
+    testWidgets('falls back to the first device in the saved order', (
+      tester,
+    ) async {
+      SharedPreferences.setMockInitialValues({
+        'device_order': ['102', '101'],
+      });
+
+      await pumpHomePage(tester);
+
+      expect(Get.find<HomeController>().currentDevice!.id, '102');
+    });
+
+    testWidgets('keeps saved IDs while the device response is empty', (
+      tester,
+    ) async {
+      SharedPreferences.setMockInitialValues({
+        'default_device_id': '102',
+        'last_selected_device_id': '101',
+      });
+
+      await pumpHomePage(tester, devices: const []);
+      final prefs = await SharedPreferences.getInstance();
+
+      expect(prefs.getString('default_device_id'), '102');
+      expect(prefs.getString('last_selected_device_id'), '101');
+    });
+
+    testWidgets('clears saved IDs that are absent from a non-empty response', (
+      tester,
+    ) async {
+      SharedPreferences.setMockInitialValues({
+        'default_device_id': '999',
+        'last_selected_device_id': '998',
+      });
+
+      await pumpHomePage(tester);
+      final controller = Get.find<HomeController>();
+      final prefs = await SharedPreferences.getInstance();
+
+      expect(controller.currentDevice!.id, '101');
+      expect(prefs.getString('default_device_id'), isNull);
+      expect(prefs.getString('last_selected_device_id'), isNull);
+    });
+
+    testWidgets('persists the selected device ID', (tester) async {
+      await pumpHomePage(tester);
+      final controller = Get.find<HomeController>();
+
+      await controller.selectDevice(1);
+      await tester.pump();
+      final prefs = await SharedPreferences.getInstance();
+
+      expect(prefs.getString('last_selected_device_id'), '102');
+    });
+
+    testWidgets(
+      'refresh keeps the active drinking device ahead of the saved default',
+      (tester) async {
+        SharedPreferences.setMockInitialValues({
+          'default_device_id': '102',
+        });
+        final controller = HomeController(
+          apiService: FakeHomeApiService(),
+        );
+        controller.deviceList.value = [
+          DeviceModel(id: '101', name: '1栋101'),
+          DeviceModel(id: '102', name: '1栋102'),
+        ];
+        controller.selectedDeviceIndex.value = 0;
+        controller.isDrinking.value = true;
+
+        await controller.loadDevices();
+        final prefs = await SharedPreferences.getInstance();
+
+        expect(controller.currentDevice!.id, '101');
+        expect(prefs.getString('default_device_id'), '102');
+      },
+    );
+
+    testWidgets(
+      'refresh keeps the active device ahead of a stale recent selection while drinking',
+      (tester) async {
+        SharedPreferences.setMockInitialValues({
+          'last_selected_device_id': '101',
+        });
+        final controller = HomeController(
+          apiService: FakeHomeApiService(),
+        );
+        controller.deviceList.value = [
+          DeviceModel(id: '101', name: '1栋101'),
+          DeviceModel(id: '102', name: '1栋102'),
+        ];
+        controller.selectedDeviceIndex.value = 1;
+        controller.isDrinking.value = true;
+
+        await controller.loadDevices();
+
+        expect(controller.currentDevice!.id, '102');
+      },
+    );
+
+    testWidgets(
+      'failed recent-selection persistence keeps the previous remembered ID',
+      (tester) async {
+        SharedPreferences.setMockInitialValues({
+          'last_selected_device_id': '101',
+        });
+        final controller = HomeController(
+          apiService: FakeHomeApiService(),
+          setPreference: (key, value) async => false,
+        );
+        controller.deviceList.value = [
+          DeviceModel(id: '101', name: '1栋101'),
+          DeviceModel(id: '102', name: '1栋102'),
+        ];
+        controller.selectedDeviceIndex.value = 0;
+
+        await controller.selectDevice(1);
+
+        final prefs = await SharedPreferences.getInstance();
+        expect(controller.currentDevice!.id, '101');
+        expect(prefs.getString('last_selected_device_id'), '101');
+      },
+    );
+
+    testWidgets(
+      'a refresh does not clear the newest selection after an older cleanup',
+      (tester) async {
+        final removeGate = Completer<bool>();
+        var removeCalls = 0;
+        String? removedKey;
+        final prefs = await SharedPreferences.getInstance();
+        final api = FakeHomeApiService();
+        final controller = HomeController(
+          apiService: api,
+          removePreference: (key) async {
+            removeCalls++;
+            removedKey = key;
+            await removeGate.future;
+            await prefs.remove(key);
+            return true;
+          },
+        );
+        controller.deviceList.value = [
+          DeviceModel(id: '101', name: '1栋101'),
+          DeviceModel(id: '102', name: '1栋102'),
+        ];
+        controller.selectedDeviceIndex.value = 0;
+        await controller
+            .loadDevices(); // Initialize preferences before starting the race.
+        await prefs.setString('last_selected_device_id', '999');
+
+        final refresh = controller.loadDevices();
+        for (var i = 0; i < 10 && removeCalls == 0; i++) {
+          await tester.pump();
+        }
+        expect(removeCalls, 1);
+        expect(removedKey, 'last_selected_device_id');
+
+        final selection = controller.selectDevice(1);
+        removeGate.complete(true);
+        await Future.wait([selection, refresh]);
+
+        expect(controller.currentDevice!.id, '102');
+        expect(prefs.getString('last_selected_device_id'), '102');
+      },
+    );
+
+    testWidgets(
+      'preserves the current device by ID when refresh order changes',
+      (tester) async {
+        final api = ReorderingDeviceListApiService(
+          responses: const [
+            [
+              {'id': '101', 'name': '1栋101'},
+              {'id': '102', 'name': '1栋102'},
+            ],
+            [
+              {'id': '102', 'name': '1栋102'},
+              {'id': '101', 'name': '1栋101'},
+            ],
+          ],
+        );
+        await pumpHomePage(tester, api: api);
+        final controller = Get.find<HomeController>();
+        await controller.selectDevice(1);
+        await controller.loadDevices();
+
+        expect(controller.currentDevice!.id, '102');
+      },
+    );
+
+    testWidgets('a newer selection wins over a valid default during cleanup', (
+      tester,
+    ) async {
+      SharedPreferences.setMockInitialValues({
+        'default_device_id': '101',
+        'last_selected_device_id': '999',
+      });
+      final removeGate = Completer<bool>();
+      final controller = HomeController(
+        apiService: FakeHomeApiService(),
+        removePreference: (key) async {
+          await removeGate.future;
+          final prefs = await SharedPreferences.getInstance();
+          await prefs.remove(key);
+          return true;
+        },
+      );
+      controller.deviceList.value = [
+        DeviceModel(id: '101', name: '1栋101'),
+        DeviceModel(id: '102', name: '1栋102'),
+      ];
+      controller.selectedDeviceIndex.value = 0;
+
+      final refresh = controller.loadDevices();
+      await tester.pump();
+      final selection = controller.selectDevice(1);
+      removeGate.complete(true);
+      await Future.wait([selection, refresh]);
+
+      expect(controller.currentDevice!.id, '102');
+      final prefs = await SharedPreferences.getInstance();
+      expect(prefs.getString('last_selected_device_id'), '102');
+    });
+
+    testWidgets(
+      'a second selection wins while the resolver persists the first one',
+      (tester) async {
+        SharedPreferences.setMockInitialValues({
+          'default_device_id': '101',
+          'last_selected_device_id': '999',
+        });
+        final removeGate = Completer<bool>();
+        final secondWriteGate = Completer<bool>();
+        late HomeController controller;
+        Future<void>? secondSelection;
+        var lastSelectionWrites = 0;
+        var startedSecondSelection = false;
+        final api = FakeHomeApiService();
+        controller = HomeController(
+          apiService: api,
+          removePreference: (key) async {
+            await removeGate.future;
+            final prefs = await SharedPreferences.getInstance();
+            await prefs.remove(key);
+            return true;
+          },
+          setPreference: (key, value) async {
+            final prefs = await SharedPreferences.getInstance();
+            if (key == 'last_selected_device_id' && value == '102') {
+              lastSelectionWrites++;
+              if (lastSelectionWrites == 2) {
+                startedSecondSelection = true;
+                secondSelection = controller.selectDevice(0);
+                await secondWriteGate.future;
+              }
+            }
+            return prefs.setString(key, value);
+          },
+        );
+        controller.deviceList.value = [
+          DeviceModel(id: '101', name: '1栋101'),
+          DeviceModel(id: '102', name: '1栋102'),
+        ];
+        controller.selectedDeviceIndex.value = 0;
+
+        final refresh = controller.loadDevices();
+        await tester.pump();
+        final firstSelection = controller.selectDevice(1);
+        removeGate.complete(true);
+        for (var i = 0; i < 10 && !startedSecondSelection; i++) {
+          await tester.pump();
+        }
+        expect(startedSecondSelection, isTrue);
+        secondWriteGate.complete(true);
+        await Future.wait([firstSelection, refresh, secondSelection!]);
+
+        expect(controller.currentDevice!.id, '101');
+        final prefs = await SharedPreferences.getInstance();
+        expect(prefs.getString('last_selected_device_id'), '101');
+      },
+    );
+
+    testWidgets(
+      'does not resurrect a selection cleared by a temporary absence',
+      (tester) async {
+        final api = ReorderingDeviceListApiService(
+          responses: const [
+            [
+              {'id': '101', 'name': '1栋101'},
+              {'id': '102', 'name': '1栋102'},
+            ],
+            [
+              {'id': '101', 'name': '1栋101'},
+            ],
+            [
+              {'id': '101', 'name': '1栋101'},
+              {'id': '102', 'name': '1栋102'},
+            ],
+          ],
+        );
+        await pumpHomePage(tester, api: api);
+        final controller = Get.find<HomeController>();
+        await controller.selectDevice(1);
+        await controller.loadDevices();
+        expect(controller.currentDevice!.id, '101');
+
+        await controller.loadDevices();
+        final prefs = await SharedPreferences.getInstance();
+        expect(controller.currentDevice!.id, '101');
+        expect(prefs.getString('last_selected_device_id'), isNull);
+      },
+    );
+
+    testWidgets(
+      'default actions do not switch the active device while drinking',
+      (tester) async {
+        final controller = HomeController(apiService: FakeHomeApiService());
+        controller.deviceList.value = [
+          DeviceModel(id: '101', name: '1栋101'),
+          DeviceModel(id: '102', name: '1栋102'),
+        ];
+        controller.selectedDeviceIndex.value = 0;
+        controller.isDrinking.value = true;
+
+        await controller.setDefaultDevice(
+          DeviceModel(id: '102', name: '1栋102'),
+        );
+        await controller.clearDefaultDevice();
+
+        expect(controller.currentDevice!.id, '101');
+        expect(controller.defaultDeviceId.value, isNull);
+      },
+    );
+
+    testWidgets(
+      'clearing default restores recent selection before prefs initialization',
+      (tester) async {
+        SharedPreferences.setMockInitialValues({
+          'default_device_id': '101',
+          'last_selected_device_id': '102',
+        });
+        final controller = HomeController(apiService: FakeHomeApiService());
+        controller.deviceList.value = [
+          DeviceModel(id: '101', name: '1栋101'),
+          DeviceModel(id: '102', name: '1栋102'),
+        ];
+        controller.selectedDeviceIndex.value = 0;
+        controller.defaultDeviceId.value = '101';
+
+        await controller.clearDefaultDevice();
+
+        expect(controller.currentDevice!.id, '102');
+      },
+    );
+
+    testWidgets(
+      'failed default persistence restores the previous selection',
+      (tester) async {
+        SharedPreferences.setMockInitialValues({'default_device_id': '101'});
+        final controller = HomeController(
+          apiService: FakeHomeApiService(),
+          setPreference: (key, value) async => false,
+        );
+        controller.deviceList.value = [
+          DeviceModel(id: '101', name: '1栋101'),
+          DeviceModel(id: '102', name: '1栋102'),
+        ];
+        controller.selectedDeviceIndex.value = 0;
+        controller.defaultDeviceId.value = '101';
+
+        await controller.setDefaultDevice(
+          DeviceModel(id: '102', name: '1栋102'),
+        );
+
+        expect(controller.defaultDeviceId.value, '101');
+        expect(controller.currentDevice!.id, '101');
+      },
+    );
+
+    testWidgets(
+      'failed default removal restores the previous default selection',
+      (tester) async {
+        SharedPreferences.setMockInitialValues({'default_device_id': '101'});
+        final controller = HomeController(
+          apiService: FakeHomeApiService(),
+          removePreference: (key) async => false,
+        );
+        controller.deviceList.value = [
+          DeviceModel(id: '101', name: '1栋101'),
+          DeviceModel(id: '102', name: '1栋102'),
+        ];
+        controller.selectedDeviceIndex.value = 0;
+        controller.defaultDeviceId.value = '101';
+
+        await controller.clearDefaultDevice();
+
+        expect(controller.defaultDeviceId.value, '101');
+        expect(controller.currentDevice!.id, '101');
+      },
+    );
+
+    testWidgets(
+      'does not delete the active device while drinking',
+      (tester) async {
+        final api = FakeHomeApiService();
+        final controller = HomeController(apiService: api);
+        controller.deviceList.value = [
+          DeviceModel(id: '101', name: '1栋101'),
+          DeviceModel(id: '102', name: '1栋102'),
+        ];
+        controller.selectedDeviceIndex.value = 0;
+        controller.isDrinking.value = true;
+
+        await controller.removeDevice(
+          DeviceModel(id: '101', name: '1栋101'),
+        );
+
+        expect(api.toggleCalls, 0);
+        expect(controller.currentDevice!.id, '101');
+      },
+    );
+
+    testWidgets(
+      'deleting an old recent device preserves the current default',
+      (tester) async {
+        SharedPreferences.setMockInitialValues({
+          'last_selected_device_id': '101',
+          'default_device_id': '103',
+        });
+        final controller = HomeController(
+          apiService: FakeHomeApiService(
+            devices: const [
+              {'id': '101', 'name': '1栋101'},
+              {'id': '102', 'name': '1栋102'},
+              {'id': '103', 'name': '1栋103'},
+            ],
+          ),
+        );
+        controller.deviceList.value = [
+          DeviceModel(id: '101', name: '1栋101'),
+          DeviceModel(id: '102', name: '1栋102'),
+          DeviceModel(id: '103', name: '1栋103'),
+        ];
+        controller.selectedDeviceIndex.value = 2;
+        controller.defaultDeviceId.value = '103';
+        await controller.selectDevice(0);
+        await controller.setDefaultDevice(
+          DeviceModel(id: '103', name: '1栋103'),
+        );
+
+        await tester.pumpWidget(const GetMaterialApp(home: SizedBox.shrink()));
+        await tester.pump();
+        await controller.removeDevice(
+          DeviceModel(id: '101', name: '1栋101'),
+        );
+
+        expect(controller.currentDevice!.id, '103');
+        await dismissSnack(tester);
+      },
+    );
+
+    testWidgets(
+      'a newer default wins over a resolver reading an older preference',
+      (tester) async {
+        SharedPreferences.setMockInitialValues({'default_device_id': '101'});
+        final writeGate = Completer<bool>();
+        var writeStarted = false;
+        final prefs = await SharedPreferences.getInstance();
+        final controller = HomeController(
+          apiService: FakeHomeApiService(),
+          setPreference: (key, value) async {
+            if (key == 'default_device_id' && value == '102') {
+              writeStarted = true;
+              await writeGate.future;
+            }
+            return prefs.setString(key, value);
+          },
+        );
+        controller.deviceList.value = [
+          DeviceModel(id: '101', name: '1栋101'),
+          DeviceModel(id: '102', name: '1栋102'),
+        ];
+        controller.selectedDeviceIndex.value = 0;
+
+        final setting = controller.setDefaultDevice(
+          DeviceModel(id: '102', name: '1栋102'),
+        );
+        for (var i = 0; i < 10 && !writeStarted; i++) {
+          await tester.pump();
+        }
+        expect(writeStarted, isTrue);
+
+        final refresh = controller.loadDevices();
+        await tester.pump();
+        writeGate.complete(true);
+        await Future.wait([setting, refresh]);
+
+        expect(controller.defaultDeviceId.value, '102');
+        expect(controller.currentDevice!.id, '102');
+      },
+    );
+
+    testWidgets(
+      'does not resurrect a deleted device from an in-flight refresh',
+      (tester) async {
+        final refreshGate = Completer<void>();
+        final api = ReorderingDeviceListApiService(
+          gate: refreshGate,
+          responses: const [
+            [
+              {'id': '101', 'name': '1栋101'},
+              {'id': '102', 'name': '1栋102'},
+            ],
+            [
+              {'id': '101', 'name': '1栋101'},
+              {'id': '102', 'name': '1栋102'},
+            ],
+          ],
+        );
+        await pumpHomePage(tester, api: api);
+        final controller = Get.find<HomeController>();
+
+        final refresh = controller.loadDevices();
+        for (var i = 0; i < 10 && api.deviceListCalls < 2; i++) {
+          await tester.pump();
+        }
+        await controller.removeDevice(DeviceModel(id: '101', name: '1栋101'));
+        refreshGate.complete();
+        await refresh;
+
+        expect(controller.deviceList.map((device) => device.id), ['102']);
+        await dismissSnack(tester);
+      },
+    );
+
+    testWidgets(
+      'preserves a newer default made during deletion cleanup',
+      (tester) async {
+        final cleanupGate = Completer<bool>();
+        final controller = HomeController(
+          apiService: FakeHomeApiService(
+            devices: const [
+              {'id': '101', 'name': '1栋101'},
+              {'id': '102', 'name': '1栋102'},
+              {'id': '103', 'name': '1栋103'},
+            ],
+          ),
+          removePreference: (key) async {
+            await cleanupGate.future;
+            return true;
+          },
+        );
+        controller.deviceList.value = [
+          DeviceModel(id: '101', name: '1栋101'),
+          DeviceModel(id: '102', name: '1栋102'),
+          DeviceModel(id: '103', name: '1栋103'),
+        ];
+        controller.selectedDeviceIndex.value = 0;
+        await controller.selectDevice(0);
+        await tester.pumpWidget(const GetMaterialApp(home: SizedBox.shrink()));
+        await tester.pump();
+
+        final deletion = controller.removeDevice(
+          DeviceModel(id: '101', name: '1栋101'),
+        );
+        await tester.pump();
+        final setting = controller.setDefaultDevice(
+          DeviceModel(id: '103', name: '1栋103'),
+        );
+        cleanupGate.complete(true);
+        await Future.wait([deletion, setting]);
+
+        expect(controller.currentDevice!.id, '103');
+        await dismissSnack(tester);
+      },
+    );
+
+    testWidgets('preserves a newer selection made during deletion cleanup', (
+      tester,
+    ) async {
+      SharedPreferences.setMockInitialValues({
+        'last_selected_device_id': '101',
+      });
+      final cleanupGate = Completer<bool>();
+      var cleanupStarted = false;
+      final prefs = await SharedPreferences.getInstance();
+      final controller = HomeController(
+        apiService: FakeHomeApiService(
+          devices: const [
+            {'id': '101', 'name': '1栋101'},
+            {'id': '102', 'name': '1栋102'},
+            {'id': '103', 'name': '1栋103'},
+          ],
+        ),
+        removePreference: (key) async {
+          cleanupStarted = true;
+          await cleanupGate.future;
+          await prefs.remove(key);
+          return true;
+        },
+      );
+      controller.deviceList.value = [
+        DeviceModel(id: '101', name: '1栋101'),
+        DeviceModel(id: '102', name: '1栋102'),
+        DeviceModel(id: '103', name: '1栋103'),
+      ];
+      controller.selectedDeviceIndex.value = 0;
+      await controller.selectDevice(0);
+
+      // removeDevice reports success through Get.snackbar, so provide only
+      // the overlay context without starting the controller lifecycle.
+      await tester.pumpWidget(const GetMaterialApp(home: SizedBox.shrink()));
+      await tester.pump();
+
+      final deletion = controller.removeDevice(
+        DeviceModel(id: '101', name: '1栋101'),
+      );
+      for (var i = 0; i < 10 && !cleanupStarted; i++) {
+        await tester.pump();
+      }
+      expect(cleanupStarted, isTrue);
+      final selection = controller.selectDevice(1);
+      cleanupGate.complete(true);
+      await Future.wait([deletion, selection]);
+
+      expect(controller.currentDevice!.id, '103');
+      await dismissSnack(tester);
+    });
+
+    testWidgets(
+      'cleans preferences and selects the first remaining device after deletion',
+      (tester) async {
+        SharedPreferences.setMockInitialValues({
+          'default_device_id': '101',
+          'last_selected_device_id': '101',
+        });
+        await pumpHomePage(tester);
+        final controller = Get.find<HomeController>();
+
+        await controller.removeDevice(DeviceModel(id: '101', name: '1栋101'));
+        final prefs = await SharedPreferences.getInstance();
+
+        expect(prefs.getString('default_device_id'), isNull);
+        expect(prefs.getString('last_selected_device_id'), isNull);
+        expect(controller.currentDevice!.id, '102');
+        await dismissSnack(tester);
+      },
+    );
+  });
+
   group('in-flight state', () {
     testWidgets('the loading screen survives until the list actually arrives', (
       tester,

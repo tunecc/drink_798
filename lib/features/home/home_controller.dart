@@ -75,18 +75,113 @@ DrinkFailurePrompt drinkFailurePrompt(
 
 /// 主页控制器
 class HomeController extends GetxController {
+  static const _lastSelectedDeviceIdKey = 'last_selected_device_id';
+  static const _defaultDeviceIdKey = 'default_device_id';
+
   /// [apiService] 仅供测试注入替身；生产代码保持省略，沿用同一份单例。
-  HomeController({DrinkApiService? apiService})
-    : _apiService = apiService ?? DrinkApiService();
+  HomeController({
+    DrinkApiService? apiService,
+    Future<bool> Function(String key)? removePreference,
+    Future<bool> Function(String key, String value)? setPreference,
+  }) : _apiService = apiService ?? DrinkApiService(),
+       _removePreference = removePreference,
+       _setPreference = setPreference;
 
   final DrinkApiService _apiService;
+  final Future<bool> Function(String key)? _removePreference;
+  final Future<bool> Function(String key, String value)? _setPreference;
   SharedPreferences? _prefs;
+  Future<void> _preferenceWriteChain = Future<void>.value();
+
+  Future<void> _queuePreferenceWrite(
+    Future<bool> Function(SharedPreferences prefs) mutation,
+  ) {
+    final next = _preferenceWriteChain.catchError((_) {}).then((_) async {
+      if (_prefs == null) {
+        await _initPrefs();
+      }
+      await mutation(_prefs!);
+    });
+    _preferenceWriteChain = next;
+    return next;
+  }
+
+  Future<bool> _removeSavedPreference(String key) async {
+    var result = false;
+    await _queuePreferenceWrite((prefs) async {
+      result =
+          _removePreference != null
+              ? await _removePreference(key)
+              : await prefs.remove(key);
+      return result;
+    });
+    return result;
+  }
+
+  Future<bool> _setSavedPreference(String key, String value) async {
+    var result = false;
+    await _queuePreferenceWrite((prefs) async {
+      result =
+          _setPreference != null
+              ? await _setPreference(key, value)
+              : await prefs.setString(key, value);
+      return result;
+    });
+    return result;
+  }
+
+  String? _logicalPreferenceValue(String key) {
+    if (key == _defaultDeviceIdKey && _pendingDefaultMutation) {
+      return _pendingDefaultDeviceId;
+    }
+    if (key == _defaultDeviceIdKey) {
+      return defaultDeviceId.value ?? _prefs?.getString(key);
+    }
+    return _latestSelectedDeviceId ??
+        _pendingSelectedDeviceId ??
+        _prefs?.getString(key);
+  }
+
+  Future<bool> _removeSavedPreferenceIfCurrent(
+    String key,
+    String deviceId,
+  ) async {
+    var result = false;
+    await _queuePreferenceWrite((prefs) async {
+      final wasCurrent = _logicalPreferenceValue(key) == deviceId;
+      final selectionVersion = _selectionVersion;
+      final defaultVersion = _defaultVersion;
+      if (!wasCurrent) return false;
+      result =
+          _removePreference != null
+              ? await _removePreference(key)
+              : await prefs.remove(key);
+      if (!result) return false;
+      if (key == _defaultDeviceIdKey &&
+          _defaultVersion == defaultVersion &&
+          defaultDeviceId.value == deviceId) {
+        _defaultVersion++;
+        defaultDeviceId.value = null;
+      } else if (key == _lastSelectedDeviceIdKey &&
+          _selectionVersion == selectionVersion &&
+          (_latestSelectedDeviceId == deviceId ||
+              _pendingSelectedDeviceId == deviceId)) {
+        _latestSelectedDeviceId = null;
+        _pendingSelectedDeviceId = null;
+      }
+      return result;
+    });
+    return result;
+  }
 
   // 设备列表
   final RxList<DeviceModel> deviceList = <DeviceModel>[].obs;
 
   // 当前选中的设备索引
   final RxInt selectedDeviceIndex = (-1).obs;
+
+  // 当前显式默认设备 ID
+  final RxnString defaultDeviceId = RxnString();
 
   /// Device list layout: 'list' (compact single column) or 'grid' (two columns)
   final RxString layoutMode = 'list'.obs;
@@ -123,6 +218,19 @@ class HomeController extends GetxController {
   /// 在途期间又有人要求重载。不能直接丢掉：扫码添加后就是靠这一次重载
   /// 把新设备列出来。当前请求返回后补跑一次。
   bool _reloadQueued = false;
+
+  /// 最近一次用户选择但尚未完成本地持久化的设备 ID。
+  ///
+  /// 刷新解析期间优先使用它，避免异步存储写入完成前读到旧的最近选择。
+  String? _pendingSelectedDeviceId;
+  String? _latestSelectedDeviceId;
+  String? _selectionBeforeLoadId;
+  bool _pendingDefaultMutation = false;
+  String? _pendingDefaultDeviceId;
+  int _defaultMutationToken = 0;
+  final Set<String> _removedDeviceIds = <String>{};
+  int _selectionVersion = 0;
+  int _defaultVersion = 0;
 
   /// 在途的开始请求标记。预检加两次支付尝试让单次开始变成最多三个请求，
   /// 不挡住连点的话会把队列打爆。
@@ -185,6 +293,7 @@ class HomeController extends GetxController {
     _loadInFlight = true;
     isLoading.value = true;
     try {
+      _selectionBeforeLoadId = currentDevice?.id;
       final devices = await _apiService.getDeviceList();
 
       // 检查是否登录失效
@@ -206,7 +315,11 @@ class HomeController extends GetxController {
         return;
       }
 
-      deviceList.value = devices.map((e) => DeviceModel.fromJson(e)).toList();
+      deviceList.value =
+          devices
+              .map((e) => DeviceModel.fromJson(e))
+              .where((device) => !_removedDeviceIds.contains(device.id))
+              .toList();
 
       // 余额与设备列表并行感知即可，不阻塞列表渲染。
       unawaited(_loadBalances());
@@ -217,10 +330,8 @@ class HomeController extends GetxController {
       // 应用本地自定义顺序
       await _applySavedOrder();
 
-      // 自动选择第一个设备
-      if (deviceList.isNotEmpty && selectedDeviceIndex.value == -1) {
-        selectedDeviceIndex.value = 0;
-      }
+      // 按显式默认、最近选择和当前排序后的第一台设备恢复选择。
+      await _resolveSavedSelection();
     } catch (e) {
       _err('加载设备失败');
     } finally {
@@ -270,16 +381,118 @@ class HomeController extends GetxController {
       await _initPrefs();
     }
     final order = _prefs?.getStringList('device_order') ?? <String>[];
-    if (order.isEmpty) return;
-
     final selectedId = currentDevice?.id;
-    deviceList.value = applyDeviceOrder(deviceList.toList(), order);
+    deviceList.value =
+        order.isEmpty
+            ? deviceList.toList()
+            : applyDeviceOrder(deviceList.toList(), order);
 
     if (selectedId != null) {
       final newIndex = deviceList.indexWhere((d) => d.id == selectedId);
       selectedDeviceIndex.value =
           newIndex >= 0 ? newIndex : (deviceList.isEmpty ? -1 : 0);
     }
+  }
+
+  /// 按已加载设备的稳定 ID 恢复当前选择，并清理已确认失效的偏好。
+  Future<void> _resolveSavedSelection() async {
+    if (_prefs == null) {
+      await _initPrefs();
+    }
+    if (deviceList.isEmpty) {
+      selectedDeviceIndex.value = -1;
+      return;
+    }
+
+    final selectionVersion = _selectionVersion;
+    final defaultVersion = _defaultVersion;
+    final defaultId =
+        _pendingDefaultMutation
+            ? _pendingDefaultDeviceId
+            : _prefs?.getString(_defaultDeviceIdKey);
+    defaultDeviceId.value = defaultId;
+    final lastSelectedId =
+        _latestSelectedDeviceId ??
+        _pendingSelectedDeviceId ??
+        _prefs?.getString(_lastSelectedDeviceIdKey);
+    final defaultIndex =
+        isDrinking.value
+            ? -1
+            : defaultId == null || _removedDeviceIds.contains(defaultId)
+            ? -1
+            : deviceList.indexWhere((device) => device.id == defaultId);
+    final lastSelectedIndex =
+        lastSelectedId == null || _removedDeviceIds.contains(lastSelectedId)
+            ? -1
+            : deviceList.indexWhere((device) => device.id == lastSelectedId);
+    final currentIndex =
+        _selectionBeforeLoadId == null
+            ? -1
+            : deviceList.indexWhere(
+              (device) => device.id == _selectionBeforeLoadId,
+            );
+
+    if (!isDrinking.value && defaultId != null && defaultIndex < 0) {
+      await _removeSavedPreferenceIfCurrent(_defaultDeviceIdKey, defaultId);
+    }
+    if (lastSelectedId != null && lastSelectedIndex < 0) {
+      await _removeSavedPreferenceIfCurrent(
+        _lastSelectedDeviceIdKey,
+        lastSelectedId,
+      );
+    }
+
+    if (_defaultVersion != defaultVersion || _pendingDefaultMutation) {
+      await _preferenceWriteChain;
+      if (_defaultVersion != defaultVersion || _pendingDefaultMutation) {
+        await _resolveSavedSelection();
+      }
+      return;
+    }
+
+    if (_selectionVersion != selectionVersion) {
+      final latestId = _latestSelectedDeviceId;
+      final latestIndex =
+          latestId == null
+              ? -1
+              : deviceList.indexWhere((device) => device.id == latestId);
+      if (latestId != null &&
+          latestIndex >= 0 &&
+          !_removedDeviceIds.contains(latestId)) {
+        final persistedSelectionVersion = _selectionVersion;
+        await _setSavedPreference(_lastSelectedDeviceIdKey, latestId);
+        if (_selectionVersion == persistedSelectionVersion) {
+          selectedDeviceIndex.value = latestIndex;
+          return;
+        }
+
+        final newestId = _latestSelectedDeviceId;
+        final newestIndex =
+            newestId == null
+                ? -1
+                : deviceList.indexWhere((device) => device.id == newestId);
+        if (newestId != null &&
+            newestIndex >= 0 &&
+            !_removedDeviceIds.contains(newestId)) {
+          selectedDeviceIndex.value = newestIndex;
+          return;
+        }
+        return _resolveSavedSelection();
+      }
+      _latestSelectedDeviceId = null;
+      _pendingSelectedDeviceId = null;
+    }
+
+    selectedDeviceIndex.value =
+        isDrinking.value && currentIndex >= 0
+            ? currentIndex
+            : defaultIndex >= 0
+            ? defaultIndex
+            : lastSelectedIndex >= 0
+            ? lastSelectedIndex
+            : currentIndex >= 0
+            ? currentIndex
+            : 0;
   }
 
   /// 将当前设备顺序写入本地
@@ -330,8 +543,9 @@ class HomeController extends GetxController {
     deviceList.insert(target, item);
 
     if (selectedId != null) {
-      selectedDeviceIndex.value =
-          deviceList.indexWhere((d) => d.id == selectedId);
+      selectedDeviceIndex.value = deviceList.indexWhere(
+        (d) => d.id == selectedId,
+      );
     }
 
     _saveDeviceOrder();
@@ -347,7 +561,7 @@ class HomeController extends GetxController {
   }
 
   /// 选择设备
-  void selectDevice(int index) {
+  Future<void> selectDevice(int index) async {
     if (isDrinking.value) {
       Get.snackbar(
         '提示',
@@ -358,7 +572,125 @@ class HomeController extends GetxController {
       );
       return;
     }
+    if (index < 0 || index >= deviceList.length) return;
+    if (_prefs == null) {
+      await _initPrefs();
+    }
+    final deviceId = deviceList[index].id;
+    final previousId = _latestSelectedDeviceId ??
+        _prefs?.getString(_lastSelectedDeviceIdKey);
+    final previousIndex = selectedDeviceIndex.value;
+    final version = ++_selectionVersion;
+    _latestSelectedDeviceId = deviceId;
+    _pendingSelectedDeviceId = deviceId;
     selectedDeviceIndex.value = index;
+    try {
+      final saved = await _saveLastSelectedDeviceId(deviceId);
+      if (!saved && _selectionVersion == version) {
+        _latestSelectedDeviceId = previousId;
+        _pendingSelectedDeviceId = null;
+        selectedDeviceIndex.value = previousIndex;
+      }
+    } catch (_) {
+      if (_selectionVersion == version) {
+        _latestSelectedDeviceId = previousId;
+        _pendingSelectedDeviceId = null;
+        selectedDeviceIndex.value = previousIndex;
+      }
+    } finally {
+      if (_selectionVersion == version) {
+        _pendingSelectedDeviceId = null;
+      }
+    }
+  }
+
+  /// 保存最近一次选择的设备 ID。
+  Future<bool> _saveLastSelectedDeviceId(String deviceId) async {
+    if (_prefs == null) {
+      await _initPrefs();
+    }
+    return _setSavedPreference(_lastSelectedDeviceIdKey, deviceId);
+  }
+
+  /// 将设备设为本地默认，并立即选中它。
+  Future<void> setDefaultDevice(DeviceModel device) async {
+    if (isDrinking.value ||
+        _removedDeviceIds.contains(device.id) ||
+        !deviceList.any((item) => item.id == device.id)) {
+      return;
+    }
+    final previousDefaultId = defaultDeviceId.value;
+    final previousSelectedIndex = selectedDeviceIndex.value;
+    _defaultVersion++;
+    _selectionVersion++;
+    final mutationToken = ++_defaultMutationToken;
+    _pendingDefaultMutation = true;
+    _pendingDefaultDeviceId = device.id;
+    defaultDeviceId.value = device.id;
+    final index = deviceList.indexWhere((item) => item.id == device.id);
+    if (index >= 0) {
+      selectedDeviceIndex.value = index;
+    }
+    deviceList.refresh();
+    try {
+      final saved = await _setSavedPreference(_defaultDeviceIdKey, device.id);
+      if (!saved && _defaultMutationToken == mutationToken) {
+        defaultDeviceId.value = previousDefaultId;
+        selectedDeviceIndex.value = previousSelectedIndex;
+      }
+    } catch (_) {
+      if (_defaultMutationToken == mutationToken) {
+        defaultDeviceId.value = previousDefaultId;
+        selectedDeviceIndex.value = previousSelectedIndex;
+      }
+    } finally {
+      if (_defaultMutationToken == mutationToken) {
+        _pendingDefaultMutation = false;
+        _pendingDefaultDeviceId = null;
+      }
+    }
+  }
+
+  /// 取消本地默认设备，立即恢复最近一次选择。
+  Future<void> clearDefaultDevice() async {
+    if (isDrinking.value) return;
+    if (_prefs == null) {
+      await _initPrefs();
+    }
+    final previousDefaultId = defaultDeviceId.value;
+    final previousSelectedIndex = selectedDeviceIndex.value;
+    _defaultVersion++;
+    _selectionVersion++;
+    final mutationToken = ++_defaultMutationToken;
+    _pendingDefaultMutation = true;
+    _pendingDefaultDeviceId = null;
+    defaultDeviceId.value = null;
+    final lastSelectedId =
+        _latestSelectedDeviceId ?? _prefs?.getString(_lastSelectedDeviceIdKey);
+    final index =
+        lastSelectedId == null
+            ? -1
+            : deviceList.indexWhere((item) => item.id == lastSelectedId);
+    if (index >= 0) {
+      selectedDeviceIndex.value = index;
+    }
+    deviceList.refresh();
+    try {
+      final removed = await _removeSavedPreference(_defaultDeviceIdKey);
+      if (!removed && _defaultMutationToken == mutationToken) {
+        defaultDeviceId.value = previousDefaultId;
+        selectedDeviceIndex.value = previousSelectedIndex;
+      }
+    } catch (_) {
+      if (_defaultMutationToken == mutationToken) {
+        defaultDeviceId.value = previousDefaultId;
+        selectedDeviceIndex.value = previousSelectedIndex;
+      }
+    } finally {
+      if (_defaultMutationToken == mutationToken) {
+        _pendingDefaultMutation = false;
+      }
+    }
   }
 
   /// 开始接水
@@ -495,9 +827,10 @@ class HomeController extends GetxController {
         );
         if (candidate != null) {
           final bill = await _apiService.billDetail(billId: candidate.billId);
-          final consumption = bill == null
-              ? null
-              : SettlementBillParser.fromDetail(bill, deviceId: deviceId);
+          final consumption =
+              bill == null
+                  ? null
+                  : SettlementBillParser.fromDetail(bill, deviceId: deviceId);
           if (consumption != null) {
             timer.cancel();
             _reportTimer = null;
@@ -630,6 +963,7 @@ class HomeController extends GetxController {
         );
 
         if (success) {
+          _removedDeviceIds.remove(deviceId);
           _ok('设备添加成功');
           loadDevices();
         } else {
@@ -655,6 +989,7 @@ class HomeController extends GetxController {
 
   /// 删除设备
   Future<void> removeDevice(DeviceModel device) async {
+    if (isDrinking.value && currentDevice?.id == device.id) return;
     try {
       final success = await _apiService.toggleFavoriteDevice(
         deviceId: device.id,
@@ -662,11 +997,43 @@ class HomeController extends GetxController {
       );
 
       if (success) {
+        final selectedIdAtRemoval = currentDevice?.id;
+        _removedDeviceIds.add(device.id);
         deviceList.removeWhere((d) => d.id == device.id);
-        if (selectedDeviceIndex.value >= deviceList.length) {
-          selectedDeviceIndex.value = deviceList.isEmpty ? -1 : 0;
+        final selectionVersionAtRemoval = _selectionVersion;
+        final defaultVersionAtRemoval = _defaultVersion;
+        await _removeSavedPreferenceIfCurrent(_defaultDeviceIdKey, device.id);
+        await _removeSavedPreferenceIfCurrent(
+          _lastSelectedDeviceIdKey,
+          device.id,
+        );
+
+        if (deviceList.isEmpty) {
+          selectedDeviceIndex.value = -1;
+        } else if (_defaultVersion != defaultVersionAtRemoval &&
+            defaultDeviceId.value != null) {
+          final defaultIndex = deviceList.indexWhere(
+            (item) => item.id == defaultDeviceId.value,
+          );
+          selectedDeviceIndex.value = defaultIndex >= 0 ? defaultIndex : 0;
+        } else if (_selectionVersion != selectionVersionAtRemoval) {
+          final latestId = _latestSelectedDeviceId;
+          final latestIndex =
+              latestId == null
+                  ? -1
+                  : deviceList.indexWhere((item) => item.id == latestId);
+          selectedDeviceIndex.value = latestIndex >= 0 ? latestIndex : 0;
+        } else {
+          final currentIndex =
+              selectedIdAtRemoval == null
+                  ? -1
+                  : deviceList.indexWhere(
+                    (item) => item.id == selectedIdAtRemoval,
+                  );
+          selectedDeviceIndex.value = currentIndex >= 0 ? currentIndex : 0;
         }
         await _saveDeviceOrder();
+        deviceList.refresh();
         _ok('已删除设备');
       }
     } catch (e) {
@@ -680,27 +1047,27 @@ class HomeController extends GetxController {
   }
 
   void _err(String msg) => Get.snackbar(
-        '错误',
-        msg,
-        snackPosition: SnackPosition.BOTTOM,
-        backgroundColor: HomePromptColors.error,
-        colorText: HomePromptColors.label,
-      );
+    '错误',
+    msg,
+    snackPosition: SnackPosition.BOTTOM,
+    backgroundColor: HomePromptColors.error,
+    colorText: HomePromptColors.label,
+  );
 
   void _notice(String msg) => Get.snackbar(
-        '提示',
-        msg,
-        snackPosition: SnackPosition.BOTTOM,
-        backgroundColor: HomePromptColors.notice,
-        colorText: HomePromptColors.label,
-      );
+    '提示',
+    msg,
+    snackPosition: SnackPosition.BOTTOM,
+    backgroundColor: HomePromptColors.notice,
+    colorText: HomePromptColors.label,
+  );
 
   void _ok(String msg) => Get.snackbar(
-        '成功',
-        msg,
-        snackPosition: SnackPosition.BOTTOM,
-        backgroundColor: HomePromptColors.success,
-        colorText: HomePromptColors.label,
-        duration: const Duration(seconds: 1),
-      );
+    '成功',
+    msg,
+    snackPosition: SnackPosition.BOTTOM,
+    backgroundColor: HomePromptColors.success,
+    colorText: HomePromptColors.label,
+    duration: const Duration(seconds: 1),
+  );
 }
