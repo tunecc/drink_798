@@ -6,10 +6,10 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../core/app_controller.dart';
 import '../../core/models/device_model.dart';
 import '../../core/models/settlement_bill.dart';
-import '../../core/utils/device_order.dart';
+import '../../core/services/account_service.dart';
 import '../../core/services/drink_api_service.dart';
-import '../login/login_controller.dart';
-import '../login/login_page.dart';
+import '../../core/utils/account_prefs_keys.dart';
+import '../../core/utils/device_order.dart';
 import '../scanner/scanner_page.dart';
 import 'home_prompt_colors.dart';
 
@@ -81,17 +81,40 @@ class HomeController extends GetxController {
   /// [apiService] 仅供测试注入替身；生产代码保持省略，沿用同一份单例。
   HomeController({
     DrinkApiService? apiService,
+    AccountService? accountService,
     Future<bool> Function(String key)? removePreference,
     Future<bool> Function(String key, String value)? setPreference,
   }) : _apiService = apiService ?? DrinkApiService(),
+       _accountService =
+           accountService ??
+           (Get.isRegistered<AccountService>()
+               ? Get.find<AccountService>()
+               : null),
        _removePreference = removePreference,
        _setPreference = setPreference;
 
   final DrinkApiService _apiService;
+  final AccountService? _accountService;
   final Future<bool> Function(String key)? _removePreference;
   final Future<bool> Function(String key, String value)? _setPreference;
   SharedPreferences? _prefs;
   Future<void> _preferenceWriteChain = Future<void>.value();
+
+  AccountPrefsKeys get _keys =>
+      AccountPrefsKeys(_accountService?.currentAccountId);
+
+  String _storageKey(String key) => _keys.key(key);
+
+  bool _closed = false;
+
+  int get _sessionEpoch => _accountService?.sessionEpoch ?? 0;
+
+  String? get _sessionAccountId => _accountService?.currentAccountId;
+
+  bool _sessionChanged(int epoch, String? accountId) =>
+      _closed ||
+      (_accountService?.sessionEpoch ?? 0) != epoch ||
+      _accountService?.currentAccountId != accountId;
 
   Future<void> _queuePreferenceWrite(
     Future<bool> Function(SharedPreferences prefs) mutation,
@@ -108,11 +131,12 @@ class HomeController extends GetxController {
 
   Future<bool> _removeSavedPreference(String key) async {
     var result = false;
+    final storageKey = _storageKey(key);
     await _queuePreferenceWrite((prefs) async {
       result =
           _removePreference != null
-              ? await _removePreference(key)
-              : await prefs.remove(key);
+              ? await _removePreference(storageKey)
+              : await prefs.remove(storageKey);
       return result;
     });
     return result;
@@ -120,11 +144,12 @@ class HomeController extends GetxController {
 
   Future<bool> _setSavedPreference(String key, String value) async {
     var result = false;
+    final storageKey = _storageKey(key);
     await _queuePreferenceWrite((prefs) async {
       result =
           _setPreference != null
-              ? await _setPreference(key, value)
-              : await prefs.setString(key, value);
+              ? await _setPreference(storageKey, value)
+              : await prefs.setString(storageKey, value);
       return result;
     });
     return result;
@@ -135,11 +160,11 @@ class HomeController extends GetxController {
       return _pendingDefaultDeviceId;
     }
     if (key == _defaultDeviceIdKey) {
-      return defaultDeviceId.value ?? _prefs?.getString(key);
+      return defaultDeviceId.value ?? _prefs?.getString(_storageKey(key));
     }
     return _latestSelectedDeviceId ??
         _pendingSelectedDeviceId ??
-        _prefs?.getString(key);
+        _prefs?.getString(_storageKey(key));
   }
 
   Future<bool> _removeSavedPreferenceIfCurrent(
@@ -147,6 +172,7 @@ class HomeController extends GetxController {
     String deviceId,
   ) async {
     var result = false;
+    final storageKey = _storageKey(key);
     await _queuePreferenceWrite((prefs) async {
       final wasCurrent = _logicalPreferenceValue(key) == deviceId;
       final selectionVersion = _selectionVersion;
@@ -154,8 +180,8 @@ class HomeController extends GetxController {
       if (!wasCurrent) return false;
       result =
           _removePreference != null
-              ? await _removePreference(key)
-              : await prefs.remove(key);
+              ? await _removePreference(storageKey)
+              : await prefs.remove(storageKey);
       if (!result) return false;
       if (key == _defaultDeviceIdKey &&
           _defaultVersion == defaultVersion &&
@@ -249,7 +275,7 @@ class HomeController extends GetxController {
   /// 初始化 SharedPreferences
   Future<void> _initPrefs() async {
     _prefs = await SharedPreferences.getInstance();
-    final savedLayout = _prefs?.getString('device_list_layout');
+    final savedLayout = _prefs?.getString(_keys.key('device_list_layout'));
     if (savedLayout == 'list' || savedLayout == 'grid') {
       layoutMode.value = savedLayout!;
     }
@@ -257,6 +283,7 @@ class HomeController extends GetxController {
 
   @override
   void onClose() {
+    _closed = true;
     _statusTimer?.cancel();
     _reportTimer?.cancel();
     super.onClose();
@@ -267,8 +294,12 @@ class HomeController extends GetxController {
   /// 未登录时隐藏余额区；已登录但接口失败时保留已展示的旧值（首次
   /// 加载时旧值本为 null，即占位符），都不弹错误打断用户。
   Future<void> _loadBalances() async {
+    final epoch = _sessionEpoch;
+    final accountId = _sessionAccountId;
     try {
-      if (!await _apiService.isLoggedIn()) {
+      final loggedIn = await _apiService.isLoggedIn();
+      if (_sessionChanged(epoch, accountId)) return;
+      if (!loggedIn) {
         balanceVisible.value = false;
         walletBalance.value = null;
         scoreBalance.value = null;
@@ -276,7 +307,7 @@ class HomeController extends GetxController {
       }
       balanceVisible.value = true;
       final balance = await _apiService.accountBalance();
-      if (balance == null) return;
+      if (_sessionChanged(epoch, accountId) || balance == null) return;
       walletBalance.value = balance.walletYuan;
       scoreBalance.value = balance.score;
     } catch (_) {
@@ -290,27 +321,28 @@ class HomeController extends GetxController {
       _reloadQueued = true;
       return;
     }
+    final epoch = _sessionEpoch;
+    final accountId = _sessionAccountId;
     _loadInFlight = true;
     isLoading.value = true;
     try {
       _selectionBeforeLoadId = currentDevice?.id;
       final devices = await _apiService.getDeviceList();
+      if (_sessionChanged(epoch, accountId)) {
+        _reloadQueued = false;
+        return;
+      }
 
       // 检查是否登录失效
       if (devices.isNotEmpty && devices[0]["name"] == "登录已过期") {
         Get.snackbar(
           '提示',
-          '登录已过期，请重新登录',
+          '登录已过期，请在账号管理中重新检测或切换账号',
           snackPosition: SnackPosition.BOTTOM,
           backgroundColor: HomePromptColors.warning,
           colorText: HomePromptColors.label,
         );
-        // 与 AppController.logout 一致：登录页控制器是单例注册，
-        // 不删除就会沿用上次的 isSmsSent/isTokenLogin 而停在错误步骤。
-        Get.delete<LoginController>();
-        Get.offAll(() => const LoginPage());
-        // 这条分支从 try 里直接 return，末尾的补跑不会执行；标记不清掉，
-        // 下次进首页加载完就会多发一整轮请求。
+        // 账号失效不跳登录页：保留首页，账号管理入口才能继续操作。
         _reloadQueued = false;
         return;
       }
@@ -333,16 +365,19 @@ class HomeController extends GetxController {
       // 按显式默认、最近选择和当前排序后的第一台设备恢复选择。
       await _resolveSavedSelection();
     } catch (e) {
-      _err('加载设备失败');
+      if (!_sessionChanged(epoch, accountId)) {
+        _err('加载设备失败');
+      }
     } finally {
       _loadInFlight = false;
-      isLoading.value = false;
+      if (!_closed) isLoading.value = false;
     }
     // 登录过期那条分支已经在 try 里 return 了，不会走到这里补跑。
-    if (_reloadQueued) {
+    if (_reloadQueued && !_sessionChanged(epoch, accountId)) {
       _reloadQueued = false;
       return loadDevices();
     }
+    _reloadQueued = false;
   }
 
   /// 加载设备备注
@@ -352,7 +387,7 @@ class HomeController extends GetxController {
     }
 
     for (var device in deviceList) {
-      final note = _prefs?.getString('device_note_${device.id}');
+      final note = _prefs?.getString(_keys.note(device.id));
       if (note != null && note.isNotEmpty) {
         device.note = note;
       }
@@ -365,7 +400,7 @@ class HomeController extends GetxController {
       await _initPrefs();
     }
 
-    await _prefs?.setString('device_note_$deviceId', note);
+    await _prefs?.setString(_keys.note(deviceId), note);
 
     // 更新设备列表中的备注
     final index = deviceList.indexWhere((d) => d.id == deviceId);
@@ -380,7 +415,8 @@ class HomeController extends GetxController {
     if (_prefs == null) {
       await _initPrefs();
     }
-    final order = _prefs?.getStringList('device_order') ?? <String>[];
+    final order =
+        _prefs?.getStringList(_keys.key('device_order')) ?? <String>[];
     final selectedId = currentDevice?.id;
     deviceList.value =
         order.isEmpty
@@ -409,12 +445,12 @@ class HomeController extends GetxController {
     final defaultId =
         _pendingDefaultMutation
             ? _pendingDefaultDeviceId
-            : _prefs?.getString(_defaultDeviceIdKey);
+            : _prefs?.getString(_storageKey(_defaultDeviceIdKey));
     defaultDeviceId.value = defaultId;
     final lastSelectedId =
         _latestSelectedDeviceId ??
         _pendingSelectedDeviceId ??
-        _prefs?.getString(_lastSelectedDeviceIdKey);
+        _prefs?.getString(_storageKey(_lastSelectedDeviceIdKey));
     final defaultIndex =
         isDrinking.value
             ? -1
@@ -501,7 +537,7 @@ class HomeController extends GetxController {
       await _initPrefs();
     }
     final ids = deviceList.map((d) => d.id).toList();
-    await _prefs?.setStringList('device_order', ids);
+    await _prefs?.setStringList(_keys.key('device_order'), ids);
   }
 
   /// 切换列表布局：'list' | 'grid'
@@ -512,7 +548,7 @@ class HomeController extends GetxController {
     if (_prefs == null) {
       await _initPrefs();
     }
-    await _prefs?.setString('device_list_layout', mode);
+    await _prefs?.setString(_keys.key('device_list_layout'), mode);
   }
 
   /// 进入 / 退出拖拽排序模式
@@ -578,7 +614,7 @@ class HomeController extends GetxController {
     }
     final deviceId = deviceList[index].id;
     final previousId = _latestSelectedDeviceId ??
-        _prefs?.getString(_lastSelectedDeviceIdKey);
+        _prefs?.getString(_storageKey(_lastSelectedDeviceIdKey));
     final previousIndex = selectedDeviceIndex.value;
     final version = ++_selectionVersion;
     _latestSelectedDeviceId = deviceId;
@@ -666,7 +702,7 @@ class HomeController extends GetxController {
     _pendingDefaultDeviceId = null;
     defaultDeviceId.value = null;
     final lastSelectedId =
-        _latestSelectedDeviceId ?? _prefs?.getString(_lastSelectedDeviceIdKey);
+        _latestSelectedDeviceId ?? _prefs?.getString(_storageKey(_lastSelectedDeviceIdKey));
     final index =
         lastSelectedId == null
             ? -1
@@ -812,6 +848,8 @@ class HomeController extends GetxController {
     final since = _sessionStartedAt;
     _sessionStartedAt = null;
     if (since == null) return;
+    final epoch = _sessionEpoch;
+    final accountId = _sessionAccountId;
     _reportTimer?.cancel();
     var attempts = 0;
     _reportTimer = Timer.periodic(const Duration(seconds: 2), (timer) async {
@@ -820,6 +858,11 @@ class HomeController extends GetxController {
       attempts++;
       try {
         final bills = await _apiService.billList();
+        if (_sessionChanged(epoch, accountId)) {
+          timer.cancel();
+          _reportTimer = null;
+          return;
+        }
         final candidate = SettlementBillParser.latestFromList(
           bills,
           deviceId: deviceId,
@@ -827,6 +870,11 @@ class HomeController extends GetxController {
         );
         if (candidate != null) {
           final bill = await _apiService.billDetail(billId: candidate.billId);
+          if (_sessionChanged(epoch, accountId)) {
+            timer.cancel();
+            _reportTimer = null;
+            return;
+          }
           final consumption =
               bill == null
                   ? null

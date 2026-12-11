@@ -1,0 +1,3045 @@
+# comet-execution: managed-run
+change_id: 4d331f9e-1774-4c80-88ba-0790a36af5a3
+workflow: full
+language: en
+phase: archive
+context_compression: off
+build_mode: executing-plans
+build_pause: null
+subagent_dispatch: null
+tdd_mode: tdd
+review_mode: standard
+isolation: worktree
+verify_mode: null
+auto_transition: true
+base_ref: 05c2ce24eeed21ef1237660bd50fbb1e8d8f436f
+design_doc: docs/openspec/changes/archive/2026-12-12-multi-account-token/design.md
+plan: docs/superpowers/plans/2026-12-12-multi-account-token.md
+verify_result: pass
+verify_failures: 0
+verification_report: docs/superpowers/reports/2026-12-12-multi-account-token-verify.md
+branch_status: pending
+created_at: 2026-12-11
+verified_at: 2026-12-11
+archive_confirmation: confirmed
+archived: true
+bound_branch: comet/multi-account-token
+run_checkpoint:
+  schema: comet.workflow-run-checkpoint.v2
+  hash: 29d81fd0e40937cd079ebc62b2aaaea8ddb5c1f81bd55d7a122f82a146716ec3
+  run:
+    protocolVersion: 1
+    schemaVersion: 1
+    runId: multi-account-token
+    revision: 1
+    workflow:
+      id: comet-classic-full
+      version: "2"
+      hash: 7ce8fdaf0677ac46e6ccb70901eeb1f45a032d4eac90d4af3ffd9a5d906f5bbe
+    definitionHashes:
+      '["comet-classic-full","2"]': 7ce8fdaf0677ac46e6ccb70901eeb1f45a032d4eac90d4af3ffd9a5d906f5bbe
+    initialStateHash: cd6da2efcf222c2a36797c0b12221d3f82713f4345f4006d4a20e32e98dc0e67
+    input:
+      change: multi-account-token
+      changeDir: docs/openspec/changes/multi-account-token
+      workspaceBaseline:
+        ref: eea7fc01-7a8d-4958-b9f3-dcf3ae2d29b8
+    state:
+      archiveConfirmation: confirmed
+      archived: true
+      autoTransition: true
+      baseRef: 05c2ce24eeed21ef1237660bd50fbb1e8d8f436f
+      boundBranch: comet/multi-account-token
+      branchStatus: pending
+      buildMode: executing-plans
+      buildPause: null
+      checkEpoch: 8
+      classicMigration: null
+      classicProfile: null
+      contextCompression: off
+      createdAt: 2026-12-11
+      designDoc: docs/openspec/changes/archive/2026-12-12-multi-account-token/design.md
+      directOverride: false
+      handoffContext: docs/openspec/changes/archive/2026-12-12-multi-account-token/proposal.md
+      handoffHash: ac3767bebb022e1d126835b02c62be4342fe105550ba5042cbbdfcf6561c4b27
+      isolation: worktree
+      language: en
+      phase: archive
+      plan: docs/superpowers/plans/2026-12-12-multi-account-token.md
+      reviewMode: standard
+      subagentDispatch: null
+      tddMode: tdd
+      verificationReport: docs/superpowers/reports/2026-12-12-multi-account-token-verify.md
+      verifiedAt: 2026-12-11
+      verifyFailures: 0
+      verifyMode: null
+      verifyResult: pass
+      workflow: full
+    status: running
+    sequence: 24
+    actions:
+      - attempt: 1
+        claim:
+          executorId: comet-classic-guard
+          token: portable-cd0528e0b78de22ae2b33fdcc90cc87a0259bef6bc360739e50122bbfc974cad
+        executionOrigin:
+          workflow:
+            hash: 7ce8fdaf0677ac46e6ccb70901eeb1f45a032d4eac90d4af3ffd9a5d906f5bbe
+            id: comet-classic-full
+            version: "2"
+        id: multi-account-token:1
+        input:
+          input:
+            change: multi-account-token
+            changeDir: docs/openspec/changes/multi-account-token
+            workspaceBaseline:
+              ref: eea7fc01-7a8d-4958-b9f3-dcf3ae2d29b8
+          outputs: {}
+        inputHash: e775d2467d146cb6b783a266815750a0edb03c7c4bdb254f792746e44c43359b
+        outcome:
+          actionId: multi-account-token:1
+          attempt: 1
+          claimToken: portable-cd0528e0b78de22ae2b33fdcc90cc87a0259bef6bc360739e50122bbfc974cad
+          inputHash: e775d2467d146cb6b783a266815750a0edb03c7c4bdb254f792746e44c43359b
+          outcomeId: 3cba386c-5701-4668-9de6-9866c3e0e654
+          output:
+            event: open-complete
+          status: succeeded
+        protocolVersion: 1
+        receipts:
+          - hash: 7a18d1affbb0e53d0ceabc3db83008d9be1d41ec754beb1f839914af0383ba88
+            outcomeId: 3cba386c-5701-4668-9de6-9866c3e0e654
+        reconciliations: []
+        ref: comet-open
+        requiredCapabilities: []
+        retry: manual
+        runId: multi-account-token
+        status: succeeded
+        stepId: full.open
+        type: invoke_skill
+      - attempt: 1
+        claim:
+          executorId: comet-classic-open-revalidate
+          token: portable-3e960f779d30819186fad5751cd16636005d2be6c20d0cf04dea9b24d61fc81a
+        executionOrigin:
+          workflow:
+            hash: 7ce8fdaf0677ac46e6ccb70901eeb1f45a032d4eac90d4af3ffd9a5d906f5bbe
+            id: comet-classic-full
+            version: "2"
+        id: multi-account-token:4
+        input:
+          input:
+            change: multi-account-token
+            changeDir: docs/openspec/changes/multi-account-token
+            workspaceBaseline:
+              ref: eea7fc01-7a8d-4958-b9f3-dcf3ae2d29b8
+          outputs: {}
+        inputHash: d640d144e3b293d67eb13a91328ac50b92d8741902daf1be75de9ef194ec38b7
+        outcome:
+          actionId: multi-account-token:4
+          attempt: 1
+          claimToken: portable-3e960f779d30819186fad5751cd16636005d2be6c20d0cf04dea9b24d61fc81a
+          inputHash: d640d144e3b293d67eb13a91328ac50b92d8741902daf1be75de9ef194ec38b7
+          outcomeId: multi-account-token:4:1:executor-result
+          output:
+            contentHash: d640d144e3b293d67eb13a91328ac50b92d8741902daf1be75de9ef194ec38b7
+          status: succeeded
+        protocolVersion: 1
+        receipts:
+          - hash: 24ac1ce6a6829eac1efab343adc6831bc2cb5536656bcf3df8b834e87466a77c
+            outcomeId: multi-account-token:4:1:executor-result
+        reconciliations: []
+        ref: classic-open-revalidate
+        requiredCapabilities: []
+        retry: manual
+        runId: multi-account-token
+        status: succeeded
+        stepId: full.open.revalidate
+        type: call_tool
+      - attempt: 1
+        claim:
+          executorId: comet-classic-state
+          token: portable-ab5de756ce5b8b1164d52a9d73cd8f7093dc65a846ac0d7893c321e7eaaa8c3b
+        executionOrigin:
+          workflow:
+            hash: 7ce8fdaf0677ac46e6ccb70901eeb1f45a032d4eac90d4af3ffd9a5d906f5bbe
+            id: comet-classic-full
+            version: "2"
+        id: multi-account-token:5
+        input:
+          input:
+            change: multi-account-token
+            changeDir: docs/openspec/changes/multi-account-token
+            workspaceBaseline:
+              ref: eea7fc01-7a8d-4958-b9f3-dcf3ae2d29b8
+          outputs: {}
+        inputHash: ac3767bebb022e1d126835b02c62be4342fe105550ba5042cbbdfcf6561c4b27
+        outcome:
+          actionId: multi-account-token:5
+          attempt: 1
+          claimToken: portable-ab5de756ce5b8b1164d52a9d73cd8f7093dc65a846ac0d7893c321e7eaaa8c3b
+          inputHash: ac3767bebb022e1d126835b02c62be4342fe105550ba5042cbbdfcf6561c4b27
+          outcomeId: dd24e1b0-e59e-41f1-8aba-d1775a5c37c7
+          output:
+            handoffContext: docs/openspec/changes/multi-account-token/proposal.md
+            handoffHash: ac3767bebb022e1d126835b02c62be4342fe105550ba5042cbbdfcf6561c4b27
+            proposal: >-
+              Recommended approach A: a single versioned JSON AccountStore
+              (drink_water_accounts_v1) with a serialized write queue and
+              commit-after-persist; legacy token and global device keys remain
+              as a rollback mirror. Pure TokenImportParser/TokenImportResolver,
+              with AccountService orchestrating probe, merge (uid then phone),
+              switch, expiry, and delete. DrinkApiService gains probeToken
+              against ui/app/master and keeps the active credentials mirror; it
+              never reads the store. Switching deletes HomeController and
+              navigates to a fresh HomePage, and async loads check account/epoch
+              snapshots. Device keys are namespaced account:<id>:..., falling
+              back to global keys only when no account exists. -99 marks expired
+              without deleting; -98/network leave status unchanged; re-import
+              revives the same account. The login token form becomes multi-line;
+              a new account page replaces the old logout action; tokens stay
+              local and masked with a one-time risk notice.
+
+
+              Alternatives considered: per-account preference keys without an
+              aggregate store (rejected: partial writes, no atomic current
+              pointer); accounts layered on the legacy token path (rejected: no
+              switch isolation, destructive account-null logout remains);
+              platform auto-detection via acc/score/mission-lst with
+              ApplicationType (deferred: conflicts with the approved header
+              contract, and qlife slots already name the tokens); automatic
+              deletion of expired accounts (rejected: loses notes and
+              preferences).
+
+
+              Risks: plaintext tokens (mitigated by masking, no logging, risk
+              notice); migration failure (legacy keys stay authoritative for
+              that launch, retry next launch); duplicated token in the legacy
+              mirror (deliberate rollback compatibility); batch rate limiting
+              (sequential probes, skip stored tokens, stop on -98, save
+              validated entries); removal of logout (explicit confirmed account
+              deletion).
+
+
+              Spec Patch: none; the approved delta specs already match this
+              behavior.
+
+
+              Verification: unit tests for store/migration, parser/resolver,
+              probe, service, keys, expiry and stale results; widget tests for
+              login batch/risk notice, account page actions and home switching;
+              fvm flutter analyze and fvm flutter test, plus a seeded-legacy
+              migration walkthrough.
+            requirementsEvidence:
+              ref: docs/openspec/changes/multi-account-token
+            sourceEvidence:
+              ref: docs/openspec/changes/multi-account-token
+          status: succeeded
+        protocolVersion: 1
+        receipts:
+          - hash: 29f2a075c3f69a01f22d64ea9783aed3cc391bd496aef60a67c48392ca6fd413
+            outcomeId: dd24e1b0-e59e-41f1-8aba-d1775a5c37c7
+        reconciliations: []
+        ref: comet-design
+        requiredCapabilities: []
+        retry: manual
+        runId: multi-account-token
+        status: succeeded
+        stepId: full.design.handoff
+        type: invoke_skill
+      - attempt: 1
+        claim:
+          executorId: comet-classic-state
+          token: portable-41b48988fa42f74eba7bea3839fc481421c0efc8ea5765a423f0bce60301c340
+        executionOrigin:
+          workflow:
+            hash: 7ce8fdaf0677ac46e6ccb70901eeb1f45a032d4eac90d4af3ffd9a5d906f5bbe
+            id: comet-classic-full
+            version: "2"
+        id: multi-account-token:7
+        input:
+          input:
+            change: multi-account-token
+            changeDir: docs/openspec/changes/multi-account-token
+            workspaceBaseline:
+              ref: eea7fc01-7a8d-4958-b9f3-dcf3ae2d29b8
+          outputs: {}
+        inputHash: 0ad698ad9e7af433dacbaa1e3fea16dfdfe7f016a4ac13402973d348d193d3f6
+        outcome:
+          actionId: multi-account-token:7
+          attempt: 1
+          claimToken: portable-41b48988fa42f74eba7bea3839fc481421c0efc8ea5765a423f0bce60301c340
+          inputHash: 0ad698ad9e7af433dacbaa1e3fea16dfdfe7f016a4ac13402973d348d193d3f6
+          outcomeId: 8e2c33a2-e310-44e5-b2fe-6470eea88f6c
+          output:
+            designDoc: docs/openspec/changes/multi-account-token/design.md
+          status: succeeded
+        protocolVersion: 1
+        receipts:
+          - hash: c58e50d91b66abed67885a1e445888733894c4760d22640186fb005326654280
+            outcomeId: 8e2c33a2-e310-44e5-b2fe-6470eea88f6c
+        reconciliations: []
+        ref: comet-design
+        requiredCapabilities: []
+        retry: manual
+        runId: multi-account-token
+        status: succeeded
+        stepId: full.design.document
+        type: invoke_skill
+      - attempt: 1
+        claim:
+          executorId: comet-classic-state
+          token: portable-133b74e4cc982591adaff014ac7a0c95616c2f5458a89937e6357fc386907d69
+        executionOrigin:
+          workflow:
+            hash: 7ce8fdaf0677ac46e6ccb70901eeb1f45a032d4eac90d4af3ffd9a5d906f5bbe
+            id: comet-classic-full
+            version: "2"
+        id: multi-account-token:9
+        input:
+          input:
+            change: multi-account-token
+            changeDir: docs/openspec/changes/multi-account-token
+            workspaceBaseline:
+              ref: eea7fc01-7a8d-4958-b9f3-dcf3ae2d29b8
+          outputs: {}
+        inputHash: 1b43d2ed101b03693fb3130247d675bc6989b1951293df4422dce2ca00f69863
+        outcome:
+          actionId: multi-account-token:9
+          attempt: 1
+          claimToken: portable-133b74e4cc982591adaff014ac7a0c95616c2f5458a89937e6357fc386907d69
+          inputHash: 1b43d2ed101b03693fb3130247d675bc6989b1951293df4422dce2ca00f69863
+          outcomeId: a3b71df1-0165-4cab-aec8-34a34c1f7c37
+          output:
+            boundBranch: comet/multi-account-token
+            buildMode: executing-plans
+            directOverride: false
+            isolation: worktree
+            reviewMode: standard
+            subagentDispatch: null
+            tddMode: tdd
+          status: succeeded
+        protocolVersion: 1
+        receipts:
+          - hash: e467641fb4890e4bf87d9c681933802e1b6be250aa4a17a34df19f65d5b3d04e
+            outcomeId: a3b71df1-0165-4cab-aec8-34a34c1f7c37
+        reconciliations: []
+        ref: comet-build
+        requiredCapabilities: []
+        retry: manual
+        runId: multi-account-token
+        status: succeeded
+        stepId: full.build.configure
+        type: invoke_skill
+      - attempt: 1
+        claim:
+          executorId: comet-classic-state
+          token: portable-ba30ada46294a9429d7c471d619412b590ca02a78bc6469a051727909f9cb464
+        executionOrigin:
+          workflow:
+            hash: 7ce8fdaf0677ac46e6ccb70901eeb1f45a032d4eac90d4af3ffd9a5d906f5bbe
+            id: comet-classic-full
+            version: "2"
+        id: multi-account-token:11
+        input:
+          input:
+            change: multi-account-token
+            changeDir: docs/openspec/changes/multi-account-token
+            workspaceBaseline:
+              ref: eea7fc01-7a8d-4958-b9f3-dcf3ae2d29b8
+          outputs: {}
+        inputHash: 89dfba8b9029398bc588af553cd57a6bd961eea1cc2ce40c18ac7f3b43ee884d
+        outcome:
+          actionId: multi-account-token:11
+          attempt: 1
+          claimToken: portable-ba30ada46294a9429d7c471d619412b590ca02a78bc6469a051727909f9cb464
+          inputHash: 89dfba8b9029398bc588af553cd57a6bd961eea1cc2ce40c18ac7f3b43ee884d
+          outcomeId: 3619834c-085d-47e5-aad1-b1dd22393fdb
+          output:
+            designEvidence:
+              contentHash: 0ad698ad9e7af433dacbaa1e3fea16dfdfe7f016a4ac13402973d348d193d3f6
+              ref: docs/openspec/changes/multi-account-token/design.md
+            plan: docs/superpowers/plans/2026-12-12-multi-account-token.md
+            planEvidence:
+              contentHash: 89dfba8b9029398bc588af553cd57a6bd961eea1cc2ce40c18ac7f3b43ee884d
+              ref: docs/superpowers/plans/2026-12-12-multi-account-token.md
+          status: succeeded
+        protocolVersion: 1
+        receipts:
+          - hash: 63fee9e080c772103da6e8d819ce45f5cf5b63f650ab4f18b9406906f898533d
+            outcomeId: 3619834c-085d-47e5-aad1-b1dd22393fdb
+        reconciliations: []
+        ref: comet-build
+        requiredCapabilities: []
+        retry: manual
+        runId: multi-account-token
+        status: succeeded
+        stepId: full.build.plan
+        type: invoke_skill
+      - attempt: 1
+        claim:
+          executorId: comet-classic-state
+          sessionId: classic-builder/multi-account-token:13/1
+          token: portable-847d33c8c4601d34cac330d41e12e3b6411bac2b0d91467b931f051380810b89
+        executionOrigin:
+          workflow:
+            hash: 7ce8fdaf0677ac46e6ccb70901eeb1f45a032d4eac90d4af3ffd9a5d906f5bbe
+            id: comet-classic-full
+            version: "2"
+        id: multi-account-token:13
+        input:
+          input:
+            change: multi-account-token
+            changeDir: docs/openspec/changes/multi-account-token
+            workspaceBaseline:
+              ref: eea7fc01-7a8d-4958-b9f3-dcf3ae2d29b8
+          outputs: {}
+        inputHash: b51066ae49780b286cf67583d397115024210fd33714a98950218b01e5b8603d
+        outcome:
+          actionId: multi-account-token:13
+          attempt: 1
+          claimToken: portable-847d33c8c4601d34cac330d41e12e3b6411bac2b0d91467b931f051380810b89
+          inputHash: b51066ae49780b286cf67583d397115024210fd33714a98950218b01e5b8603d
+          outcomeId: b87d9ebb-9563-4f7d-8ea0-20834b033bd0
+          output:
+            checks:
+              - name: fvm flutter analyze
+                note: No analyzer errors or warnings. The only remaining info is the
+                  pre-existing constant_identifier_names on LOGIN_SALT in
+                  lib/core/services/drink_api_signer.dart, a file untouched by
+                  this change.
+                result: passed
+              - name: fvm flutter test
+                note: "Full suite after review fixes: 289 tests passed, 0 failed (was 282 before
+                  the 7 added regression tests)."
+                result: passed
+              - name: independent code review (standard)
+                note: "A fresh reviewer reviewed the complete working diff and reported 10
+                  findings. All were addressed: SMS login now adopts its
+                  credentials into the account store; logout deletes the old
+                  HomeController; migration skips wrong-typed notes without
+                  dropping the account; rate-limited batches report every
+                  unprocessed line; duplicate imports are reported as already
+                  present instead of invalid; re-check shows its result;
+                  maskToken fully masks 8-character tokens; probe accepts string
+                  -99/-98 codes; getDeviceList no longer expires accounts on
+                  non-auth server errors. Focused tests and the full suite were
+                  rerun after the fixes."
+                result: passed
+            event: build-complete
+          status: succeeded
+        protocolVersion: 1
+        receipts:
+          - hash: 6eec6d7689bcc0e2aa0ccf05055888109420b5e0dcaa8b02c1e09cc72b32171b
+            outcomeId: b87d9ebb-9563-4f7d-8ea0-20834b033bd0
+        reconciliations: []
+        ref: comet-build
+        requiredCapabilities: []
+        retry: manual
+        runId: multi-account-token
+        status: succeeded
+        stepId: full.build.execute
+        type: invoke_skill
+      - attempt: 1
+        claim:
+          executorId: comet-classic-state
+          token: portable-9e130067e2ddbafa1fca4de8125469063495bdc9e62b2f96788062c8c1c35748
+        executionOrigin:
+          workflow:
+            hash: 7ce8fdaf0677ac46e6ccb70901eeb1f45a032d4eac90d4af3ffd9a5d906f5bbe
+            id: comet-classic-full
+            version: "2"
+        id: multi-account-token:14
+        input:
+          input:
+            change: multi-account-token
+            changeDir: docs/openspec/changes/multi-account-token
+            workspaceBaseline:
+              ref: eea7fc01-7a8d-4958-b9f3-dcf3ae2d29b8
+          outputs: {}
+        inputHash: a3e6e4bf451e68e412c63b66c75afc53956525dfebc0353bb6caa75858b30397
+        outcome:
+          actionId: multi-account-token:14
+          attempt: 1
+          claimToken: portable-9e130067e2ddbafa1fca4de8125469063495bdc9e62b2f96788062c8c1c35748
+          inputHash: a3e6e4bf451e68e412c63b66c75afc53956525dfebc0353bb6caa75858b30397
+          outcomeId: bf57e194-7e1a-4b6d-aaa3-3d66543cf7c6
+          output:
+            event: verify-fail
+            reason: Independent re-review found adoptActiveSession reads SMS credentials
+              after initialize() applies the stored current account, so a login
+              can be silently discarded when initialization did not run before
+              SMS login
+          status: succeeded
+        protocolVersion: 1
+        receipts:
+          - hash: ba1b90bf108a6763860215cc886f2c98020335d4c39b2f6c8ae41b73774173be
+            outcomeId: bf57e194-7e1a-4b6d-aaa3-3d66543cf7c6
+        reconciliations: []
+        ref: comet-verify
+        requiredCapabilities: []
+        retry: manual
+        runId: multi-account-token
+        status: succeeded
+        stepId: full.verify.run
+        type: invoke_skill
+      - attempt: 1
+        claim:
+          executorId: comet-classic-state
+          token: portable-75c4709702059c9a4ed7c138ebcc45d97484e5bcb2764a03c49632b820b074d7
+        executionOrigin:
+          workflow:
+            hash: 7ce8fdaf0677ac46e6ccb70901eeb1f45a032d4eac90d4af3ffd9a5d906f5bbe
+            id: comet-classic-full
+            version: "2"
+        id: multi-account-token:15
+        input:
+          input:
+            change: multi-account-token
+            changeDir: docs/openspec/changes/multi-account-token
+            workspaceBaseline:
+              ref: eea7fc01-7a8d-4958-b9f3-dcf3ae2d29b8
+          outputs: {}
+        inputHash: edf910c05826d0537342a5372f33e35cca23ff1f4eaa61c6aaf8463c450f2065
+        outcome:
+          actionId: multi-account-token:15
+          attempt: 1
+          claimToken: portable-75c4709702059c9a4ed7c138ebcc45d97484e5bcb2764a03c49632b820b074d7
+          inputHash: edf910c05826d0537342a5372f33e35cca23ff1f4eaa61c6aaf8463c450f2065
+          outcomeId: 05902be9-e7f5-42ba-8732-936fd3c3b8fc
+          output:
+            designEvidence:
+              contentHash: 0ad698ad9e7af433dacbaa1e3fea16dfdfe7f016a4ac13402973d348d193d3f6
+              ref: docs/openspec/changes/multi-account-token/design.md
+            plan: docs/superpowers/plans/2026-12-12-multi-account-token.md
+            planEvidence:
+              contentHash: edf910c05826d0537342a5372f33e35cca23ff1f4eaa61c6aaf8463c450f2065
+              ref: docs/superpowers/plans/2026-12-12-multi-account-token.md
+          status: succeeded
+        protocolVersion: 1
+        receipts:
+          - hash: f0275254be8ef4f34d5de4ef2e3535c96217da0c0d3d2111e5ae40f2c6a1dd23
+            outcomeId: 05902be9-e7f5-42ba-8732-936fd3c3b8fc
+        reconciliations: []
+        ref: comet-build
+        requiredCapabilities: []
+        retry: manual
+        runId: multi-account-token
+        status: succeeded
+        stepId: full.build.plan
+        type: invoke_skill
+      - attempt: 1
+        claim:
+          executorId: comet-classic-state
+          sessionId: claude-code-session-d7e92e3e
+          token: portable-d42bdbba0e5fad0f36c722639c4c9f457fcfec84bd058e06ac224d4d147ef6d3
+        executionOrigin:
+          workflow:
+            hash: 7ce8fdaf0677ac46e6ccb70901eeb1f45a032d4eac90d4af3ffd9a5d906f5bbe
+            id: comet-classic-full
+            version: "2"
+        id: multi-account-token:17
+        input:
+          input:
+            change: multi-account-token
+            changeDir: docs/openspec/changes/multi-account-token
+            workspaceBaseline:
+              ref: eea7fc01-7a8d-4958-b9f3-dcf3ae2d29b8
+          outputs: {}
+        inputHash: de46a5a0a01a1d594209619c3d891d1fcea70217a9494708a5e8d2c59b7b892e
+        outcome:
+          actionId: multi-account-token:17
+          attempt: 1
+          claimToken: portable-d42bdbba0e5fad0f36c722639c4c9f457fcfec84bd058e06ac224d4d147ef6d3
+          inputHash: de46a5a0a01a1d594209619c3d891d1fcea70217a9494708a5e8d2c59b7b892e
+          outcomeId: 1efa1d17-5a82-4f38-873b-796ce11b5d56
+          output:
+            checks:
+              - name: fvm flutter analyze
+                note: No analyzer errors or warnings after the second fix round. The only
+                  remaining info is the pre-existing constant_identifier_names
+                  on LOGIN_SALT in lib/core/services/drink_api_signer.dart, a
+                  file untouched by this change.
+                result: passed
+              - name: fvm flutter test
+                note: "Full suite after review fixes and the second fix round: 292 tests passed,
+                  0 failed."
+                result: passed
+              - name: independent code review (standard)
+                note: "A fresh reviewer reviewed the complete working diff and reported 10
+                  findings; all were addressed. A second incremental review of
+                  the fixes confirmed all 10 resolved and raised one new
+                  low-severity finding: adoptActiveSession read the SMS
+                  credentials after initialize() had already applied the stored
+                  current account, so a lazy initialization could overwrite the
+                  fresh login. The credentials are now captured before
+                  initialize(), with a red-green regression test."
+                result: passed
+            event: build-complete
+          status: succeeded
+        protocolVersion: 1
+        receipts:
+          - hash: d10aab611434a4e74835b5b5485c7e6c0de760785fe7579c9533907883726528
+            outcomeId: 1efa1d17-5a82-4f38-873b-796ce11b5d56
+        reconciliations: []
+        ref: comet-build
+        requiredCapabilities: []
+        retry: manual
+        runId: multi-account-token
+        status: succeeded
+        stepId: full.build.execute
+        type: invoke_skill
+      - attempt: 1
+        claim:
+          executorId: comet-classic-guard
+          token: portable-66b0eaf9a6fa4f43238c2685446eb717e995bb81ed10c0125c8eda7fb4ed2aeb
+        executionOrigin:
+          workflow:
+            hash: 7ce8fdaf0677ac46e6ccb70901eeb1f45a032d4eac90d4af3ffd9a5d906f5bbe
+            id: comet-classic-full
+            version: "2"
+        id: multi-account-token:18
+        input:
+          input:
+            change: multi-account-token
+            changeDir: docs/openspec/changes/multi-account-token
+            workspaceBaseline:
+              ref: eea7fc01-7a8d-4958-b9f3-dcf3ae2d29b8
+          outputs: {}
+        inputHash: f8e74b22f8e62c1f9662ec72e8e49a704335faf200795fdf16d25f9dcc410346
+        outcome:
+          actionId: multi-account-token:18
+          attempt: 1
+          claimToken: portable-66b0eaf9a6fa4f43238c2685446eb717e995bb81ed10c0125c8eda7fb4ed2aeb
+          inputHash: f8e74b22f8e62c1f9662ec72e8e49a704335faf200795fdf16d25f9dcc410346
+          outcomeId: 371e2610-2584-4d84-9dbd-6de037cdaa23
+          output:
+            checks:
+              - name: fvm flutter analyze
+                note: No errors or warnings. The only info is the pre-existing
+                  constant_identifier_names on LOGIN_SALT in
+                  lib/core/services/drink_api_signer.dart, untouched by this
+                  change.
+                result: passed
+              - name: fvm flutter test
+                note: "Full suite: 292 tests passed, 0 failed."
+                result: passed
+              - name: git diff --check
+                note: No whitespace errors.
+                result: passed
+              - name: OpenSpec artifact check
+                note: "comet classic openspec status reports artifactRequirements.problems: [];
+                  proposal, specs, design and tasks are done; tasks 26/26
+                  checked."
+                result: passed
+              - name: independent code review (standard)
+                note: First review reported 10 findings, all fixed. Second incremental review
+                  confirmed them and raised one low-severity finding in
+                  adoptActiveSession, fixed by capturing SMS credentials before
+                  initialize(); regression test verified red then green.
+                result: passed
+            event: verification-ready
+            verificationReport: docs/superpowers/reports/2026-12-12-multi-account-token-verify.md
+          status: succeeded
+        protocolVersion: 1
+        receipts:
+          - hash: 7540404e03aae60763caf4c42a44a017ce126a4600576d146e7ad252ff7c05b7
+            outcomeId: 371e2610-2584-4d84-9dbd-6de037cdaa23
+        reconciliations: []
+        ref: comet-verify
+        requiredCapabilities: []
+        retry: manual
+        runId: multi-account-token
+        status: succeeded
+        stepId: full.verify.run
+        type: invoke_skill
+      - attempt: 1
+        claim:
+          executorId: comet-classic-state
+          token: portable-061227f8ce69f37e4a65a08beace56195d374bb6346c188ba3a6ab93b9a3c349
+        executionOrigin:
+          workflow:
+            hash: 7ce8fdaf0677ac46e6ccb70901eeb1f45a032d4eac90d4af3ffd9a5d906f5bbe
+            id: comet-classic-full
+            version: "2"
+        id: multi-account-token:20
+        input:
+          input:
+            change: multi-account-token
+            changeDir: docs/openspec/changes/multi-account-token
+            workspaceBaseline:
+              ref: eea7fc01-7a8d-4958-b9f3-dcf3ae2d29b8
+          outputs: {}
+        inputHash: 257602e6eecc44c32b493677905e877f7acaa98220693abd6a609803ae075b22
+        outcome:
+          actionId: multi-account-token:20
+          attempt: 1
+          claimToken: portable-061227f8ce69f37e4a65a08beace56195d374bb6346c188ba3a6ab93b9a3c349
+          inputHash: 257602e6eecc44c32b493677905e877f7acaa98220693abd6a609803ae075b22
+          outcomeId: 72cdd8ca-4025-4821-a2c0-f4aa448b7cf7
+          output:
+            prBaseBranch: main
+            remote: origin
+            summary: "Archive multi-account-token: sync the three delta specs into the main
+              specs, move the change into the OpenSpec archive, and create one
+              archive commit on branch comet/multi-account-token containing the
+              implementation (35 working-tree entries), the verification report,
+              and the plan. No change to main; push to origin or a PR against
+              main only if the user selects it."
+            targetBranch: comet/multi-account-token
+          status: succeeded
+        protocolVersion: 1
+        receipts:
+          - hash: d2c8396d2e66f101caa35327526a7d1858ce66f7d5e7aaf6be059927792fc080
+            outcomeId: 72cdd8ca-4025-4821-a2c0-f4aa448b7cf7
+        reconciliations: []
+        ref: comet-archive
+        requiredCapabilities: []
+        retry: manual
+        runId: multi-account-token
+        status: succeeded
+        stepId: full.archive.prepare
+        type: invoke_skill
+      - attempt: 1
+        claim:
+          executorId: comet-classic-archive-preflight
+          token: portable-53ec668df5306839829d0b4133347538465754b4118cbe7eac5cca82937eeadf
+        executionOrigin:
+          workflow:
+            hash: 7ce8fdaf0677ac46e6ccb70901eeb1f45a032d4eac90d4af3ffd9a5d906f5bbe
+            id: comet-classic-full
+            version: "2"
+        id: multi-account-token:22
+        input:
+          input:
+            change: multi-account-token
+            changeDir: docs/openspec/changes/multi-account-token
+            workspaceBaseline:
+              ref: eea7fc01-7a8d-4958-b9f3-dcf3ae2d29b8
+          outputs: {}
+        inputHash: 3479dc616c987b2afba04568cd0879b132d5be88839868cd16746f90ee2e8355
+        outcome:
+          actionId: multi-account-token:22
+          attempt: 1
+          claimToken: portable-53ec668df5306839829d0b4133347538465754b4118cbe7eac5cca82937eeadf
+          inputHash: 3479dc616c987b2afba04568cd0879b132d5be88839868cd16746f90ee2e8355
+          outcomeId: 464b7680-16bd-4d02-9e3b-116656ad28e9
+          output:
+            baseCommit: 05c2ce24eeed21ef1237660bd50fbb1e8d8f436f
+            deliveryAction: local
+            deliveryPaths:
+              - lib/core/app_controller.dart
+              - lib/core/models/account.dart
+              - lib/core/services/account_service.dart
+              - lib/core/services/account_store.dart
+              - lib/core/services/drink_api_service.dart
+              - lib/core/services/token_import_parser.dart
+              - lib/core/services/token_import_resolver.dart
+              - lib/core/utils/account_display.dart
+              - lib/core/utils/account_prefs_keys.dart
+              - lib/core/widgets/app_form_fields.dart
+              - lib/features/account/account_controller.dart
+              - lib/features/account/account_page.dart
+              - lib/features/home/home_controller.dart
+              - lib/features/home/home_page.dart
+              - lib/features/login/login_controller.dart
+              - lib/features/login/login_page.dart
+              - lib/main.dart
+              - test/core/app_controller_account_test.dart
+              - test/core/services/account_service_test.dart
+              - test/core/services/account_store_migration_test.dart
+              - test/core/services/account_store_test.dart
+              - test/core/services/drink_api_service_probe_test.dart
+              - test/core/services/drink_api_service_session_test.dart
+              - test/core/services/token_import_parser_test.dart
+              - test/core/services/token_import_resolver_test.dart
+              - test/core/utils/account_display_test.dart
+              - test/core/utils/account_prefs_keys_test.dart
+              - test/features/account/account_page_test.dart
+              - test/features/account/multi_account_flow_test.dart
+              - test/features/home/home_account_prefs_test.dart
+              - test/features/home/home_page_ui_test.dart
+              - test/features/login/fake_account_service.dart
+              - test/features/login/fake_drink_api_service.dart
+              - test/features/login/login_page_ui_test.dart
+            prBaseBranch: main
+            remote: origin
+            remoteIdentity: 4673629d327541c996b24cbbeb29b4ca4c887a47e462f18cd5ad41f7a6f629c3
+            targetBranch: comet/multi-account-token
+            verifiedBranch: comet/multi-account-token
+          status: succeeded
+        protocolVersion: 1
+        receipts:
+          - hash: 8b400bd8bf3a3643403bb1575af84cb94ca363342d4714cd058d7ec94efa1d83
+            outcomeId: 464b7680-16bd-4d02-9e3b-116656ad28e9
+        reconciliations: []
+        ref: classic-archive-preflight
+        requiredCapabilities: []
+        retry: manual
+        runId: multi-account-token
+        status: succeeded
+        stepId: full.archive.preflight
+        type: call_tool
+      - attempt: 1
+        claim:
+          executorId: comet-classic-archive
+          token: portable-ada92cbf104f2faa336a29308a92780f3bc70d96ad9c11aad8f028501a270283
+        executionOrigin:
+          workflow:
+            hash: 7ce8fdaf0677ac46e6ccb70901eeb1f45a032d4eac90d4af3ffd9a5d906f5bbe
+            id: comet-classic-full
+            version: "2"
+        id: multi-account-token:23
+        input:
+          input:
+            change: multi-account-token
+            changeDir: docs/openspec/changes/multi-account-token
+            workspaceBaseline:
+              ref: eea7fc01-7a8d-4958-b9f3-dcf3ae2d29b8
+          outputs: {}
+        inputHash: da9b9a28b37577506949daba6dfca885df317c517980232a36df2ae9c4deacaa
+        outcome:
+          actionId: multi-account-token:23
+          artifacts: []
+          attempt: 1
+          claimToken: portable-ada92cbf104f2faa336a29308a92780f3bc70d96ad9c11aad8f028501a270283
+          inputHash: da9b9a28b37577506949daba6dfca885df317c517980232a36df2ae9c4deacaa
+          outcomeId: 6638b7e0-93f8-42ed-9a73-e20222ab90c7
+          output:
+            archiveDirectory: docs/openspec/changes/archive/2026-12-12-multi-account-token
+          status: succeeded
+        protocolVersion: 1
+        receipts:
+          - hash: 9a8d3cf48eb2e5ff30794c65e21519492690cc88b74c732c6922d211679093c2
+            outcomeId: 6638b7e0-93f8-42ed-9a73-e20222ab90c7
+        reconciliations: []
+        ref: classic-archive
+        requiredCapabilities: []
+        retry: manual
+        runId: multi-account-token
+        status: succeeded
+        stepId: full.archive.execute
+        type: call_tool
+      - attempt: 1
+        id: multi-account-token:24
+        input:
+          input:
+            change: multi-account-token
+            changeDir: docs/openspec/changes/multi-account-token
+            workspaceBaseline:
+              ref: eea7fc01-7a8d-4958-b9f3-dcf3ae2d29b8
+          outputs: {}
+        inputHash: e2249a421fc2f75577b785885477917c6b4f6842471fae333e8017fb62380f81
+        protocolVersion: 1
+        receipts: []
+        reconciliations: []
+        ref: comet-archive
+        requiredCapabilities: []
+        retry: manual
+        runId: multi-account-token
+        status: pending
+        stepId: full.archive.deliver
+        type: invoke_skill
+    actionContexts:
+      multi-account-token:1:
+        results: {}
+        sequence: 1
+      multi-account-token:11:
+        results: {}
+        sequence: 11
+      multi-account-token:13:
+        results: {}
+        sequence: 13
+      multi-account-token:14:
+        results: {}
+        sequence: 14
+      multi-account-token:15:
+        results: {}
+        sequence: 15
+      multi-account-token:17:
+        results: {}
+        sequence: 17
+      multi-account-token:18:
+        results: {}
+        sequence: 18
+      multi-account-token:20:
+        results: {}
+        sequence: 20
+      multi-account-token:22:
+        results: {}
+        sequence: 22
+      multi-account-token:23:
+        results: {}
+        sequence: 23
+      multi-account-token:24:
+        results: {}
+        sequence: 24
+      multi-account-token:4:
+        results: {}
+        sequence: 4
+      multi-account-token:5:
+        results: {}
+        sequence: 5
+      multi-account-token:7:
+        results: {}
+        sequence: 7
+      multi-account-token:9:
+        results: {}
+        sequence: 9
+    waits:
+      - id: multi-account-token:3
+        stepId: full.open.confirm
+        sequence: 3
+        status: resolved
+        proposal:
+          input:
+            change: multi-account-token
+            changeDir: docs/openspec/changes/multi-account-token
+            workspaceBaseline:
+              ref: eea7fc01-7a8d-4958-b9f3-dcf3ae2d29b8
+          outputs:
+            full.open:
+              event: open-complete
+            full.open.evidence:
+              contentHash: e775d2467d146cb6b783a266815750a0edb03c7c4bdb254f792746e44c43359b
+              ref: docs/openspec/changes/multi-account-token
+        proposalHash: 3eeb13f6085f66165249a5a2f0593cddf88051b6654a77786e7dcff46f397203
+        choices:
+          - approved
+          - rejected
+        results: {}
+        decision:
+          id: classic-open-e775d2467d146cb6b783a266815750a0edb03c7c4bdb254f792746e44c43359b
+          choice: approved
+          proposalHash: 3eeb13f6085f66165249a5a2f0593cddf88051b6654a77786e7dcff46f397203
+      - id: multi-account-token:6
+        stepId: full.design.confirm
+        sequence: 6
+        status: resolved
+        proposal:
+          input:
+            change: multi-account-token
+            changeDir: docs/openspec/changes/multi-account-token
+            workspaceBaseline:
+              ref: eea7fc01-7a8d-4958-b9f3-dcf3ae2d29b8
+          outputs:
+            full.design.handoff:
+              handoffContext: docs/openspec/changes/multi-account-token/proposal.md
+              handoffHash: ac3767bebb022e1d126835b02c62be4342fe105550ba5042cbbdfcf6561c4b27
+              proposal: >-
+                Recommended approach A: a single versioned JSON AccountStore
+                (drink_water_accounts_v1) with a serialized write queue and
+                commit-after-persist; legacy token and global device keys remain
+                as a rollback mirror. Pure
+                TokenImportParser/TokenImportResolver, with AccountService
+                orchestrating probe, merge (uid then phone), switch, expiry, and
+                delete. DrinkApiService gains probeToken against ui/app/master
+                and keeps the active credentials mirror; it never reads the
+                store. Switching deletes HomeController and navigates to a fresh
+                HomePage, and async loads check account/epoch snapshots. Device
+                keys are namespaced account:<id>:..., falling back to global
+                keys only when no account exists. -99 marks expired without
+                deleting; -98/network leave status unchanged; re-import revives
+                the same account. The login token form becomes multi-line; a new
+                account page replaces the old logout action; tokens stay local
+                and masked with a one-time risk notice.
+
+
+                Alternatives considered: per-account preference keys without an
+                aggregate store (rejected: partial writes, no atomic current
+                pointer); accounts layered on the legacy token path (rejected:
+                no switch isolation, destructive account-null logout remains);
+                platform auto-detection via acc/score/mission-lst with
+                ApplicationType (deferred: conflicts with the approved header
+                contract, and qlife slots already name the tokens); automatic
+                deletion of expired accounts (rejected: loses notes and
+                preferences).
+
+
+                Risks: plaintext tokens (mitigated by masking, no logging, risk
+                notice); migration failure (legacy keys stay authoritative for
+                that launch, retry next launch); duplicated token in the legacy
+                mirror (deliberate rollback compatibility); batch rate limiting
+                (sequential probes, skip stored tokens, stop on -98, save
+                validated entries); removal of logout (explicit confirmed
+                account deletion).
+
+
+                Spec Patch: none; the approved delta specs already match this
+                behavior.
+
+
+                Verification: unit tests for store/migration, parser/resolver,
+                probe, service, keys, expiry and stale results; widget tests for
+                login batch/risk notice, account page actions and home
+                switching; fvm flutter analyze and fvm flutter test, plus a
+                seeded-legacy migration walkthrough.
+              requirementsEvidence:
+                ref: docs/openspec/changes/multi-account-token
+              sourceEvidence:
+                ref: docs/openspec/changes/multi-account-token
+        proposalHash: 8c612cafdbc200c957fd9ce42d7a14395a185546dd301756ab0ec9acf01e144f
+        choices:
+          - approved
+          - rejected
+        results: {}
+        decision:
+          id: classic-design-8c612cafdbc200c957fd9ce42d7a14395a185546dd301756ab0ec9acf01e144f-approved
+          choice: approved
+          proposalHash: 8c612cafdbc200c957fd9ce42d7a14395a185546dd301756ab0ec9acf01e144f
+      - id: multi-account-token:10
+        stepId: full.build.confirm
+        sequence: 10
+        status: resolved
+        proposal:
+          input:
+            change: multi-account-token
+            changeDir: docs/openspec/changes/multi-account-token
+            workspaceBaseline:
+              ref: eea7fc01-7a8d-4958-b9f3-dcf3ae2d29b8
+          outputs:
+            full.build.configure:
+              boundBranch: comet/multi-account-token
+              buildMode: executing-plans
+              directOverride: false
+              isolation: worktree
+              reviewMode: standard
+              subagentDispatch: null
+              tddMode: tdd
+        proposalHash: 56187047f0122b9e69b8d3218dd8eb3988de9a380863c60ba6896b6328eb0225
+        choices:
+          - approved
+          - rejected
+        results: {}
+        decision:
+          id: 48cc90c9-99ef-4101-8f0c-6695f36be861
+          choice: approved
+          proposalHash: 56187047f0122b9e69b8d3218dd8eb3988de9a380863c60ba6896b6328eb0225
+      - id: multi-account-token:21
+        stepId: full.archive.confirm
+        sequence: 21
+        status: resolved
+        proposal:
+          input:
+            change: multi-account-token
+            changeDir: docs/openspec/changes/multi-account-token
+            workspaceBaseline:
+              ref: eea7fc01-7a8d-4958-b9f3-dcf3ae2d29b8
+          outputs:
+            full.archive.prepare:
+              prBaseBranch: main
+              remote: origin
+              summary: "Archive multi-account-token: sync the three delta specs into the main
+                specs, move the change into the OpenSpec archive, and create one
+                archive commit on branch comet/multi-account-token containing
+                the implementation (35 working-tree entries), the verification
+                report, and the plan. No change to main; push to origin or a PR
+                against main only if the user selects it."
+              targetBranch: comet/multi-account-token
+        proposalHash: f760207a52d7f7540b820fe17d48af6a7629aa8aff3467667d5d0f40287d82ca
+        choices:
+          - local
+          - push
+          - pr
+          - reverify
+          - later
+        results: {}
+        decision:
+          id: classic-archive-f760207a52d7f7540b820fe17d48af6a7629aa8aff3467667d5d0f40287d82ca-local
+          choice: local
+          proposalHash: f760207a52d7f7540b820fe17d48af6a7629aa8aff3467667d5d0f40287d82ca
+    evidenceWaits:
+      - id: multi-account-token:2
+        stepId: full.open.evidence
+        sequence: 2
+        kind: classic-open-artifacts
+        status: resolved
+        results: {}
+        receipt:
+          ref: docs/openspec/changes/multi-account-token
+          contentHash: e775d2467d146cb6b783a266815750a0edb03c7c4bdb254f792746e44c43359b
+          submissionId: f7ed5f81-ab95-47cb-9efe-3b96df52f04d
+      - id: multi-account-token:8
+        stepId: full.design.evidence
+        sequence: 8
+        kind: classic-design-document
+        status: resolved
+        results: {}
+        receipt:
+          ref: docs/openspec/changes/multi-account-token/design.md
+          contentHash: 0ad698ad9e7af433dacbaa1e3fea16dfdfe7f016a4ac13402973d348d193d3f6
+          submissionId: dda522ac-603f-4a80-b2f9-b93558ae6c56
+      - id: multi-account-token:12
+        stepId: full.build.plan.evidence
+        sequence: 12
+        kind: classic-build-plan
+        status: resolved
+        results: {}
+        receipt:
+          ref: docs/superpowers/plans/2026-12-12-multi-account-token.md
+          contentHash: 89dfba8b9029398bc588af553cd57a6bd961eea1cc2ce40c18ac7f3b43ee884d
+          submissionId: 4b2b7130-268a-47a9-b589-bd0c0e3f1748
+      - id: multi-account-token:16
+        stepId: full.build.plan.evidence
+        sequence: 16
+        kind: classic-build-plan
+        status: resolved
+        results: {}
+        receipt:
+          ref: docs/superpowers/plans/2026-12-12-multi-account-token.md
+          contentHash: edf910c05826d0537342a5372f33e35cca23ff1f4eaa61c6aaf8463c450f2065
+          submissionId: 8addf1e1-4fe5-43b3-9571-e8ae2f0b3c6a
+      - id: multi-account-token:19
+        stepId: full.verify.report.evidence
+        sequence: 19
+        kind: classic-verification-report
+        status: resolved
+        results: {}
+        receipt:
+          ref: docs/superpowers/reports/2026-12-12-multi-account-token-verify.md
+          contentHash: f8e74b22f8e62c1f9662ec72e8e49a704335faf200795fdf16d25f9dcc410346
+          submissionId: a61de640-d6da-42fc-860b-b4bfec940d8d
+    ready: []
+    joins: {}
+    outputs: {}
+    children: []
+    lineage: []
+  sourceRevision: 38
+  sourceHash: b375f7487dc1e658c52f0acfa702160cc89d285d05c79b1cdd9e9378aa7ae3da
+  pool:
+    version: 3
+    values:
+      - event: open-complete
+      - choice: approved
+        proposal:
+          input:
+            change: multi-account-token
+            changeDir: docs/openspec/changes/multi-account-token
+            workspaceBaseline:
+              ref: eea7fc01-7a8d-4958-b9f3-dcf3ae2d29b8
+          outputs:
+            full.open:
+              event: open-complete
+            full.open.evidence:
+              contentHash: e775d2467d146cb6b783a266815750a0edb03c7c4bdb254f792746e44c43359b
+              ref: docs/openspec/changes/multi-account-token
+      - contentHash: e775d2467d146cb6b783a266815750a0edb03c7c4bdb254f792746e44c43359b
+        ref: docs/openspec/changes/multi-account-token
+      - contentHash: d640d144e3b293d67eb13a91328ac50b92d8741902daf1be75de9ef194ec38b7
+      - choice: approved
+        proposal:
+          input:
+            change: multi-account-token
+            changeDir: docs/openspec/changes/multi-account-token
+            workspaceBaseline:
+              ref: eea7fc01-7a8d-4958-b9f3-dcf3ae2d29b8
+          outputs:
+            full.design.handoff:
+              handoffContext: docs/openspec/changes/multi-account-token/proposal.md
+              handoffHash: ac3767bebb022e1d126835b02c62be4342fe105550ba5042cbbdfcf6561c4b27
+              proposal: >-
+                Recommended approach A: a single versioned JSON AccountStore
+                (drink_water_accounts_v1) with a serialized write queue and
+                commit-after-persist; legacy token and global device keys remain
+                as a rollback mirror. Pure
+                TokenImportParser/TokenImportResolver, with AccountService
+                orchestrating probe, merge (uid then phone), switch, expiry, and
+                delete. DrinkApiService gains probeToken against ui/app/master
+                and keeps the active credentials mirror; it never reads the
+                store. Switching deletes HomeController and navigates to a fresh
+                HomePage, and async loads check account/epoch snapshots. Device
+                keys are namespaced account:<id>:..., falling back to global
+                keys only when no account exists. -99 marks expired without
+                deleting; -98/network leave status unchanged; re-import revives
+                the same account. The login token form becomes multi-line; a new
+                account page replaces the old logout action; tokens stay local
+                and masked with a one-time risk notice.
+
+
+                Alternatives considered: per-account preference keys without an
+                aggregate store (rejected: partial writes, no atomic current
+                pointer); accounts layered on the legacy token path (rejected:
+                no switch isolation, destructive account-null logout remains);
+                platform auto-detection via acc/score/mission-lst with
+                ApplicationType (deferred: conflicts with the approved header
+                contract, and qlife slots already name the tokens); automatic
+                deletion of expired accounts (rejected: loses notes and
+                preferences).
+
+
+                Risks: plaintext tokens (mitigated by masking, no logging, risk
+                notice); migration failure (legacy keys stay authoritative for
+                that launch, retry next launch); duplicated token in the legacy
+                mirror (deliberate rollback compatibility); batch rate limiting
+                (sequential probes, skip stored tokens, stop on -98, save
+                validated entries); removal of logout (explicit confirmed
+                account deletion).
+
+
+                Spec Patch: none; the approved delta specs already match this
+                behavior.
+
+
+                Verification: unit tests for store/migration, parser/resolver,
+                probe, service, keys, expiry and stale results; widget tests for
+                login batch/risk notice, account page actions and home
+                switching; fvm flutter analyze and fvm flutter test, plus a
+                seeded-legacy migration walkthrough.
+              requirementsEvidence:
+                ref: docs/openspec/changes/multi-account-token
+              sourceEvidence:
+                ref: docs/openspec/changes/multi-account-token
+      - handoffContext: docs/openspec/changes/multi-account-token/proposal.md
+        handoffHash: ac3767bebb022e1d126835b02c62be4342fe105550ba5042cbbdfcf6561c4b27
+        proposal: >-
+          Recommended approach A: a single versioned JSON AccountStore
+          (drink_water_accounts_v1) with a serialized write queue and
+          commit-after-persist; legacy token and global device keys remain as a
+          rollback mirror. Pure TokenImportParser/TokenImportResolver, with
+          AccountService orchestrating probe, merge (uid then phone), switch,
+          expiry, and delete. DrinkApiService gains probeToken against
+          ui/app/master and keeps the active credentials mirror; it never reads
+          the store. Switching deletes HomeController and navigates to a fresh
+          HomePage, and async loads check account/epoch snapshots. Device keys
+          are namespaced account:<id>:..., falling back to global keys only when
+          no account exists. -99 marks expired without deleting; -98/network
+          leave status unchanged; re-import revives the same account. The login
+          token form becomes multi-line; a new account page replaces the old
+          logout action; tokens stay local and masked with a one-time risk
+          notice.
+
+
+          Alternatives considered: per-account preference keys without an
+          aggregate store (rejected: partial writes, no atomic current pointer);
+          accounts layered on the legacy token path (rejected: no switch
+          isolation, destructive account-null logout remains); platform
+          auto-detection via acc/score/mission-lst with ApplicationType
+          (deferred: conflicts with the approved header contract, and qlife
+          slots already name the tokens); automatic deletion of expired accounts
+          (rejected: loses notes and preferences).
+
+
+          Risks: plaintext tokens (mitigated by masking, no logging, risk
+          notice); migration failure (legacy keys stay authoritative for that
+          launch, retry next launch); duplicated token in the legacy mirror
+          (deliberate rollback compatibility); batch rate limiting (sequential
+          probes, skip stored tokens, stop on -98, save validated entries);
+          removal of logout (explicit confirmed account deletion).
+
+
+          Spec Patch: none; the approved delta specs already match this
+          behavior.
+
+
+          Verification: unit tests for store/migration, parser/resolver, probe,
+          service, keys, expiry and stale results; widget tests for login
+          batch/risk notice, account page actions and home switching; fvm
+          flutter analyze and fvm flutter test, plus a seeded-legacy migration
+          walkthrough.
+        requirementsEvidence:
+          ref: docs/openspec/changes/multi-account-token
+        sourceEvidence:
+          ref: docs/openspec/changes/multi-account-token
+      - designDoc: docs/openspec/changes/multi-account-token/design.md
+      - contentHash: 0ad698ad9e7af433dacbaa1e3fea16dfdfe7f016a4ac13402973d348d193d3f6
+        ref: docs/openspec/changes/multi-account-token/design.md
+      - boundBranch: comet/multi-account-token
+        buildMode: executing-plans
+        directOverride: false
+        isolation: worktree
+        reviewMode: standard
+        subagentDispatch: null
+        tddMode: tdd
+      - choice: approved
+        proposal:
+          input:
+            change: multi-account-token
+            changeDir: docs/openspec/changes/multi-account-token
+            workspaceBaseline:
+              ref: eea7fc01-7a8d-4958-b9f3-dcf3ae2d29b8
+          outputs:
+            full.build.configure:
+              boundBranch: comet/multi-account-token
+              buildMode: executing-plans
+              directOverride: false
+              isolation: worktree
+              reviewMode: standard
+              subagentDispatch: null
+              tddMode: tdd
+      - designEvidence:
+          contentHash: 0ad698ad9e7af433dacbaa1e3fea16dfdfe7f016a4ac13402973d348d193d3f6
+          ref: docs/openspec/changes/multi-account-token/design.md
+        plan: docs/superpowers/plans/2026-12-12-multi-account-token.md
+        planEvidence:
+          contentHash: 89dfba8b9029398bc588af553cd57a6bd961eea1cc2ce40c18ac7f3b43ee884d
+          ref: docs/superpowers/plans/2026-12-12-multi-account-token.md
+      - contentHash: 89dfba8b9029398bc588af553cd57a6bd961eea1cc2ce40c18ac7f3b43ee884d
+        ref: docs/superpowers/plans/2026-12-12-multi-account-token.md
+      - checks:
+          - name: fvm flutter analyze
+            note: No analyzer errors or warnings. The only remaining info is the
+              pre-existing constant_identifier_names on LOGIN_SALT in
+              lib/core/services/drink_api_signer.dart, a file untouched by this
+              change.
+            result: passed
+          - name: fvm flutter test
+            note: "Full suite after review fixes: 289 tests passed, 0 failed (was 282 before
+              the 7 added regression tests)."
+            result: passed
+          - name: independent code review (standard)
+            note: "A fresh reviewer reviewed the complete working diff and reported 10
+              findings. All were addressed: SMS login now adopts its credentials
+              into the account store; logout deletes the old HomeController;
+              migration skips wrong-typed notes without dropping the account;
+              rate-limited batches report every unprocessed line; duplicate
+              imports are reported as already present instead of invalid;
+              re-check shows its result; maskToken fully masks 8-character
+              tokens; probe accepts string -99/-98 codes; getDeviceList no
+              longer expires accounts on non-auth server errors. Focused tests
+              and the full suite were rerun after the fixes."
+            result: passed
+        event: build-complete
+      - event: verify-fail
+        reason: Independent re-review found adoptActiveSession reads SMS credentials
+          after initialize() applies the stored current account, so a login can
+          be silently discarded when initialization did not run before SMS login
+      - designEvidence:
+          contentHash: 0ad698ad9e7af433dacbaa1e3fea16dfdfe7f016a4ac13402973d348d193d3f6
+          ref: docs/openspec/changes/multi-account-token/design.md
+        plan: docs/superpowers/plans/2026-12-12-multi-account-token.md
+        planEvidence:
+          contentHash: edf910c05826d0537342a5372f33e35cca23ff1f4eaa61c6aaf8463c450f2065
+          ref: docs/superpowers/plans/2026-12-12-multi-account-token.md
+      - contentHash: edf910c05826d0537342a5372f33e35cca23ff1f4eaa61c6aaf8463c450f2065
+        ref: docs/superpowers/plans/2026-12-12-multi-account-token.md
+      - checks:
+          - name: fvm flutter analyze
+            note: No analyzer errors or warnings after the second fix round. The only
+              remaining info is the pre-existing constant_identifier_names on
+              LOGIN_SALT in lib/core/services/drink_api_signer.dart, a file
+              untouched by this change.
+            result: passed
+          - name: fvm flutter test
+            note: "Full suite after review fixes and the second fix round: 292 tests passed,
+              0 failed."
+            result: passed
+          - name: independent code review (standard)
+            note: "A fresh reviewer reviewed the complete working diff and reported 10
+              findings; all were addressed. A second incremental review of the
+              fixes confirmed all 10 resolved and raised one new low-severity
+              finding: adoptActiveSession read the SMS credentials after
+              initialize() had already applied the stored current account, so a
+              lazy initialization could overwrite the fresh login. The
+              credentials are now captured before initialize(), with a red-green
+              regression test."
+            result: passed
+        event: build-complete
+      - contentHash: f8e74b22f8e62c1f9662ec72e8e49a704335faf200795fdf16d25f9dcc410346
+        ref: docs/superpowers/reports/2026-12-12-multi-account-token-verify.md
+      - checks:
+          - name: fvm flutter analyze
+            note: No errors or warnings. The only info is the pre-existing
+              constant_identifier_names on LOGIN_SALT in
+              lib/core/services/drink_api_signer.dart, untouched by this change.
+            result: passed
+          - name: fvm flutter test
+            note: "Full suite: 292 tests passed, 0 failed."
+            result: passed
+          - name: git diff --check
+            note: No whitespace errors.
+            result: passed
+          - name: OpenSpec artifact check
+            note: "comet classic openspec status reports artifactRequirements.problems: [];
+              proposal, specs, design and tasks are done; tasks 26/26 checked."
+            result: passed
+          - name: independent code review (standard)
+            note: First review reported 10 findings, all fixed. Second incremental review
+              confirmed them and raised one low-severity finding in
+              adoptActiveSession, fixed by capturing SMS credentials before
+              initialize(); regression test verified red then green.
+            result: passed
+        event: verification-ready
+        verificationReport: docs/superpowers/reports/2026-12-12-multi-account-token-verify.md
+      - choice: local
+        proposal:
+          input:
+            change: multi-account-token
+            changeDir: docs/openspec/changes/multi-account-token
+            workspaceBaseline:
+              ref: eea7fc01-7a8d-4958-b9f3-dcf3ae2d29b8
+          outputs:
+            full.archive.prepare:
+              prBaseBranch: main
+              remote: origin
+              summary: "Archive multi-account-token: sync the three delta specs into the main
+                specs, move the change into the OpenSpec archive, and create one
+                archive commit on branch comet/multi-account-token containing
+                the implementation (35 working-tree entries), the verification
+                report, and the plan. No change to main; push to origin or a PR
+                against main only if the user selects it."
+              targetBranch: comet/multi-account-token
+      - prBaseBranch: main
+        remote: origin
+        summary: "Archive multi-account-token: sync the three delta specs into the main
+          specs, move the change into the OpenSpec archive, and create one
+          archive commit on branch comet/multi-account-token containing the
+          implementation (35 working-tree entries), the verification report, and
+          the plan. No change to main; push to origin or a PR against main only
+          if the user selects it."
+        targetBranch: comet/multi-account-token
+      - baseCommit: 05c2ce24eeed21ef1237660bd50fbb1e8d8f436f
+        deliveryAction: local
+        deliveryPaths:
+          - lib/core/app_controller.dart
+          - lib/core/models/account.dart
+          - lib/core/services/account_service.dart
+          - lib/core/services/account_store.dart
+          - lib/core/services/drink_api_service.dart
+          - lib/core/services/token_import_parser.dart
+          - lib/core/services/token_import_resolver.dart
+          - lib/core/utils/account_display.dart
+          - lib/core/utils/account_prefs_keys.dart
+          - lib/core/widgets/app_form_fields.dart
+          - lib/features/account/account_controller.dart
+          - lib/features/account/account_page.dart
+          - lib/features/home/home_controller.dart
+          - lib/features/home/home_page.dart
+          - lib/features/login/login_controller.dart
+          - lib/features/login/login_page.dart
+          - lib/main.dart
+          - test/core/app_controller_account_test.dart
+          - test/core/services/account_service_test.dart
+          - test/core/services/account_store_migration_test.dart
+          - test/core/services/account_store_test.dart
+          - test/core/services/drink_api_service_probe_test.dart
+          - test/core/services/drink_api_service_session_test.dart
+          - test/core/services/token_import_parser_test.dart
+          - test/core/services/token_import_resolver_test.dart
+          - test/core/utils/account_display_test.dart
+          - test/core/utils/account_prefs_keys_test.dart
+          - test/features/account/account_page_test.dart
+          - test/features/account/multi_account_flow_test.dart
+          - test/features/home/home_account_prefs_test.dart
+          - test/features/home/home_page_ui_test.dart
+          - test/features/login/fake_account_service.dart
+          - test/features/login/fake_drink_api_service.dart
+          - test/features/login/login_page_ui_test.dart
+        prBaseBranch: main
+        remote: origin
+        remoteIdentity: 4673629d327541c996b24cbbeb29b4ca4c887a47e462f18cd5ad41f7a6f629c3
+        targetBranch: comet/multi-account-token
+        verifiedBranch: comet/multi-account-token
+      - archiveDirectory: docs/openspec/changes/archive/2026-12-12-multi-account-token
+      - sequence: 9
+        value:
+          boundBranch: comet/multi-account-token
+          buildMode: executing-plans
+          directOverride: false
+          isolation: worktree
+          reviewMode: standard
+          subagentDispatch: null
+          tddMode: tdd
+      - sequence: 10
+        value:
+          choice: approved
+          proposal:
+            input:
+              change: multi-account-token
+              changeDir: docs/openspec/changes/multi-account-token
+              workspaceBaseline:
+                ref: eea7fc01-7a8d-4958-b9f3-dcf3ae2d29b8
+            outputs:
+              full.build.configure:
+                boundBranch: comet/multi-account-token
+                buildMode: executing-plans
+                directOverride: false
+                isolation: worktree
+                reviewMode: standard
+                subagentDispatch: null
+                tddMode: tdd
+      - sequence: 6
+        value:
+          choice: approved
+          proposal:
+            input:
+              change: multi-account-token
+              changeDir: docs/openspec/changes/multi-account-token
+              workspaceBaseline:
+                ref: eea7fc01-7a8d-4958-b9f3-dcf3ae2d29b8
+            outputs:
+              full.design.handoff:
+                handoffContext: docs/openspec/changes/multi-account-token/proposal.md
+                handoffHash: ac3767bebb022e1d126835b02c62be4342fe105550ba5042cbbdfcf6561c4b27
+                proposal: >-
+                  Recommended approach A: a single versioned JSON AccountStore
+                  (drink_water_accounts_v1) with a serialized write queue and
+                  commit-after-persist; legacy token and global device keys
+                  remain as a rollback mirror. Pure
+                  TokenImportParser/TokenImportResolver, with AccountService
+                  orchestrating probe, merge (uid then phone), switch, expiry,
+                  and delete. DrinkApiService gains probeToken against
+                  ui/app/master and keeps the active credentials mirror; it
+                  never reads the store. Switching deletes HomeController and
+                  navigates to a fresh HomePage, and async loads check
+                  account/epoch snapshots. Device keys are namespaced
+                  account:<id>:..., falling back to global keys only when no
+                  account exists. -99 marks expired without deleting;
+                  -98/network leave status unchanged; re-import revives the same
+                  account. The login token form becomes multi-line; a new
+                  account page replaces the old logout action; tokens stay local
+                  and masked with a one-time risk notice.
+
+
+                  Alternatives considered: per-account preference keys without
+                  an aggregate store (rejected: partial writes, no atomic
+                  current pointer); accounts layered on the legacy token path
+                  (rejected: no switch isolation, destructive account-null
+                  logout remains); platform auto-detection via
+                  acc/score/mission-lst with ApplicationType (deferred:
+                  conflicts with the approved header contract, and qlife slots
+                  already name the tokens); automatic deletion of expired
+                  accounts (rejected: loses notes and preferences).
+
+
+                  Risks: plaintext tokens (mitigated by masking, no logging,
+                  risk notice); migration failure (legacy keys stay
+                  authoritative for that launch, retry next launch); duplicated
+                  token in the legacy mirror (deliberate rollback
+                  compatibility); batch rate limiting (sequential probes, skip
+                  stored tokens, stop on -98, save validated entries); removal
+                  of logout (explicit confirmed account deletion).
+
+
+                  Spec Patch: none; the approved delta specs already match this
+                  behavior.
+
+
+                  Verification: unit tests for store/migration, parser/resolver,
+                  probe, service, keys, expiry and stale results; widget tests
+                  for login batch/risk notice, account page actions and home
+                  switching; fvm flutter analyze and fvm flutter test, plus a
+                  seeded-legacy migration walkthrough.
+                requirementsEvidence:
+                  ref: docs/openspec/changes/multi-account-token
+                sourceEvidence:
+                  ref: docs/openspec/changes/multi-account-token
+      - sequence: 7
+        value:
+          designDoc: docs/openspec/changes/multi-account-token/design.md
+      - sequence: 8
+        value:
+          contentHash: 0ad698ad9e7af433dacbaa1e3fea16dfdfe7f016a4ac13402973d348d193d3f6
+          ref: docs/openspec/changes/multi-account-token/design.md
+      - sequence: 5
+        value:
+          handoffContext: docs/openspec/changes/multi-account-token/proposal.md
+          handoffHash: ac3767bebb022e1d126835b02c62be4342fe105550ba5042cbbdfcf6561c4b27
+          proposal: >-
+            Recommended approach A: a single versioned JSON AccountStore
+            (drink_water_accounts_v1) with a serialized write queue and
+            commit-after-persist; legacy token and global device keys remain as
+            a rollback mirror. Pure TokenImportParser/TokenImportResolver, with
+            AccountService orchestrating probe, merge (uid then phone), switch,
+            expiry, and delete. DrinkApiService gains probeToken against
+            ui/app/master and keeps the active credentials mirror; it never
+            reads the store. Switching deletes HomeController and navigates to a
+            fresh HomePage, and async loads check account/epoch snapshots.
+            Device keys are namespaced account:<id>:..., falling back to global
+            keys only when no account exists. -99 marks expired without
+            deleting; -98/network leave status unchanged; re-import revives the
+            same account. The login token form becomes multi-line; a new account
+            page replaces the old logout action; tokens stay local and masked
+            with a one-time risk notice.
+
+
+            Alternatives considered: per-account preference keys without an
+            aggregate store (rejected: partial writes, no atomic current
+            pointer); accounts layered on the legacy token path (rejected: no
+            switch isolation, destructive account-null logout remains); platform
+            auto-detection via acc/score/mission-lst with ApplicationType
+            (deferred: conflicts with the approved header contract, and qlife
+            slots already name the tokens); automatic deletion of expired
+            accounts (rejected: loses notes and preferences).
+
+
+            Risks: plaintext tokens (mitigated by masking, no logging, risk
+            notice); migration failure (legacy keys stay authoritative for that
+            launch, retry next launch); duplicated token in the legacy mirror
+            (deliberate rollback compatibility); batch rate limiting (sequential
+            probes, skip stored tokens, stop on -98, save validated entries);
+            removal of logout (explicit confirmed account deletion).
+
+
+            Spec Patch: none; the approved delta specs already match this
+            behavior.
+
+
+            Verification: unit tests for store/migration, parser/resolver,
+            probe, service, keys, expiry and stale results; widget tests for
+            login batch/risk notice, account page actions and home switching;
+            fvm flutter analyze and fvm flutter test, plus a seeded-legacy
+            migration walkthrough.
+          requirementsEvidence:
+            ref: docs/openspec/changes/multi-account-token
+          sourceEvidence:
+            ref: docs/openspec/changes/multi-account-token
+      - sequence: 1
+        value:
+          event: open-complete
+      - sequence: 3
+        value:
+          choice: approved
+          proposal:
+            input:
+              change: multi-account-token
+              changeDir: docs/openspec/changes/multi-account-token
+              workspaceBaseline:
+                ref: eea7fc01-7a8d-4958-b9f3-dcf3ae2d29b8
+            outputs:
+              full.open:
+                event: open-complete
+              full.open.evidence:
+                contentHash: e775d2467d146cb6b783a266815750a0edb03c7c4bdb254f792746e44c43359b
+                ref: docs/openspec/changes/multi-account-token
+      - sequence: 2
+        value:
+          contentHash: e775d2467d146cb6b783a266815750a0edb03c7c4bdb254f792746e44c43359b
+          ref: docs/openspec/changes/multi-account-token
+      - sequence: 4
+        value:
+          contentHash: d640d144e3b293d67eb13a91328ac50b92d8741902daf1be75de9ef194ec38b7
+      - sequence: 11
+        value:
+          designEvidence:
+            contentHash: 0ad698ad9e7af433dacbaa1e3fea16dfdfe7f016a4ac13402973d348d193d3f6
+            ref: docs/openspec/changes/multi-account-token/design.md
+          plan: docs/superpowers/plans/2026-12-12-multi-account-token.md
+          planEvidence:
+            contentHash: 89dfba8b9029398bc588af553cd57a6bd961eea1cc2ce40c18ac7f3b43ee884d
+            ref: docs/superpowers/plans/2026-12-12-multi-account-token.md
+      - sequence: 12
+        value:
+          contentHash: 89dfba8b9029398bc588af553cd57a6bd961eea1cc2ce40c18ac7f3b43ee884d
+          ref: docs/superpowers/plans/2026-12-12-multi-account-token.md
+      - sequence: 13
+        value:
+          checks:
+            - name: fvm flutter analyze
+              note: No analyzer errors or warnings. The only remaining info is the
+                pre-existing constant_identifier_names on LOGIN_SALT in
+                lib/core/services/drink_api_signer.dart, a file untouched by
+                this change.
+              result: passed
+            - name: fvm flutter test
+              note: "Full suite after review fixes: 289 tests passed, 0 failed (was 282 before
+                the 7 added regression tests)."
+              result: passed
+            - name: independent code review (standard)
+              note: "A fresh reviewer reviewed the complete working diff and reported 10
+                findings. All were addressed: SMS login now adopts its
+                credentials into the account store; logout deletes the old
+                HomeController; migration skips wrong-typed notes without
+                dropping the account; rate-limited batches report every
+                unprocessed line; duplicate imports are reported as already
+                present instead of invalid; re-check shows its result; maskToken
+                fully masks 8-character tokens; probe accepts string -99/-98
+                codes; getDeviceList no longer expires accounts on non-auth
+                server errors. Focused tests and the full suite were rerun after
+                the fixes."
+              result: passed
+          event: build-complete
+      - sequence: 14
+        value:
+          event: verify-fail
+          reason: Independent re-review found adoptActiveSession reads SMS credentials
+            after initialize() applies the stored current account, so a login
+            can be silently discarded when initialization did not run before SMS
+            login
+      - sequence: 15
+        value:
+          designEvidence:
+            contentHash: 0ad698ad9e7af433dacbaa1e3fea16dfdfe7f016a4ac13402973d348d193d3f6
+            ref: docs/openspec/changes/multi-account-token/design.md
+          plan: docs/superpowers/plans/2026-12-12-multi-account-token.md
+          planEvidence:
+            contentHash: edf910c05826d0537342a5372f33e35cca23ff1f4eaa61c6aaf8463c450f2065
+            ref: docs/superpowers/plans/2026-12-12-multi-account-token.md
+      - sequence: 16
+        value:
+          contentHash: edf910c05826d0537342a5372f33e35cca23ff1f4eaa61c6aaf8463c450f2065
+          ref: docs/superpowers/plans/2026-12-12-multi-account-token.md
+      - sequence: 17
+        value:
+          checks:
+            - name: fvm flutter analyze
+              note: No analyzer errors or warnings after the second fix round. The only
+                remaining info is the pre-existing constant_identifier_names on
+                LOGIN_SALT in lib/core/services/drink_api_signer.dart, a file
+                untouched by this change.
+              result: passed
+            - name: fvm flutter test
+              note: "Full suite after review fixes and the second fix round: 292 tests passed,
+                0 failed."
+              result: passed
+            - name: independent code review (standard)
+              note: "A fresh reviewer reviewed the complete working diff and reported 10
+                findings; all were addressed. A second incremental review of the
+                fixes confirmed all 10 resolved and raised one new low-severity
+                finding: adoptActiveSession read the SMS credentials after
+                initialize() had already applied the stored current account, so
+                a lazy initialization could overwrite the fresh login. The
+                credentials are now captured before initialize(), with a
+                red-green regression test."
+              result: passed
+          event: build-complete
+      - sequence: 19
+        value:
+          contentHash: f8e74b22f8e62c1f9662ec72e8e49a704335faf200795fdf16d25f9dcc410346
+          ref: docs/superpowers/reports/2026-12-12-multi-account-token-verify.md
+      - sequence: 18
+        value:
+          checks:
+            - name: fvm flutter analyze
+              note: No errors or warnings. The only info is the pre-existing
+                constant_identifier_names on LOGIN_SALT in
+                lib/core/services/drink_api_signer.dart, untouched by this
+                change.
+              result: passed
+            - name: fvm flutter test
+              note: "Full suite: 292 tests passed, 0 failed."
+              result: passed
+            - name: git diff --check
+              note: No whitespace errors.
+              result: passed
+            - name: OpenSpec artifact check
+              note: "comet classic openspec status reports artifactRequirements.problems: [];
+                proposal, specs, design and tasks are done; tasks 26/26
+                checked."
+              result: passed
+            - name: independent code review (standard)
+              note: First review reported 10 findings, all fixed. Second incremental review
+                confirmed them and raised one low-severity finding in
+                adoptActiveSession, fixed by capturing SMS credentials before
+                initialize(); regression test verified red then green.
+              result: passed
+          event: verification-ready
+          verificationReport: docs/superpowers/reports/2026-12-12-multi-account-token-verify.md
+      - sequence: 21
+        value:
+          choice: local
+          proposal:
+            input:
+              change: multi-account-token
+              changeDir: docs/openspec/changes/multi-account-token
+              workspaceBaseline:
+                ref: eea7fc01-7a8d-4958-b9f3-dcf3ae2d29b8
+            outputs:
+              full.archive.prepare:
+                prBaseBranch: main
+                remote: origin
+                summary: "Archive multi-account-token: sync the three delta specs into the main
+                  specs, move the change into the OpenSpec archive, and create
+                  one archive commit on branch comet/multi-account-token
+                  containing the implementation (35 working-tree entries), the
+                  verification report, and the plan. No change to main; push to
+                  origin or a PR against main only if the user selects it."
+                targetBranch: comet/multi-account-token
+      - sequence: 20
+        value:
+          prBaseBranch: main
+          remote: origin
+          summary: "Archive multi-account-token: sync the three delta specs into the main
+            specs, move the change into the OpenSpec archive, and create one
+            archive commit on branch comet/multi-account-token containing the
+            implementation (35 working-tree entries), the verification report,
+            and the plan. No change to main; push to origin or a PR against main
+            only if the user selects it."
+          targetBranch: comet/multi-account-token
+      - sequence: 22
+        value:
+          baseCommit: 05c2ce24eeed21ef1237660bd50fbb1e8d8f436f
+          deliveryAction: local
+          deliveryPaths:
+            - lib/core/app_controller.dart
+            - lib/core/models/account.dart
+            - lib/core/services/account_service.dart
+            - lib/core/services/account_store.dart
+            - lib/core/services/drink_api_service.dart
+            - lib/core/services/token_import_parser.dart
+            - lib/core/services/token_import_resolver.dart
+            - lib/core/utils/account_display.dart
+            - lib/core/utils/account_prefs_keys.dart
+            - lib/core/widgets/app_form_fields.dart
+            - lib/features/account/account_controller.dart
+            - lib/features/account/account_page.dart
+            - lib/features/home/home_controller.dart
+            - lib/features/home/home_page.dart
+            - lib/features/login/login_controller.dart
+            - lib/features/login/login_page.dart
+            - lib/main.dart
+            - test/core/app_controller_account_test.dart
+            - test/core/services/account_service_test.dart
+            - test/core/services/account_store_migration_test.dart
+            - test/core/services/account_store_test.dart
+            - test/core/services/drink_api_service_probe_test.dart
+            - test/core/services/drink_api_service_session_test.dart
+            - test/core/services/token_import_parser_test.dart
+            - test/core/services/token_import_resolver_test.dart
+            - test/core/utils/account_display_test.dart
+            - test/core/utils/account_prefs_keys_test.dart
+            - test/features/account/account_page_test.dart
+            - test/features/account/multi_account_flow_test.dart
+            - test/features/home/home_account_prefs_test.dart
+            - test/features/home/home_page_ui_test.dart
+            - test/features/login/fake_account_service.dart
+            - test/features/login/fake_drink_api_service.dart
+            - test/features/login/login_page_ui_test.dart
+          prBaseBranch: main
+          remote: origin
+          remoteIdentity: 4673629d327541c996b24cbbeb29b4ca4c887a47e462f18cd5ad41f7a6f629c3
+          targetBranch: comet/multi-account-token
+          verifiedBranch: comet/multi-account-token
+      - sequence: 23
+        value:
+          archiveDirectory: docs/openspec/changes/archive/2026-12-12-multi-account-token
+    nodes:
+      - key: full.open
+        value: 0
+        left: null
+        right: null
+        height: 1
+      - key: full.open.evidence
+        value: 2
+        left: null
+        right: null
+        height: 1
+      - key: full.open.confirm
+        value: 1
+        left: 0
+        right: 1
+        height: 2
+      - key: full.open.revalidate
+        value: 3
+        left: null
+        right: null
+        height: 1
+      - key: full.open.evidence
+        value: 2
+        left: null
+        right: 3
+        height: 2
+      - key: full.open.confirm
+        value: 1
+        left: 0
+        right: 4
+        height: 3
+      - key: full.design.confirm
+        value: 4
+        left: null
+        right: null
+        height: 1
+      - key: full.open
+        value: 0
+        left: null
+        right: null
+        height: 1
+      - key: full.design.handoff
+        value: 5
+        left: 6
+        right: 7
+        height: 2
+      - key: full.open.confirm
+        value: 1
+        left: 8
+        right: 4
+        height: 3
+      - key: full.design.confirm
+        value: 4
+        left: null
+        right: null
+        height: 1
+      - key: full.design.evidence
+        value: 7
+        left: null
+        right: null
+        height: 1
+      - key: full.design.document
+        value: 6
+        left: 10
+        right: 11
+        height: 2
+      - key: full.design.handoff
+        value: 5
+        left: 12
+        right: 7
+        height: 3
+      - key: full.open.confirm
+        value: 1
+        left: 13
+        right: 4
+        height: 4
+      - key: full.build.configure
+        value: 8
+        left: null
+        right: null
+        height: 1
+      - key: full.design.confirm
+        value: 4
+        left: null
+        right: null
+        height: 1
+      - key: full.build.confirm
+        value: 9
+        left: 15
+        right: 16
+        height: 2
+      - key: full.design.handoff
+        value: 5
+        left: 11
+        right: 7
+        height: 2
+      - key: full.design.document
+        value: 6
+        left: 17
+        right: 18
+        height: 3
+      - key: full.open.confirm
+        value: 1
+        left: 19
+        right: 4
+        height: 4
+      - key: full.build.plan
+        value: 10
+        left: null
+        right: null
+        height: 1
+      - key: full.design.confirm
+        value: 4
+        left: null
+        right: null
+        height: 1
+      - key: full.build.plan.evidence
+        value: 11
+        left: 21
+        right: 22
+        height: 2
+      - key: full.build.confirm
+        value: 9
+        left: 15
+        right: 23
+        height: 3
+      - key: full.open.confirm
+        value: 1
+        left: 18
+        right: 4
+        height: 3
+      - key: full.design.document
+        value: 6
+        left: 24
+        right: 25
+        height: 4
+      - key: full.build.execute
+        value: 12
+        left: null
+        right: null
+        height: 1
+      - key: full.build.confirm
+        value: 9
+        left: 15
+        right: 27
+        height: 2
+      - key: full.build.plan.evidence
+        value: 11
+        left: null
+        right: 22
+        height: 2
+      - key: full.build.plan
+        value: 10
+        left: 28
+        right: 29
+        height: 3
+      - key: full.design.document
+        value: 6
+        left: 30
+        right: 25
+        height: 4
+      - key: full.open.evidence
+        value: 2
+        left: null
+        right: null
+        height: 1
+      - key: full.verify.run
+        value: 13
+        left: null
+        right: null
+        height: 1
+      - key: full.open.revalidate
+        value: 3
+        left: 32
+        right: 33
+        height: 2
+      - key: full.open.confirm
+        value: 1
+        left: 18
+        right: 34
+        height: 3
+      - key: full.design.document
+        value: 6
+        left: 30
+        right: 35
+        height: 4
+      - key: full.build.plan.evidence
+        value: 15
+        left: null
+        right: 22
+        height: 2
+      - key: full.build.plan
+        value: 14
+        left: 28
+        right: 37
+        height: 3
+      - key: full.design.document
+        value: 6
+        left: 38
+        right: 35
+        height: 4
+      - key: full.build.execute
+        value: 16
+        left: null
+        right: null
+        height: 1
+      - key: full.build.confirm
+        value: 9
+        left: 15
+        right: 40
+        height: 2
+      - key: full.build.plan
+        value: 14
+        left: 41
+        right: 37
+        height: 3
+      - key: full.design.document
+        value: 6
+        left: 42
+        right: 35
+        height: 4
+      - key: full.verify.report.evidence
+        value: 17
+        left: null
+        right: null
+        height: 1
+      - key: full.verify.run
+        value: 18
+        left: 44
+        right: null
+        height: 2
+      - key: full.open.revalidate
+        value: 3
+        left: 32
+        right: 45
+        height: 3
+      - key: full.open.confirm
+        value: 1
+        left: 18
+        right: 46
+        height: 4
+      - key: full.design.document
+        value: 6
+        left: 42
+        right: 47
+        height: 5
+      - key: full.archive.confirm
+        value: 19
+        left: null
+        right: null
+        height: 1
+      - key: full.build.configure
+        value: 8
+        left: null
+        right: null
+        height: 1
+      - key: full.archive.prepare
+        value: 20
+        left: 49
+        right: 50
+        height: 2
+      - key: full.build.confirm
+        value: 9
+        left: 51
+        right: 40
+        height: 3
+      - key: full.build.plan
+        value: 14
+        left: 52
+        right: 37
+        height: 4
+      - key: full.design.document
+        value: 6
+        left: 53
+        right: 47
+        height: 5
+      - key: full.archive.preflight
+        value: 21
+        left: null
+        right: null
+        height: 1
+      - key: full.archive.confirm
+        value: 19
+        left: null
+        right: 55
+        height: 2
+      - key: full.build.confirm
+        value: 9
+        left: 50
+        right: 40
+        height: 2
+      - key: full.archive.prepare
+        value: 20
+        left: 56
+        right: 57
+        height: 3
+      - key: full.build.plan
+        value: 14
+        left: 58
+        right: 37
+        height: 4
+      - key: full.design.document
+        value: 6
+        left: 59
+        right: 47
+        height: 5
+      - key: full.archive.confirm
+        value: 19
+        left: null
+        right: null
+        height: 1
+      - key: full.archive.preflight
+        value: 21
+        left: null
+        right: null
+        height: 1
+      - key: full.archive.execute
+        value: 22
+        left: 61
+        right: 62
+        height: 2
+      - key: full.archive.prepare
+        value: 20
+        left: 63
+        right: 57
+        height: 3
+      - key: full.build.plan
+        value: 14
+        left: 64
+        right: 37
+        height: 4
+      - key: full.design.document
+        value: 6
+        left: 65
+        right: 47
+        height: 5
+      - key: full.build.configure
+        value: 23
+        left: null
+        right: null
+        height: 1
+      - key: full.design.confirm
+        value: 25
+        left: null
+        right: null
+        height: 1
+      - key: full.build.confirm
+        value: 24
+        left: 67
+        right: 68
+        height: 2
+      - key: full.design.evidence
+        value: 27
+        left: null
+        right: null
+        height: 1
+      - key: full.open
+        value: 29
+        left: null
+        right: null
+        height: 1
+      - key: full.design.handoff
+        value: 28
+        left: 70
+        right: 71
+        height: 2
+      - key: full.open.revalidate
+        value: 32
+        left: null
+        right: null
+        height: 1
+      - key: full.open.evidence
+        value: 31
+        left: null
+        right: 73
+        height: 2
+      - key: full.open.confirm
+        value: 30
+        left: 72
+        right: 74
+        height: 3
+      - key: full.design.document
+        value: 26
+        left: 69
+        right: 75
+        height: 4
+      - key: full.build.plan
+        value: 33
+        left: null
+        right: null
+        height: 1
+      - key: full.design.confirm
+        value: 25
+        left: null
+        right: null
+        height: 1
+      - key: full.build.plan.evidence
+        value: 34
+        left: 77
+        right: 78
+        height: 2
+      - key: full.build.confirm
+        value: 24
+        left: 67
+        right: 79
+        height: 3
+      - key: full.design.document
+        value: 26
+        left: 80
+        right: 75
+        height: 4
+      - key: full.build.execute
+        value: 35
+        left: null
+        right: null
+        height: 1
+      - key: full.build.confirm
+        value: 24
+        left: 67
+        right: 82
+        height: 2
+      - key: full.build.plan.evidence
+        value: 34
+        left: null
+        right: 78
+        height: 2
+      - key: full.build.plan
+        value: 33
+        left: 83
+        right: 84
+        height: 3
+      - key: full.design.document
+        value: 26
+        left: 85
+        right: 75
+        height: 4
+      - key: full.open.evidence
+        value: 31
+        left: null
+        right: null
+        height: 1
+      - key: full.verify.run
+        value: 36
+        left: null
+        right: null
+        height: 1
+      - key: full.open.revalidate
+        value: 32
+        left: 87
+        right: 88
+        height: 2
+      - key: full.open.confirm
+        value: 30
+        left: 72
+        right: 89
+        height: 3
+      - key: full.design.document
+        value: 26
+        left: 85
+        right: 90
+        height: 4
+      - key: full.build.plan.evidence
+        value: 38
+        left: null
+        right: 78
+        height: 2
+      - key: full.build.plan
+        value: 37
+        left: 83
+        right: 92
+        height: 3
+      - key: full.design.document
+        value: 26
+        left: 93
+        right: 90
+        height: 4
+      - key: full.build.execute
+        value: 39
+        left: null
+        right: null
+        height: 1
+      - key: full.build.confirm
+        value: 24
+        left: 67
+        right: 95
+        height: 2
+      - key: full.build.plan
+        value: 37
+        left: 96
+        right: 92
+        height: 3
+      - key: full.design.document
+        value: 26
+        left: 97
+        right: 90
+        height: 4
+      - key: full.verify.report.evidence
+        value: 40
+        left: null
+        right: null
+        height: 1
+      - key: full.verify.run
+        value: 41
+        left: 99
+        right: null
+        height: 2
+      - key: full.open.revalidate
+        value: 32
+        left: 87
+        right: 100
+        height: 3
+      - key: full.open.confirm
+        value: 30
+        left: 72
+        right: 101
+        height: 4
+      - key: full.design.document
+        value: 26
+        left: 97
+        right: 102
+        height: 5
+      - key: full.archive.confirm
+        value: 42
+        left: null
+        right: null
+        height: 1
+      - key: full.build.configure
+        value: 23
+        left: null
+        right: null
+        height: 1
+      - key: full.archive.prepare
+        value: 43
+        left: 104
+        right: 105
+        height: 2
+      - key: full.build.confirm
+        value: 24
+        left: 106
+        right: 95
+        height: 3
+      - key: full.build.plan
+        value: 37
+        left: 107
+        right: 92
+        height: 4
+      - key: full.design.document
+        value: 26
+        left: 108
+        right: 102
+        height: 5
+      - key: full.archive.preflight
+        value: 44
+        left: null
+        right: null
+        height: 1
+      - key: full.archive.confirm
+        value: 42
+        left: null
+        right: 110
+        height: 2
+      - key: full.build.confirm
+        value: 24
+        left: 105
+        right: 95
+        height: 2
+      - key: full.archive.prepare
+        value: 43
+        left: 111
+        right: 112
+        height: 3
+      - key: full.build.plan
+        value: 37
+        left: 113
+        right: 92
+        height: 4
+      - key: full.design.document
+        value: 26
+        left: 114
+        right: 102
+        height: 5
+      - key: full.archive.confirm
+        value: 42
+        left: null
+        right: null
+        height: 1
+      - key: full.archive.preflight
+        value: 44
+        left: null
+        right: null
+        height: 1
+      - key: full.archive.execute
+        value: 45
+        left: 116
+        right: 117
+        height: 2
+      - key: full.archive.prepare
+        value: 43
+        left: 118
+        right: 112
+        height: 3
+      - key: full.build.plan
+        value: 37
+        left: 119
+        right: 92
+        height: 4
+      - key: full.design.document
+        value: 26
+        left: 120
+        right: 102
+        height: 5
+      - key: full.open
+        value: 29
+        left: null
+        right: null
+        height: 1
+      - key: full.open.evidence
+        value: 31
+        left: null
+        right: null
+        height: 1
+      - key: full.open.confirm
+        value: 30
+        left: 122
+        right: 123
+        height: 2
+      - key: full.open.revalidate
+        value: 32
+        left: null
+        right: null
+        height: 1
+      - key: full.open.evidence
+        value: 31
+        left: null
+        right: 125
+        height: 2
+      - key: full.open.confirm
+        value: 30
+        left: 122
+        right: 126
+        height: 3
+      - key: full.design.confirm
+        value: 25
+        left: null
+        right: null
+        height: 1
+      - key: full.open
+        value: 29
+        left: null
+        right: null
+        height: 1
+      - key: full.design.handoff
+        value: 28
+        left: 128
+        right: 129
+        height: 2
+      - key: full.open.confirm
+        value: 30
+        left: 130
+        right: 126
+        height: 3
+      - key: full.design.confirm
+        value: 25
+        left: null
+        right: null
+        height: 1
+      - key: full.design.evidence
+        value: 27
+        left: null
+        right: null
+        height: 1
+      - key: full.design.document
+        value: 26
+        left: 132
+        right: 133
+        height: 2
+      - key: full.design.handoff
+        value: 28
+        left: 134
+        right: 129
+        height: 3
+      - key: full.open.confirm
+        value: 30
+        left: 135
+        right: 126
+        height: 4
+      - key: full.open.evidence
+        value: 31
+        left: null
+        right: null
+        height: 1
+      - key: full.open
+        value: 29
+        left: null
+        right: 137
+        height: 2
+      - key: full.design.handoff
+        value: 28
+        left: null
+        right: null
+        height: 1
+      - key: full.open.confirm
+        value: 30
+        left: null
+        right: null
+        height: 1
+      - key: full.open.revalidate
+        value: 32
+        left: null
+        right: null
+        height: 1
+      - key: full.open.evidence
+        value: 31
+        left: 140
+        right: 141
+        height: 2
+      - key: full.open
+        value: 29
+        left: 139
+        right: 142
+        height: 3
+      - key: full.build.configure
+        value: 23
+        left: null
+        right: null
+        height: 1
+      - key: full.design.document
+        value: 26
+        left: null
+        right: null
+        height: 1
+      - key: full.design.handoff
+        value: 28
+        left: null
+        right: null
+        height: 1
+      - key: full.design.evidence
+        value: 27
+        left: 145
+        right: 146
+        height: 2
+      - key: full.design.confirm
+        value: 25
+        left: 144
+        right: 147
+        height: 3
+      - key: full.open
+        value: 29
+        left: 148
+        right: 142
+        height: 4
+      - key: full.archive.prepare
+        value: 43
+        left: null
+        right: null
+        height: 1
+      - key: full.build.confirm
+        value: 24
+        left: null
+        right: null
+        height: 1
+      - key: full.build.configure
+        value: 23
+        left: 150
+        right: 151
+        height: 2
+      - key: full.build.plan.evidence
+        value: 38
+        left: null
+        right: null
+        height: 1
+      - key: full.build.plan
+        value: 37
+        left: null
+        right: 153
+        height: 2
+      - key: full.build.execute
+        value: 39
+        left: 152
+        right: 154
+        height: 3
+      - key: full.open.revalidate
+        value: 32
+        left: null
+        right: null
+        height: 1
+      - key: full.verify.run
+        value: 41
+        left: null
+        right: null
+        height: 1
+      - key: full.verify.report.evidence
+        value: 40
+        left: 156
+        right: 157
+        height: 2
+      - key: full.open.evidence
+        value: 31
+        left: 140
+        right: 158
+        height: 3
+      - key: full.open
+        value: 29
+        left: 147
+        right: 159
+        height: 4
+      - key: full.design.confirm
+        value: 25
+        left: 155
+        right: 160
+        height: 5
+      - key: full.open
+        value: 29
+        left: null
+        right: null
+        height: 1
+      - key: full.design.confirm
+        value: 25
+        left: null
+        right: null
+        height: 1
+      - key: full.design.handoff
+        value: 28
+        left: null
+        right: null
+        height: 1
+      - key: full.design.document
+        value: 26
+        left: 163
+        right: 164
+        height: 2
+      - key: full.open.confirm
+        value: 30
+        left: null
+        right: null
+        height: 1
+      - key: full.open.revalidate
+        value: 32
+        left: null
+        right: null
+        height: 1
+      - key: full.open.evidence
+        value: 31
+        left: 166
+        right: 167
+        height: 2
+      - key: full.open
+        value: 29
+        left: 165
+        right: 168
+        height: 3
+      - key: full.build.configure
+        value: 23
+        left: null
+        right: null
+        height: 1
+      - key: full.build.plan
+        value: 33
+        left: null
+        right: null
+        height: 1
+      - key: full.build.confirm
+        value: 24
+        left: 170
+        right: 171
+        height: 2
+      - key: full.design.document
+        value: 26
+        left: null
+        right: null
+        height: 1
+      - key: full.design.handoff
+        value: 28
+        left: null
+        right: null
+        height: 1
+      - key: full.design.evidence
+        value: 27
+        left: 173
+        right: 174
+        height: 2
+      - key: full.design.confirm
+        value: 25
+        left: 172
+        right: 175
+        height: 3
+      - key: full.open
+        value: 29
+        left: 176
+        right: 168
+        height: 4
+      - key: full.build.execute
+        value: 35
+        left: null
+        right: null
+        height: 1
+      - key: full.build.plan.evidence
+        value: 34
+        left: null
+        right: null
+        height: 1
+      - key: full.build.plan
+        value: 37
+        left: 178
+        right: 179
+        height: 2
+      - key: full.build.confirm
+        value: 24
+        left: 170
+        right: 180
+        height: 3
+      - key: full.verify.run
+        value: 36
+        left: null
+        right: null
+        height: 1
+      - key: full.open.revalidate
+        value: 32
+        left: null
+        right: 182
+        height: 2
+      - key: full.open.evidence
+        value: 31
+        left: 166
+        right: 183
+        height: 3
+      - key: full.open
+        value: 29
+        left: 175
+        right: 184
+        height: 4
+      - key: full.design.confirm
+        value: 25
+        left: 181
+        right: 185
+        height: 5
+      - key: full.build.execute
+        value: 39
+        left: null
+        right: null
+        height: 1
+      - key: full.build.plan.evidence
+        value: 38
+        left: null
+        right: null
+        height: 1
+      - key: full.build.plan
+        value: 37
+        left: 187
+        right: 188
+        height: 2
+      - key: full.build.confirm
+        value: 24
+        left: 170
+        right: 189
+        height: 3
+      - key: full.verify.run
+        value: 41
+        left: null
+        right: null
+        height: 1
+      - key: full.open.revalidate
+        value: 32
+        left: null
+        right: 191
+        height: 2
+      - key: full.open.evidence
+        value: 31
+        left: 166
+        right: 192
+        height: 3
+      - key: full.open
+        value: 29
+        left: 175
+        right: 193
+        height: 4
+      - key: full.design.confirm
+        value: 25
+        left: 190
+        right: 194
+        height: 5
+    maps:
+      - null
+      - 2
+      - 5
+      - 9
+      - 14
+      - 20
+      - 26
+      - 31
+      - 36
+      - 39
+      - 43
+      - 48
+      - 54
+      - 60
+      - 66
+      - 76
+      - 81
+      - 86
+      - 91
+      - 94
+      - 98
+      - 103
+      - 109
+      - 115
+      - 121
+      - 124
+      - 127
+      - 131
+      - 136
+      - 138
+      - 143
+      - 149
+      - 161
+      - 162
+      - 169
+      - 177
+      - 186
+      - 195
+    bindings:
+      - path:
+          - actions
+          - "0"
+          - input
+          - outputs
+        map: 0
+      - path:
+          - actions
+          - "1"
+          - input
+          - outputs
+        map: 1
+      - path:
+          - actions
+          - "2"
+          - input
+          - outputs
+        map: 2
+      - path:
+          - actions
+          - "3"
+          - input
+          - outputs
+        map: 3
+      - path:
+          - actions
+          - "4"
+          - input
+          - outputs
+        map: 4
+      - path:
+          - actions
+          - "5"
+          - input
+          - outputs
+        map: 5
+      - path:
+          - actions
+          - "6"
+          - input
+          - outputs
+        map: 6
+      - path:
+          - actions
+          - "7"
+          - input
+          - outputs
+        map: 7
+      - path:
+          - actions
+          - "8"
+          - input
+          - outputs
+        map: 8
+      - path:
+          - actions
+          - "9"
+          - input
+          - outputs
+        map: 9
+      - path:
+          - actions
+          - "10"
+          - input
+          - outputs
+        map: 10
+      - path:
+          - actions
+          - "11"
+          - input
+          - outputs
+        map: 11
+      - path:
+          - actions
+          - "12"
+          - input
+          - outputs
+        map: 12
+      - path:
+          - actions
+          - "13"
+          - input
+          - outputs
+        map: 13
+      - path:
+          - actions
+          - "14"
+          - input
+          - outputs
+        map: 14
+      - path:
+          - actionContexts
+          - multi-account-token:1
+          - results
+        map: 0
+      - path:
+          - actionContexts
+          - multi-account-token:11
+          - results
+        map: 15
+      - path:
+          - actionContexts
+          - multi-account-token:13
+          - results
+        map: 16
+      - path:
+          - actionContexts
+          - multi-account-token:14
+          - results
+        map: 17
+      - path:
+          - actionContexts
+          - multi-account-token:15
+          - results
+        map: 18
+      - path:
+          - actionContexts
+          - multi-account-token:17
+          - results
+        map: 19
+      - path:
+          - actionContexts
+          - multi-account-token:18
+          - results
+        map: 20
+      - path:
+          - actionContexts
+          - multi-account-token:20
+          - results
+        map: 21
+      - path:
+          - actionContexts
+          - multi-account-token:22
+          - results
+        map: 22
+      - path:
+          - actionContexts
+          - multi-account-token:23
+          - results
+        map: 23
+      - path:
+          - actionContexts
+          - multi-account-token:24
+          - results
+        map: 24
+      - path:
+          - actionContexts
+          - multi-account-token:4
+          - results
+        map: 25
+      - path:
+          - actionContexts
+          - multi-account-token:5
+          - results
+        map: 26
+      - path:
+          - actionContexts
+          - multi-account-token:7
+          - results
+        map: 27
+      - path:
+          - actionContexts
+          - multi-account-token:9
+          - results
+        map: 28
+      - path:
+          - outputs
+        map: 24
+      - path:
+          - waits
+          - "0"
+          - results
+        map: 29
+      - path:
+          - waits
+          - "1"
+          - results
+        map: 30
+      - path:
+          - waits
+          - "2"
+          - results
+        map: 31
+      - path:
+          - waits
+          - "3"
+          - results
+        map: 32
+      - path:
+          - evidenceWaits
+          - "0"
+          - results
+        map: 33
+      - path:
+          - evidenceWaits
+          - "1"
+          - results
+        map: 34
+      - path:
+          - evidenceWaits
+          - "2"
+          - results
+        map: 35
+      - path:
+          - evidenceWaits
+          - "3"
+          - results
+        map: 36
+      - path:
+          - evidenceWaits
+          - "4"
+          - results
+        map: 37
+  storageHash: fdebdcc682b140641512e849409a3355cd04c1cba3ddb376e914476f38c67838
+direct_override: false
+handoff_context: docs/openspec/changes/archive/2026-12-12-multi-account-token/proposal.md
+handoff_hash: ac3767bebb022e1d126835b02c62be4342fe105550ba5042cbbdfcf6561c4b27
+classic_profile: null
+classic_migration: null
+check_epoch: 8

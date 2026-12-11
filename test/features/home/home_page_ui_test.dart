@@ -12,6 +12,7 @@ import 'package:drink_water_app/core/models/device_model.dart';
 import 'package:drink_water_app/core/models/device_status.dart';
 import 'package:drink_water_app/core/services/drink_api_service.dart';
 import 'package:drink_water_app/core/theme/app_theme.dart';
+import 'package:drink_water_app/features/account/account_page.dart';
 import 'package:drink_water_app/features/home/home_controller.dart';
 import 'package:drink_water_app/features/home/home_page.dart';
 import 'package:drink_water_app/features/home/home_prompt_colors.dart';
@@ -2259,7 +2260,7 @@ void main() {
       await closeOverlay(tester);
     });
 
-    testWidgets('settings sheet keeps 关于 and 退出登录 on the same surface', (
+    testWidgets('settings sheet keeps 关于 and 账号管理 on the same surface', (
       tester,
     ) async {
       await pumpHomePage(tester);
@@ -2270,7 +2271,7 @@ void main() {
       final sheet = find.byKey(settingsSheetKey);
       expect(sheet, findsOneWidget);
       expect(find.text('关于'), findsOneWidget);
-      expect(find.text('退出登录'), findsOneWidget);
+      expect(find.text('账号管理'), findsOneWidget);
       final base = pageBaseColor(tester);
       expect(
         contrast(tester.widget<Material>(sheet).color!, base),
@@ -2378,17 +2379,18 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 700));
 
-      // 8. 设置 → 退出登录：确认框出现，取消后不登出
+      // 8. 设置 → 账号管理：入口直达账号页，返回后仍停在首页
       await tester.tap(find.byTooltip('设置'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 700));
-      await tester.tap(find.text('退出登录'));
+      await tester.tap(find.text('账号管理'));
       await tester.pump();
-      await tester.pump(const Duration(milliseconds: 400));
-      expect(find.text('确认退出'), findsOneWidget);
-      await tester.tap(find.text('取消'));
+      await tester.pump(const Duration(milliseconds: 700));
+      expect(find.byKey(accountPageKey), findsOneWidget);
+      await tester.pageBack();
       await tester.pump();
-      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pump(const Duration(milliseconds: 700));
+      expect(find.byKey(accountPageKey), findsNothing);
 
       // 9. 页面上没有任何未捕获异常
       expect(tester.takeException(), isNull);
@@ -2446,25 +2448,20 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 700));
 
-      // 设置抽屉里的危险文字也要过 4.5，然后走一遍退出确认的取消分支。
+      // 设置抽屉里的行文字同样要过 4.5。
       await tester.tap(find.byTooltip('设置'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 700));
       expect(
         contrastOn(
-          effectiveTextColor(tester, '退出登录'),
+          effectiveTextColor(tester, '账号管理'),
           tester.widget<Material>(find.byKey(settingsSheetKey)).color!,
         ),
         greaterThanOrEqualTo(4.5),
-        reason: 'Colors.red 压在卡片白上只有 3.68:1',
       );
-      await tester.tap(find.text('退出登录'));
+      await tester.tapAt(const Offset(200, 60));
       await tester.pump();
-      await tester.pump(const Duration(milliseconds: 400));
-      expect(find.text('确认退出'), findsOneWidget);
-      await tester.tap(find.text('取消'));
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pump(const Duration(milliseconds: 700));
 
       // 备注编辑对话框的"保存"。
       await tester.longPress(find.byKey(deviceTileKey('101')));
@@ -2624,9 +2621,9 @@ void main() {
       await tester.pump(const Duration(milliseconds: 700));
       final sheet = tester.widget<Material>(find.byKey(settingsSheetKey));
       expect(
-        contrastOn(effectiveTextColor(tester, '退出登录'), sheet.color!),
+        contrastOn(effectiveTextColor(tester, '账号管理'), sheet.color!),
         greaterThanOrEqualTo(4.5),
-        reason: '深色里危险文字要用亮一档的红，暗红会沉进背景',
+        reason: '深色里普通行文字也要保持可读',
       );
     });
 
@@ -2674,9 +2671,9 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 900));
       await drain();
-      expect(api.deviceListCalls, 1, reason: '过期分支跳登录页，不该顺手补跑队列');
+      expect(api.deviceListCalls, 1, reason: '过期分支保留首页，不该顺手补跑队列');
 
-      // 回到首页后重新加载：队列标记必须已经清掉，只发这一条。
+      // 仍停留在首页：重新加载时队列标记必须已经清掉，只发这一条。
       await controller.loadDevices();
       await tester.pump();
       expect(api.deviceListCalls, 2, reason: '过期分支残留了排队标记');
@@ -2952,8 +2949,7 @@ void main() {
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 700));
 
-        // 「关于」这条 ListTile 自己会先关掉抽屉再弹对话框，所以退出确认框
-        // 必须重新开一次设置抽屉，不能假设还停在原地。
+        // 「关于」这条 ListTile 自己会先关掉抽屉再弹对话框。
         await tester.tap(find.byTooltip('设置'));
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 700));
@@ -2961,15 +2957,6 @@ void main() {
         await settleDialog(tester);
         expectDialogLabelsLegible(tester, ['确定']);
         await tester.tap(find.text('确定'));
-        await settleDialog(tester);
-
-        await tester.tap(find.byTooltip('设置'));
-        await tester.pump();
-        await tester.pump(const Duration(milliseconds: 700));
-        await tester.tap(find.text('退出登录'));
-        await settleDialog(tester);
-        expectDialogLabelsLegible(tester, ['取消', '退出']);
-        await tester.tap(find.text('取消'));
         await settleDialog(tester);
       }
     });
@@ -3107,13 +3094,6 @@ void main() {
         await settle(tester);
         // 上一张还压着 AbsorbPointer 的话，下面那次开抽屉会被吞掉。
         expect(find.textContaining('版本:'), findsNothing);
-
-        await openSheet(tester, find.byTooltip('设置'));
-        await tester.tap(find.text('退出登录'));
-        await settle(tester);
-        expectElevatedSurface(tester, '确认退出');
-        await tester.tap(find.text('取消'));
-        await settle(tester);
       }
     });
   });
@@ -3175,7 +3155,7 @@ void main() {
         await tester.pump(const Duration(milliseconds: 700));
         kinds['warning'] = (
           bg: snack(tester).backgroundColor,
-          fg: snackLabel(tester, '登录已过期，请重新登录'),
+          fg: snackLabel(tester, '登录已过期，请在账号管理中重新检测或切换账号'),
         );
         await dismissSnack(tester);
 
@@ -3462,7 +3442,7 @@ void main() {
       await settle(tester);
       for (final entry in {
         '关于': Ionicons.information_circle_outline,
-        '退出登录': Ionicons.log_out_outline,
+        '账号管理': Ionicons.people_outline,
       }.entries) {
         final row = find.ancestor(
           of: find.text(entry.key),

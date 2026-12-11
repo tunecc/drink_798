@@ -8,6 +8,7 @@ import 'package:modal_bottom_sheet/modal_bottom_sheet.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/models/device_model.dart';
+import '../account/account_page.dart';
 import 'home_controller.dart';
 import 'home_prompt_colors.dart';
 
@@ -302,7 +303,7 @@ class HomePage extends StatelessWidget {
                 tooltip: '刷新',
               ),
               IconButton(
-                onPressed: () => _showSettingsSheet(context, controller),
+                onPressed: () => _showSettingsSheet(context),
                 icon: Icon(Ionicons.settings_outline, color: p.neutralGlyph),
                 tooltip: '设置',
               ),
@@ -1313,7 +1314,7 @@ class HomePage extends StatelessWidget {
   }
 
   /// 显示设置弹窗
-  void _showSettingsSheet(BuildContext context, HomeController controller) {
+  void _showSettingsSheet(BuildContext context) {
     final p = _HomePalette.of(context);
 
     showCupertinoModalBottomSheet(
@@ -1368,14 +1369,14 @@ class HomePage extends StatelessWidget {
                 },
               ),
               ListTile(
-                leading: Icon(Ionicons.log_out_outline, color: p.destructive),
+                leading: Icon(Ionicons.people_outline, color: p.brandInk),
                 title: Text(
-                  '退出登录',
-                  style: TextStyle(color: p.destructive),
+                  '账号管理',
+                  style: TextStyle(fontSize: 15, color: p.ink),
                 ),
                 onTap: () {
                   Navigator.pop(context);
-                  _showLogoutConfirm(context, controller);
+                  Get.to(() => const AccountPage());
                 },
               ),
               const SizedBox(height: 20),
@@ -1467,41 +1468,6 @@ class HomePage extends StatelessWidget {
     if (await canLaunchUrl(uri)) {
       await launchUrl(uri, mode: LaunchMode.externalApplication);
     }
-  }
-
-  /// 退出登录确认
-  void _showLogoutConfirm(BuildContext context, HomeController controller) {
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        // 对话框底色取自页面 token：主题的 surface 是全局 #F5F9FF，
-        // 在新的本体色旁边会露出第三层灰。
-        backgroundColor: _HomePalette.of(context).card,
-        title: const Text('确认退出'),
-        content: const Text('确定要退出登录吗？'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            // 不吃主题 primary（#2196F3 压在白色对话框面上只有 3.12），
-            // 统一到页面自己的品牌墨：浅色 6.97，深色 6.67。
-            style: TextButton.styleFrom(
-              foregroundColor: _HomePalette.of(context).brandInk,
-            ),
-            child: const Text('取消'),
-          ),
-          TextButton(
-            onPressed: () {
-              Navigator.pop(context);
-              controller.logout();
-            },
-            style: TextButton.styleFrom(
-              foregroundColor: _HomePalette.of(context).destructive,
-            ),
-            child: const Text('退出'),
-          ),
-        ],
-      ),
-    );
   }
 }
 

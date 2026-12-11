@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 
 import 'core/app_controller.dart';
+import 'core/services/account_service.dart';
 import 'core/theme/app_theme.dart';
 import 'features/home/home_page.dart';
 import 'features/login/login_page.dart';
@@ -23,8 +24,9 @@ class DrinkWaterApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // 初始化全局控制器
-    final appController = Get.put(AppController());
+    // 账号服务必须先注册：登录控制器、首页和启动检查都会复用它。
+    final accountService = Get.put(AccountService());
+    final appController = Get.put(AppController(accountService: accountService));
     
     return GetMaterialApp(
       title: '智能饮水',

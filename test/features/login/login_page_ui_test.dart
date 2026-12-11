@@ -3,13 +3,16 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'package:drink_water_app/core/services/account_service.dart';
 import 'package:drink_water_app/core/services/drink_api_service.dart';
 import 'package:drink_water_app/core/theme/app_theme.dart';
 import 'package:drink_water_app/core/widgets/app_form_fields.dart';
+import 'package:drink_water_app/features/home/home_controller.dart';
 import 'package:drink_water_app/features/home/home_page.dart';
 import 'package:drink_water_app/features/login/login_controller.dart';
 import 'package:drink_water_app/features/login/login_page.dart';
 
+import 'fake_account_service.dart';
 import 'fake_drink_api_service.dart';
 
 const captchaFieldKey = Key('captchaField');
@@ -29,10 +32,21 @@ const _legacyBandColor = Color(0xFF0099CC);
 Future<FakeDrinkApiService> pumpLoginPage(
   WidgetTester tester, {
   FakeDrinkApiService? api,
+  FakeAccountService? accounts,
+  VoidCallback? onLoginSuccess,
   Brightness brightness = Brightness.light,
 }) async {
   final service = api ?? FakeDrinkApiService();
-  Get.put(LoginController(apiService: service));
+  final accountService =
+      accounts ?? FakeAccountService(riskAccepted: true);
+  Get.put<AccountService>(accountService);
+  Get.put(
+    LoginController(
+      apiService: service,
+      accountService: accountService,
+      onLoginSuccess: onLoginSuccess,
+    ),
+  );
   // 用应用真正的主角而不是临时拼的 ThemeData：合成主题会掩盖
   // ColorScheme 缺省字段的退化问题。
   final theme = brightness == Brightness.dark
@@ -293,32 +307,93 @@ void main() {
       expect(find.text('登录'), findsOneWidget);
     });
 
-    testWidgets('visibility toggle really unmasks the field', (tester) async {
+    testWidgets('accepts a multi-line batch in one visible field', (
+      tester,
+    ) async {
       await pumpLoginPage(tester);
       await tester.tap(find.byKey(tokenEntryKey));
       await tester.pumpAndSettle();
 
-      bool masked() =>
-          tester
-              .widget<TextField>(
-                find.descendant(
-                  of: find.byKey(const Key('tokenField')),
-                  matching: find.byType(TextField),
-                ),
-              )
-              .obscureText;
-      expect(masked(), isTrue);
+      final field = tester.widget<TextField>(
+        find.descendant(
+          of: find.byKey(const Key('tokenField')),
+          matching: find.byType(TextField),
+        ),
+      );
+      expect(
+        field.maxLines,
+        5,
+        reason: 'batch import pastes one token per line',
+      );
+      expect(
+        field.obscureText,
+        isFalse,
+        reason: 'obscured fields cannot be multiline in Flutter',
+      );
+    });
 
-      await tester.tap(find.byIcon(Icons.visibility_outlined));
+    testWidgets('a successful single import reaches home', (tester) async {
+      final accounts = FakeAccountService(outcome: acceptedOutcome());
+      var navigated = false;
+      await pumpLoginPage(
+        tester,
+        accounts: accounts,
+        onLoginSuccess: () => navigated = true,
+      );
+      await tester.tap(find.byKey(tokenEntryKey));
       await tester.pumpAndSettle();
-      expect(masked(), isFalse);
+
+      await tester.enterText(
+        find.byKey(const Key('tokenField')),
+        'single-token',
+      );
+      await tester.tap(find.text('验证并登录'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 600));
+
+      expect(accounts.importCalls, 1);
+      expect(accounts.lastRaw, 'single-token');
+      expect(navigated, isTrue);
+      expect(find.byType(HomePage), findsNothing);
+      expect(tester.takeException(), isNull);
+      await dismissSnack(tester);
+    });
+
+    testWidgets('a partially valid batch keeps accepted accounts and reports '
+        'the rejected lines', (tester) async {
+      final accounts = FakeAccountService(
+        outcome: acceptedOutcome(errors: const ['Line 2: Token 无效或已过期']),
+      );
+      var navigated = false;
+      await pumpLoginPage(
+        tester,
+        accounts: accounts,
+        onLoginSuccess: () => navigated = true,
+      );
+      await tester.tap(find.byKey(tokenEntryKey));
+      await tester.pumpAndSettle();
+
+      await tester.enterText(
+        find.byKey(const Key('tokenField')),
+        'token-a\n13800000000#token-b#app-b',
+      );
+      await tester.tap(find.text('验证并登录'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 600));
+
+      expect(accounts.importCalls, 1);
+      expect(find.textContaining('已导入 1 个账号'), findsOneWidget);
+      expect(find.textContaining('Line 2'), findsOneWidget);
+      expect(navigated, isTrue);
+      await dismissSnack(tester);
+      expect(tester.takeException(), isNull);
     });
 
     testWidgets('a rejected token is reported and stays on the form', (
       tester,
     ) async {
-      final api = FakeDrinkApiService(tokenLoginResult: false);
-      await pumpLoginPage(tester, api: api);
+      final accounts = FakeAccountService();
+      await pumpLoginPage(tester, accounts: accounts);
       await tester.tap(find.byKey(tokenEntryKey));
       await tester.pumpAndSettle();
 
@@ -326,10 +401,36 @@ void main() {
       await tester.tap(find.text('验证并登录'));
       await tester.pumpAndSettle();
 
-      expect(api.tokenLoginCalls, 1);
-      expect(find.text('Token 无效或已过期，请检查后重试'), findsOneWidget);
+      expect(accounts.importCalls, 1);
+      expect(find.textContaining('Token 无效或已过期'), findsOneWidget);
       expect(find.text('Token 登录'), findsOneWidget);
       await dismissSnack(tester);
+    });
+
+    testWidgets('the first token entry shows the risk notice once', (
+      tester,
+    ) async {
+      final accounts = FakeAccountService(riskAccepted: false);
+      await pumpLoginPage(tester, accounts: accounts);
+
+      await tester.tap(find.byKey(tokenEntryKey));
+      await tester.pumpAndSettle();
+      expect(find.text('Token 导入风险提示'), findsOneWidget);
+      expect(find.textContaining('仅导入你自己的账号'), findsOneWidget);
+      expect(find.text('Token 登录'), findsNothing);
+
+      await tester.tap(find.text('我知道了'));
+      await tester.pumpAndSettle();
+      expect(accounts.riskAccepted, isTrue);
+      expect(find.text('Token 登录'), findsOneWidget);
+
+      await tester.tap(find.byKey(backFromTokenKey));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(tokenEntryKey));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Token 导入风险提示'), findsNothing);
+      expect(find.text('Token 登录'), findsOneWidget);
     });
   });
 
@@ -433,7 +534,11 @@ void main() {
 
     testWidgets('a successful login lands on the home page', (tester) async {
       final api = FakeDrinkApiService();
-      await pumpLoginPage(tester, api: api);
+      final accounts = FakeAccountService(riskAccepted: true);
+      // HomePage 会复用已注册的控制器；不注入的话它会用真实服务发请求，
+      // 测试就会依赖网络超时，整套跑时容易卡在 loading 动画上。
+      Get.put(HomeController(apiService: api));
+      await pumpLoginPage(tester, api: api, accounts: accounts);
       await tester.enterText(find.byKey(const Key('phoneField')), '13800001111');
       await tester.enterText(find.byKey(captchaFieldKey), '1234');
       await tester.tap(find.text('获取验证码'));
@@ -445,6 +550,8 @@ void main() {
       await tester.pump(const Duration(milliseconds: 600));
 
       expect(api.loginCalls, 1);
+      expect(accounts.adoptCalls, 1, reason: '短信登录的凭据必须登记为账号');
+      expect(accounts.lastAdoptPhone, '13800001111');
       expect(find.byType(HomePage), findsOneWidget);
       expect(tester.takeException(), isNull);
       await dismissSnack(tester);

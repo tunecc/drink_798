@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:typed_data';
 
+import 'package:drink_water_app/core/models/account_balance.dart';
 import 'package:drink_water_app/core/services/drink_api_service.dart';
 
 /// 1×1 透明 PNG，够让 Image.memory 完成解码且不依赖网络。
@@ -21,17 +22,14 @@ class FakeDrinkApiService extends DrinkApiService {
   FakeDrinkApiService({
     this.smsCodeResult = const DrinkResult(success: true, code: 0),
     this.loginResult = const DrinkResult(success: true, code: 0),
-    this.tokenLoginResult = true,
   }) : super.test();
 
   int captchaCalls = 0;
   int sendSmsCodeCalls = 0;
   int loginCalls = 0;
-  int tokenLoginCalls = 0;
 
   final DrinkResult smsCodeResult;
   final DrinkResult loginResult;
-  final bool tokenLoginResult;
 
   String? lastCaptcha;
   String? lastPhone;
@@ -70,10 +68,13 @@ class FakeDrinkApiService extends DrinkApiService {
   }
 
   @override
-  Future<bool> loginWithToken(String token) async {
-    tokenLoginCalls++;
-    return tokenLoginResult;
-  }
+  Future<bool> isLoggedIn() async => true;
+
+  @override
+  Future<List<Map<String, dynamic>>> getDeviceList() async => [];
+
+  @override
+  Future<AccountBalance?> accountBalance() async => null;
 }
 
 /// 验证码请求一直挂起的替身，用于断言"图片未返回"这一中间态。

@@ -134,6 +134,39 @@ class _PhoneForm extends StatelessWidget {
 
   final LoginController controller;
 
+  /// Token 等同于账号密码，首次进入导入面板前展示一次风险提示。
+  Future<void> _openTokenLogin(BuildContext context) async {
+    final accounts = controller.accountService;
+    if (!await accounts.isRiskNoticeAccepted()) {
+      if (!context.mounted) return;
+      final accepted = await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: const Text('Token 导入风险提示'),
+          content: const Text(
+            'Token 等同于账号密码，请仅导入你自己的账号。\n'
+            'Token 仅保存在本机，不会上传到其他服务器。\n'
+            '请勿在公共设备上保存 Token。',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(false),
+              child: const Text('取消'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.of(dialogContext).pop(true),
+              child: const Text('我知道了'),
+            ),
+          ],
+        ),
+      );
+      if (accepted != true) return;
+      await accounts.acceptRiskNotice();
+    }
+    if (!context.mounted) return;
+    controller.showTokenLogin();
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -178,7 +211,7 @@ class _PhoneForm extends StatelessWidget {
         Center(
           child: TextButton(
             key: const Key('tokenEntry'),
-            onPressed: controller.showTokenLogin,
+            onPressed: () => _openTokenLogin(context),
             style: TextButton.styleFrom(
               foregroundColor: theme.colorScheme.onSurfaceVariant,
               textStyle: theme.textTheme.bodySmall,
@@ -388,34 +421,20 @@ class _TokenForm extends StatelessWidget {
         ),
         const SizedBox(height: 6),
         Text(
-          '粘贴有效的 Token 后即可登录',
+          '粘贴 Token，每行一个账号；也支持 手机号#主Token#应用Token。',
           style: theme.textTheme.bodyMedium?.copyWith(
             color: theme.colorScheme.onSurfaceVariant,
           ),
         ),
         const SizedBox(height: 24),
-        // obscureText 必须在这个 Obx 内读取：面板上层的 Obx 只登记它自己
-        // builder 里的取值，子 widget 的 build 读不到，切换会失效。
-        Obx(
-          () => AppTextField(
-            key: const Key('tokenField'),
-            controller: controller.tokenController,
-            label: 'Token',
-            hintText: '请输入或粘贴 Token',
-            obscureText: !controller.isTokenVisible.value,
-            prefixIcon: Icons.key_rounded,
-            suffixIcon: IconButton(
-              tooltip: controller.isTokenVisible.value
-                  ? '隐藏 Token'
-                  : '显示 Token',
-              onPressed: controller.isTokenVisible.toggle,
-              icon: Icon(
-                controller.isTokenVisible.value
-                    ? Icons.visibility_off_outlined
-                    : Icons.visibility_outlined,
-              ),
-            ),
-          ),
+        // 批量导入要能核对每一行，这里不再遮挡；已保存的 Token 在账号列表里掩码显示。
+        AppTextField(
+          key: const Key('tokenField'),
+          controller: controller.tokenController,
+          label: 'Token',
+          hintText: '每行一个 Token',
+          maxLines: 5,
+          prefixIcon: Icons.key_rounded,
         ),
         const SizedBox(height: 8),
         Text(

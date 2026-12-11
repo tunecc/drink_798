@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'drink_api_signer.dart';
 
+import '../models/account.dart';
 import '../models/account_balance.dart';
 import '../models/device_status.dart';
 
@@ -97,6 +98,32 @@ class DrinkApiService {
   );
   final Map<String, dynamic> _token = {"uid": "", "eid": "", "token": ""};
   late final Future<void> _tokenInitialized;
+
+  /// 当前账号的 Token 失效时通知上层，不在 API 层直接删除账号。
+  void Function(String token)? onSessionExpired;
+
+  String get activeToken => (_token["token"] as String?) ?? "";
+
+  String get activeUid => (_token["uid"] as String?) ?? "";
+
+  String get activeEid => (_token["eid"] as String?) ?? "";
+
+  /// 由 AccountService 在切换或恢复账号时注入。
+  void applyCredentials({
+    required String uid,
+    required String eid,
+    required String token,
+  }) {
+    _token["uid"] = uid;
+    _token["eid"] = eid;
+    _token["token"] = token;
+  }
+
+  void clearCredentials() {
+    _token["uid"] = "";
+    _token["eid"] = "";
+    _token["token"] = "";
+  }
 
   /// 替换底层 HTTP adapter，仅供测试注入。
   void setHttpClientAdapter(HttpClientAdapter adapter) {
@@ -284,29 +311,97 @@ class DrinkApiService {
     }
   }
 
-  /// 使用已有 Token 登录。先向服务端校验，避免保存已过期或无效的 Token。
-  Future<bool> loginWithToken(String token) async {
+  /// 探测一条候选 Token，不读取、不覆盖当前登录态。
+  ///
+  /// 导入批次时逐条验证不会影响正在使用的账号。
+  Future<TokenProbeResult> probeToken(String token) async {
     final normalizedToken = token.trim();
-    if (normalizedToken.isEmpty) return false;
+    if (normalizedToken.isEmpty) {
+      return const TokenProbeResult.failure(
+        TokenProbeFailure.rejected,
+        message: 'Token 为空',
+      );
+    }
 
     try {
       final response = await _dio.get(
         "$_baseUrl/ui/app/master",
         options: Options(headers: {"Authorization": normalizedToken}),
       );
-      final data = response.data;
-      if (data is! Map ||
-          data['code'] != 0 ||
-          data['data'] is! Map ||
-          data['data']['account'] == null) {
-        return false;
-      }
-
-      await _saveLoginToken({"uid": "", "eid": "", "token": normalizedToken});
-      return true;
-    } catch (_) {
-      return false;
+      return _parseProbeResponse(response.data);
+    } on DioException catch (e) {
+      return TokenProbeResult.failure(
+        TokenProbeFailure.unreachable,
+        message: '网络错误：${e.message}',
+      );
+    } catch (e) {
+      return TokenProbeResult.failure(
+        TokenProbeFailure.unreachable,
+        message: '解析响应失败：$e',
+      );
     }
+  }
+
+  TokenProbeResult _parseProbeResponse(dynamic data) {
+    if (data is! Map) {
+      return const TokenProbeResult.failure(
+        TokenProbeFailure.rejected,
+        message: '服务端返回格式异常',
+      );
+    }
+
+    final code = data['code'];
+    final codeValue = code is int ? code : int.tryParse('$code');
+    final message = data['msg'] is String ? data['msg'] as String : null;
+
+    if (codeValue == -99) {
+      return TokenProbeResult.failure(
+        TokenProbeFailure.expired,
+        message: message,
+        code: codeValue,
+      );
+    }
+    if (codeValue == -98) {
+      return TokenProbeResult.failure(
+        TokenProbeFailure.rateLimited,
+        message: message,
+        code: codeValue,
+      );
+    }
+    if (codeValue != 0) {
+      return TokenProbeResult.failure(
+        TokenProbeFailure.rejected,
+        message: message,
+        code: codeValue,
+      );
+    }
+
+    final payload = data['data'];
+    final account = payload is Map ? payload['account'] : null;
+    if (account is! Map) {
+      return const TokenProbeResult.failure(
+        TokenProbeFailure.rejected,
+        message: 'Token 无效或已过期',
+      );
+    }
+
+    final rawPhone = _probeString(account, const ['pn', 'phone', 'un']);
+    return TokenProbeResult.valid(
+      uid: _probeString(account, const ['id', 'uid']),
+      eid: _probeString(account, const ['eid']),
+      phone: rawPhone.replaceAll(RegExp(r'[^0-9]'), ''),
+      name: _probeString(account, const ['name', 'nickName', 'nickname']),
+    );
+  }
+
+  String _probeString(Map account, List<String> keys) {
+    for (final key in keys) {
+      final value = account[key];
+      if (value is String && value.trim().isNotEmpty && value != 'null') {
+        return value.trim();
+      }
+    }
+    return '';
   }
 
   Future<void> _saveLoginToken(Map<String, dynamic> tokenData) async {
@@ -340,18 +435,26 @@ class DrinkApiService {
     try {
       Response response = await _dio.get(url, options: options);
       final result = response.data;
-      
-      if (result["data"]["account"] == null) {
-        // Token 失效
-        await logout();
+      final data = result is Map ? result["data"] : null;
+      final code = result is Map ? result["code"] : null;
+      final codeValue = code is int ? code : int.tryParse('$code');
+
+      // Only an explicit auth failure may expire the account. A 5xx body with
+      // no data is a server problem, not proof that the token is invalid.
+      final expired =
+          codeValue == -99 ||
+          (codeValue == 0 && data is Map && data["account"] == null);
+      if (expired) {
+        // 账号失效只上报，不删除账号：上层据此标记状态，账号仍可管理。
+        onSessionExpired?.call(activeToken);
         return [{"id": "error", "name": "登录已过期"}];
       }
 
-      if (result["data"]["favos"] == null) {
+      if (data is! Map || data["account"] == null || data["favos"] == null) {
         return [];
       }
 
-      final List favos = result["data"]["favos"];
+      final List favos = data["favos"];
       return favos
           .map<Map<String, dynamic>>((e) => {
                 "id": e["id"].toString(),

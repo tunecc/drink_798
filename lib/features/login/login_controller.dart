@@ -4,15 +4,28 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
+import '../../core/services/account_service.dart';
 import '../../core/services/drink_api_service.dart';
 import '../home/home_page.dart';
 
 /// 登录页面控制器
 class LoginController extends GetxController {
-  LoginController({DrinkApiService? apiService})
-    : _apiService = apiService ?? DrinkApiService();
+  LoginController({
+    DrinkApiService? apiService,
+    AccountService? accountService,
+    VoidCallback? onLoginSuccess,
+  }) : _apiService = apiService ?? DrinkApiService(),
+       accountService =
+           accountService ??
+           (Get.isRegistered<AccountService>()
+               ? Get.find<AccountService>()
+               : AccountService()),
+       _navigateHome =
+           onLoginSuccess ?? (() => Get.offAll(() => const HomePage()));
 
   final DrinkApiService _apiService;
+  final AccountService accountService;
+  final VoidCallback _navigateHome;
 
   // 输入控制器
   final phoneController = TextEditingController();
@@ -25,7 +38,6 @@ class LoginController extends GetxController {
   final RxBool isSendingSms = false.obs;
   final RxBool isSmsSent = false.obs;
   final RxBool isTokenLogin = false.obs;
-  final RxBool isTokenVisible = false.obs;
   final Rx<Uint8List?> captchaImage = Rx<Uint8List?>(null);
 
   // 随机参数
@@ -140,14 +152,30 @@ class LoginController extends GetxController {
       );
 
       if (result.success) {
-        Get.snackbar(
-          '成功',
-          '登录成功！',
-          snackPosition: SnackPosition.BOTTOM,
-          backgroundColor: Colors.green,
-          colorText: Colors.white,
+        // 短信登录已经把新凭据写进了 DrinkApiService；必须同步登记到账号
+        // 仓库，否则下次启动会用仓库里的旧 current 覆盖 legacy token。
+        final adopted = await accountService.adoptActiveSession(
+          phone: phoneController.text,
         );
-        Get.offAll(() => const HomePage());
+        if (adopted) {
+          Get.snackbar(
+            '成功',
+            '登录成功！',
+            snackPosition: SnackPosition.BOTTOM,
+            backgroundColor: Colors.green,
+            colorText: Colors.white,
+          );
+        } else {
+          Get.snackbar(
+            '提示',
+            '登录成功，但账号保存失败；请稍后在账号管理中重新导入',
+            snackPosition: SnackPosition.BOTTOM,
+            backgroundColor: Colors.orange,
+            colorText: Colors.white,
+            duration: const Duration(seconds: 8),
+          );
+        }
+        _navigateHome();
       } else {
         // 透出服务端原因。code 为 null 表示请求未完成或响应无法解析，
         // 此时 message 是具体的技术原因，不能一律说成验证码错误。
@@ -174,34 +202,64 @@ class LoginController extends GetxController {
     }
   }
 
-  /// 校验并保存用户手动输入的 Token。
+  /// 校验并保存用户手动输入的一条或多条 Token。
   Future<void> loginWithToken() async {
-    if (tokenController.text.trim().isEmpty) {
+    final raw = tokenController.text.trim();
+    if (raw.isEmpty) {
       Get.snackbar('提示', '请输入 Token', snackPosition: SnackPosition.BOTTOM);
       return;
     }
 
     isLoading.value = true;
     try {
-      final success = await _apiService.loginWithToken(tokenController.text);
-      if (success) {
+      final outcome = await accountService.importInput(raw);
+      if (outcome.success) {
+        final lines = <String>['已导入 ${outcome.savedCount} 个账号'];
+        if (outcome.notices.isNotEmpty) {
+          lines.addAll(outcome.notices);
+        }
+        if (outcome.errors.isNotEmpty) {
+          lines.add('部分行未导入：');
+          lines.addAll(outcome.errors);
+        }
         Get.snackbar(
           '成功',
-          'Token 验证成功，已登录',
+          lines.join('\n'),
           snackPosition: SnackPosition.BOTTOM,
           backgroundColor: Colors.green,
           colorText: Colors.white,
+          duration: Duration(
+            seconds: outcome.errors.isEmpty ? 3 : 8,
+          ),
         );
-        Get.offAll(() => const HomePage());
+        _navigateHome();
+      } else if (outcome.duplicateOnly) {
+        Get.snackbar(
+          '提示',
+          '该 Token 已在账号列表中，请到账号管理切换账号',
+          snackPosition: SnackPosition.BOTTOM,
+          duration: const Duration(seconds: 4),
+        );
       } else {
         Get.snackbar(
           '失败',
-          'Token 无效或已过期，请检查后重试',
+          outcome.errors.isEmpty
+              ? 'Token 无效或已过期，请检查后重试'
+              : outcome.errors.join('\n'),
           snackPosition: SnackPosition.BOTTOM,
           backgroundColor: Colors.red,
           colorText: Colors.white,
+          duration: const Duration(seconds: 8),
         );
       }
+    } catch (e) {
+      Get.snackbar(
+        '错误',
+        '导入失败：$e',
+        snackPosition: SnackPosition.BOTTOM,
+        backgroundColor: Colors.red,
+        colorText: Colors.white,
+      );
     } finally {
       isLoading.value = false;
     }

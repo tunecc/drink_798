@@ -21,6 +21,7 @@ class AppTextField extends StatelessWidget {
     this.suffixIcon,
     this.obscureText = false,
     this.autofocus = false,
+    this.maxLines = 1,
     this.textInputAction,
     this.textAlign = TextAlign.start,
     this.textStyle,
@@ -35,6 +36,7 @@ class AppTextField extends StatelessWidget {
   final Widget? suffixIcon;
   final bool obscureText;
   final bool autofocus;
+  final int maxLines;
   final TextInputAction? textInputAction;
 
   /// 验证码一类需要居中大字号的输入框可在此覆盖文本样式。
@@ -69,6 +71,7 @@ class AppTextField extends StatelessWidget {
       inputFormatters: inputFormatters,
       obscureText: obscureText,
       autofocus: autofocus,
+      maxLines: maxLines,
       textInputAction: textInputAction,
       textAlign: textAlign,
       style: resolvedStyle,
