@@ -2196,6 +2196,67 @@ void main() {
       expect(find.byKey(balanceSectionKey), findsOneWidget);
       expect(find.text('¥9.90'), findsOneWidget);
       expect(find.text('100'), findsOneWidget);
+      expect(find.text('≈¥0.10'), findsOneWidget);
+      await dismissSnack(tester);
+    });
+
+    testWidgets('shows the score value as money next to the points', (
+      tester,
+    ) async {
+      await pumpHomePage(
+        tester,
+        api: FakeHomeApiService(
+          balanceSequence: [
+            const AccountBalance(walletYuan: 9.9, score: 2380),
+          ],
+        ),
+      );
+
+      final section = find.byKey(balanceSectionKey);
+      expect(
+        find.descendant(of: section, matching: find.text('2380')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: section, matching: find.text('≈¥2.38')),
+        findsOneWidget,
+      );
+      await dismissSnack(tester);
+    });
+
+    testWidgets('shows a zero score with its zero money value', (tester) async {
+      await pumpHomePage(
+        tester,
+        api: FakeHomeApiService(
+          balanceSequence: [
+            const AccountBalance(walletYuan: 9.9, score: 0),
+          ],
+        ),
+      );
+
+      final section = find.byKey(balanceSectionKey);
+      expect(
+        find.descendant(of: section, matching: find.text('0')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: section, matching: find.text('≈¥0.00')),
+        findsOneWidget,
+      );
+      await dismissSnack(tester);
+    });
+
+    testWidgets('keeps the score money readable in a compact layout', (
+      tester,
+    ) async {
+      await pumpHomePage(
+        tester,
+        size: const Size(320, 568),
+        textScale: 1.3,
+      );
+
+      expect(find.byKey(balanceSectionKey), findsOneWidget);
+      expect(find.text('≈¥0.10'), findsOneWidget);
       await dismissSnack(tester);
     });
 
@@ -2207,6 +2268,7 @@ void main() {
       expect(find.byKey(balanceSectionKey), findsOneWidget);
       expect(find.text('¥9.90'), findsOneWidget);
       expect(find.text('100'), findsOneWidget);
+      expect(find.text('≈¥0.10'), findsOneWidget);
       await dismissSnack(tester);
     });
 
@@ -2225,6 +2287,7 @@ void main() {
 
       expect(find.byKey(balanceSectionKey), findsOneWidget);
       expect(find.text('--'), findsNWidgets(2));
+      expect(find.textContaining('≈¥'), findsNothing);
       await dismissSnack(tester);
     });
   });

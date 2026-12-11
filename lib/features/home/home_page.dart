@@ -8,6 +8,7 @@ import 'package:modal_bottom_sheet/modal_bottom_sheet.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/models/device_model.dart';
+import '../../core/utils/score_money.dart';
 import '../account/account_page.dart';
 import 'home_controller.dart';
 import 'home_prompt_colors.dart';
@@ -364,7 +365,7 @@ class HomePage extends StatelessWidget {
       final wallet = controller.walletBalance.value;
       final score = controller.scoreBalance.value;
 
-      Widget cell(String label, String value) => Expanded(
+      Widget cell(String label, String value, {String? caption}) => Expanded(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -384,6 +385,16 @@ class HomePage extends StatelessWidget {
                 color: p.ink,
               ),
             ),
+            if (caption != null) ...[
+              const SizedBox(height: 2),
+              Text(
+                caption,
+                style: TextStyle(
+                  fontSize: compact ? 11 : 12,
+                  color: p.inkSecondary,
+                ),
+              ),
+            ],
           ],
         ),
       );
@@ -408,7 +419,11 @@ class HomePage extends StatelessWidget {
               margin: const EdgeInsets.symmetric(horizontal: 14),
               color: p.hairline,
             ),
-            cell('积分', score == null ? '--' : '$score'),
+            cell(
+              '积分',
+              score == null ? '--' : '$score',
+              caption: score == null ? null : formatScoreMoney(score),
+            ),
           ],
         ),
       );
