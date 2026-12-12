@@ -8,8 +8,10 @@ import 'package:modal_bottom_sheet/modal_bottom_sheet.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/models/device_model.dart';
+import '../../core/models/water_usage.dart';
 import '../../core/utils/score_money.dart';
 import '../account/account_page.dart';
+import '../usage/usage_history_page.dart';
 import 'home_controller.dart';
 import 'home_prompt_colors.dart';
 
@@ -19,6 +21,7 @@ const homeBackgroundKey = Key('homeBackground');
 const statusCardKey = Key('statusCard');
 const statusIconChipKey = Key('statusIconChip');
 const balanceSectionKey = Key('balanceSection');
+const usageHistoryCardKey = Key('usageHistoryCard');
 const primaryActionKey = Key('primaryAction');
 const layoutToggleKey = Key('layoutToggle');
 const reorderToggleKey = Key('reorderToggle');
@@ -334,6 +337,9 @@ class HomePage extends StatelessWidget {
           // 余额条（登录后展示；未知值以占位符呈现）
           _buildBalanceStrip(context, controller),
 
+          // 今日用水入口（登录后展示，失败时以占位符呈现）
+          _buildUsageCard(context, controller),
+
           // 设备选择区域
           _buildDeviceSection(context, controller),
 
@@ -432,6 +438,203 @@ class HomePage extends StatelessWidget {
         children: [
           strip,
           SizedBox(height: compact ? 14 : 24),
+        ],
+      );
+    });
+  }
+
+  /// 今日用水卡：今日花费 + 估算水量，点击进入完整历史页。
+  ///
+  /// 登录后展示入口；数据未加载成功时以 `--` 占位，避免把“没加载到”
+  /// 误报成“今日 0 元”。
+  Widget _buildUsageCard(BuildContext context, HomeController controller) {
+    return Obx(() {
+      if (!controller.usageSummaryVisible.value) {
+        return const SizedBox.shrink();
+      }
+      // 排序模式把高度让给拖拽列表：提示条是固定高度，小屏 + 大字号下
+      // 再放用水卡会把设备区挤到溢出，退出排序后卡片自动回来。
+      if (controller.isReordering.value) {
+        return const SizedBox.shrink();
+      }
+      final summary = controller.usageSummary.value;
+      final p = _HomePalette.of(context);
+      final compact = _HomePalette.isCompact(context);
+      final today = summary?.today;
+
+      Future<void> openHistory() async {
+        await Get.to(() => const UsageHistoryPage());
+        unawaited(controller.refreshUsageSummary());
+      }
+
+      // 紧凑布局下整卡压成一行：小屏 + 大字号时，完整卡片会把固定内容
+      // 顶出 Column（RenderFlex overflow），单行仍保留入口与两个数值。
+      if (compact) {
+        return Column(
+          children: [
+            Material(
+              key: usageHistoryCardKey,
+              color: p.card,
+              borderRadius: BorderRadius.circular(_HomeT.radiusChip),
+              child: InkWell(
+                borderRadius: BorderRadius.circular(_HomeT.radiusChip),
+                onTap: openHistory,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 6,
+                  ),
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(_HomeT.radiusChip),
+                    border: Border.all(color: p.hairline, width: 1),
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(Ionicons.water_outline, size: 17, color: p.brandInk),
+                      const SizedBox(width: 7),
+                      Text(
+                        '今日用水',
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                          color: p.ink,
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          today == null
+                              ? '-- · 估算 --'
+                              : '${formatUsageYuan(today.totalMilli)} · '
+                                  '${formatUsageWater(today.waterMillilitres)}',
+                          textAlign: TextAlign.end,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: p.ink,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 2),
+                      Icon(
+                        Ionicons.chevron_forward_outline,
+                        size: 14,
+                        color: p.neutralGlyph,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(height: 6),
+          ],
+        );
+      }
+
+      return Column(
+        children: [
+          Material(
+            key: usageHistoryCardKey,
+            color: p.card,
+            borderRadius: BorderRadius.circular(_HomeT.radiusCard),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(_HomeT.radiusCard),
+              onTap: openHistory,
+              child: Container(
+                padding: EdgeInsets.symmetric(
+                  horizontal: compact ? 14 : 18,
+                  vertical: compact ? 10 : 14,
+                ),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(_HomeT.radiusCard),
+                  border: Border.all(color: p.hairline, width: 1),
+                ),
+                child: Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(9),
+                      decoration: BoxDecoration(
+                        color: p.tint,
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Icon(
+                        Ionicons.water_outline,
+                        size: 22,
+                        color: p.brandInk,
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  '今日用水',
+                                  style: TextStyle(
+                                    fontSize: compact ? 13 : 14,
+                                    fontWeight: FontWeight.w700,
+                                    color: p.ink,
+                                  ),
+                                ),
+                              ),
+                              Icon(
+                                Ionicons.chevron_forward_outline,
+                                size: 16,
+                                color: p.neutralGlyph,
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 4),
+                          Wrap(
+                            spacing: 12,
+                            runSpacing: 2,
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            children: [
+                              Text(
+                                today == null
+                                    ? '--'
+                                    : formatUsageYuan(today.totalMilli),
+                                style: TextStyle(
+                                  fontSize: compact ? 18 : 21,
+                                  fontWeight: FontWeight.w700,
+                                  color: p.ink,
+                                ),
+                              ),
+                              Text(
+                                today == null
+                                    ? '估算 --'
+                                    : '估算 ${formatUsageWater(today.waterMillilitres)}',
+                                style: TextStyle(
+                                  fontSize: compact ? 11 : 12,
+                                  color: p.inkSecondary,
+                                ),
+                              ),
+                            ],
+                          ),
+                          if (controller.usageScoreUnavailable.value) ...[
+                            const SizedBox(height: 2),
+                            Text(
+                              '积分流水不可用，费用仅含钱包支付',
+                              style: TextStyle(
+                                fontSize: compact ? 10 : 11,
+                                color: p.inkSecondary,
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          SizedBox(height: compact ? 10 : 14),
         ],
       );
     });

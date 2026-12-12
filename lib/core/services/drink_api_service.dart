@@ -58,6 +58,14 @@ class DeviceStatusResult {
   bool get isSessionExpired => code == -99;
 }
 
+/// 一页账单列表及其是否还有下一页。
+class BillListPage {
+  const BillListPage({required this.records, required this.hasMore});
+
+  final List<Map<String, dynamic>> records;
+  final bool hasMore;
+}
+
 /// 惠生活798 饮水API服务
 class DrinkApiService {
   static final DrinkApiService _instance = DrinkApiService._internal();
@@ -732,25 +740,89 @@ class DrinkApiService {
     return null;
   }
 
-  /// 账单列表：最近一页结算记录（`/bill/lst-owner`）。
+  /// 账单列表：按页读取结算记录（`/bill/lst-owner`）。
   ///
   /// 请求失败或形状异常返回空列表，由调用方按「暂未出账」处理。
   Future<List<Map<String, dynamic>>> billList() async {
+    final page = await billListPage();
+    return page?.records ?? const [];
+  }
+
+  /// 账单列表分页：`/bill/lst-owner?page=n&size=20`。
+  ///
+  /// 服务端已验证的返回形状是 `data` 直接为数组；同时兼容部分环境返回
+  /// `data.records/items/list` 包装。只有形状无法识别或请求失败时返回 null，
+  /// 空数组表示成功但没有记录。
+  Future<BillListPage?> billListPage({int page = 0}) async {
     try {
       Response response = await _dio.get(
         "$_baseUrl/bill/lst-owner",
-        queryParameters: const {"page": 0, "size": 20},
+        queryParameters: {"page": page, "size": _billPageSize},
         options: await _authOptions(),
       );
-      final data = _successData(response.data);
-      if (data == null) return const [];
-      final records = data['records'] ?? data['items'] ?? data['list'];
-      if (records is! List) return const [];
-      return records.whereType<Map>().map(_stringKeyMap).toList();
+      final body = response.data;
+      if (body is! Map || body['code'] != 0) return null;
+
+      final data = body['data'];
+      if (data is List) {
+        final records = data.whereType<Map>().map(_stringKeyMap).toList();
+        return BillListPage(
+          records: records,
+          hasMore: records.length >= _billPageSize,
+        );
+      }
+      if (data is Map) {
+        final rawRecords = data['records'] ?? data['items'] ?? data['list'];
+        if (rawRecords is! List) return null;
+        final records = rawRecords.whereType<Map>().map(_stringKeyMap).toList();
+        final explicitHasMore = data['hasMore'];
+        final total = data['total'];
+        final size = data['size'] ?? data['pageSize'] ?? _billPageSize;
+        final hasMore =
+            explicitHasMore is bool
+                ? explicitHasMore
+                : total is num && size is num && size > 0
+                ? (page + 1) * size < total
+                : records.length >= _billPageSize;
+        return BillListPage(records: records, hasMore: hasMore);
+      }
+      return null;
     } catch (_) {
-      return const [];
+      return null;
     }
   }
+
+  /// 积分消费流水：`/acc/score/score-lst?page=0&size=200&hasCount=1`。
+  ///
+  /// 返回原始记录，由模型层筛选 `type=107` 并用 `data.sn` 对齐账单。
+  /// 失败或形状异常返回 null，调用方据此区分「没有积分记录」与「查询失败」。
+  Future<List<Map<String, dynamic>>?> scoreLogList() async {
+    try {
+      Response response = await _dio.get(
+        "$_baseUrl/acc/score/score-lst",
+        queryParameters: const {"page": 0, "size": 200, "hasCount": 1},
+        options: await _authOptions(),
+      );
+      final body = response.data;
+      if (body is! Map || body['code'] != 0) return null;
+
+      final data = body['data'];
+      if (data is List) {
+        return data.whereType<Map>().map(_stringKeyMap).toList();
+      }
+      if (data is Map) {
+        final rawRecords = data['records'] ?? data['items'] ?? data['list'];
+        if (rawRecords is List) {
+          return rawRecords.whereType<Map>().map(_stringKeyMap).toList();
+        }
+      }
+      return null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  static const int _billPageSize = 20;
 
   /// 账单详情（`/bill/view-full`），积分抵扣只在这里的 promo 里。
   ///

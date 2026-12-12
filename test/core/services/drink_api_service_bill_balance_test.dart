@@ -86,6 +86,24 @@ const _billListResponse = '''
 ]}}
 ''';
 
+/// 账单列表响应 fixture：服务端已验证的 `data` 直接为数组形状。
+const _billListRawResponse = '''
+{"code":0,"data":[
+  {"id":"b3","type":91,"status":3,"cata":6,"payment":0.35,
+   "utime":1730000004000,"dev":{"id":"dev1","name":"1栋101"}},
+  {"id":"b1","type":91,"status":1,"cata":6,"payment":0,
+   "utime":1730000002000,"dev":{"id":"dev1","name":"1栋101"}}
+]}
+''';
+
+/// 积分消费流水响应 fixture：`type=107` 用 `data.sn` 对齐账单。
+const _scoreLogResponse = '''
+{"code":0,"data":[
+  {"id":"s1","type":107,"data":{"sn":"b3","spend":650}},
+  {"id":"s2","type":107,"data":{"sn":"b2","spend":0}}
+]}
+''';
+
 /// 账单详情响应 fixture：积分抵扣只在详情的 promo.type=4/discount。
 const _billDetailResponse = '''
 {"code":0,"data":{"bill":{
@@ -212,6 +230,92 @@ void main() {
       expect(adapter.captured?.uri.queryParameters['id'], 'b3');
       expect(bill, isNotNull);
       expect(bill!['id'], 'b3');
+    });
+
+    test('billListPage 解析 data 数组形状并判断是否还有下一页', () async {
+      adapter.responseBody = _billListRawResponse;
+      final api = DrinkApiService();
+      await api.isLoggedIn();
+      final page = await api.billListPage(page: 2);
+
+      expect(page, isNotNull);
+      expect(page!.records.length, 2);
+      expect(page.records.first['id'], 'b3');
+      expect(page.hasMore, isFalse, reason: '不足 20 条即末页');
+      expect(adapter.captured?.uri.queryParameters['page'], '2');
+      expect(adapter.captured?.uri.queryParameters['size'], '20');
+    });
+
+    test('billListPage 在整页 20 条时认为还有下一页', () async {
+      adapter.responseBody = jsonEncode({
+        'code': 0,
+        'data': List.generate(
+          20,
+          (index) => {'id': 'b$index', 'type': 91, 'status': 3, 'cata': 6},
+        ),
+      });
+      final api = DrinkApiService();
+      await api.isLoggedIn();
+      final page = await api.billListPage();
+
+      expect(page, isNotNull);
+      expect(page!.records.length, 20);
+      expect(page.hasMore, isTrue);
+    });
+
+    test('billListPage 保留 data.records 包装形状兼容', () async {
+      adapter.responseBody = _billListResponse;
+      final api = DrinkApiService();
+      await api.isLoggedIn();
+      final page = await api.billListPage();
+
+      expect(page, isNotNull);
+      expect(page!.records.length, 3);
+      expect(page.records.first['id'], 'b3');
+      expect(page.hasMore, isFalse);
+    });
+
+    test('billList 对 data 数组形状返回真实记录，不再误判为空', () async {
+      adapter.responseBody = _billListRawResponse;
+      final api = DrinkApiService();
+      await api.isLoggedIn();
+
+      final bills = await api.billList();
+
+      expect(bills.length, 2);
+      expect(bills.first['id'], 'b3');
+    });
+
+    test('scoreLogList 请求分页参数并解析数组记录', () async {
+      adapter.responseBody = _scoreLogResponse;
+      final api = DrinkApiService();
+      await api.isLoggedIn();
+
+      final logs = await api.scoreLogList();
+
+      expect(logs, isNotNull);
+      expect(logs!.length, 2);
+      expect(logs.first['id'], 's1');
+      expect(adapter.captured?.uri.path, contains('/acc/score/score-lst'));
+      expect(adapter.captured?.uri.queryParameters['page'], '0');
+      expect(adapter.captured?.uri.queryParameters['size'], '200');
+      expect(adapter.captured?.uri.queryParameters['hasCount'], '1');
+    });
+
+    test('scoreLogList 失败或形状异常返回 null', () async {
+      adapter.responseBody = 'nope';
+      final api = DrinkApiService();
+      await api.isLoggedIn();
+
+      expect(await api.scoreLogList(), isNull);
+    });
+
+    test('billListPage 失败或形状异常返回 null', () async {
+      adapter.responseBody = 'nope';
+      final api = DrinkApiService();
+      await api.isLoggedIn();
+
+      expect(await api.billListPage(), isNull);
     });
 
     test('失败或形状异常时返回空列表 / null', () async {

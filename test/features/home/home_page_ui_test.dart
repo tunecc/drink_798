@@ -17,6 +17,8 @@ import 'package:drink_water_app/features/home/home_controller.dart';
 import 'package:drink_water_app/features/home/home_page.dart';
 import 'package:drink_water_app/features/home/home_prompt_colors.dart';
 import 'package:drink_water_app/features/scanner/scanner_page.dart';
+import 'package:drink_water_app/features/usage/usage_history_controller.dart';
+import 'package:drink_water_app/features/usage/usage_history_page.dart';
 
 import 'fake_home_api_service.dart';
 
@@ -3542,6 +3544,90 @@ void main() {
         ),
         greaterThanOrEqualTo(3.0),
         reason: '深色模式图标底把字形吃掉了',
+      );
+    });
+  });
+
+  group('usage history card', () {
+    testWidgets('shows today usage and opens the history page', (tester) async {
+      Get.reset();
+      final now = DateTime.now();
+      final api = FakeHomeApiService(
+        usageBillPages: [
+          [
+            {
+              'id': 'bill-1',
+              'type': 91,
+              'status': 3,
+              'cata': 6,
+              'payment': 0.12,
+              'utime': now.millisecondsSinceEpoch,
+              'dev': {'id': '101', 'name': '1栋101'},
+            },
+          ],
+        ],
+        scoreLogs: [
+          {
+            'type': 107,
+            'data': {'sn': 'bill-1', 'spend': 200},
+          },
+        ],
+      );
+      await pumpHomePage(tester, api: api);
+
+      final card = find.byKey(usageHistoryCardKey);
+      expect(card, findsOneWidget);
+      expect(
+        find.descendant(of: card, matching: find.text('今日用水')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: card, matching: find.text('¥0.32')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: card, matching: find.text('估算 1.0 L')),
+        findsOneWidget,
+      );
+
+      Get.put(UsageHistoryController(apiService: api));
+      await tester.tap(card);
+      await tester.pumpAndSettle();
+      expect(find.byKey(usageHistoryPageKey), findsOneWidget);
+    });
+
+    testWidgets('is hidden when logged out and sends no usage requests', (
+      tester,
+    ) async {
+      Get.reset();
+      final api = FakeHomeApiService(loggedIn: false);
+      await pumpHomePage(tester, api: api);
+
+      expect(find.byKey(usageHistoryCardKey), findsNothing);
+      expect(api.usageBillPageCalls, 0);
+      expect(api.scoreLogCalls, 0);
+    });
+
+    testWidgets('uses a placeholder instead of zero when the page fails', (
+      tester,
+    ) async {
+      Get.reset();
+      final api = FakeHomeApiService(usageBillPageFailure: true);
+      await pumpHomePage(tester, api: api);
+
+      final card = find.byKey(usageHistoryCardKey);
+      expect(card, findsOneWidget);
+      expect(
+        find.descendant(of: card, matching: find.text('--')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: card, matching: find.text('估算 --')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: card, matching: find.text('¥0.00')),
+        findsNothing,
       );
     });
   });

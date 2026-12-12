@@ -31,6 +31,9 @@ class FakeHomeApiService extends DrinkApiService {
     ],
     this.billListPages = const [],
     this.billDetailBills = const {},
+    this.usageBillPages = const [],
+    this.scoreLogs = const [],
+    this.usageBillPageFailure = false,
     this.loggedIn = true,
     this.statusQueue = const [],
     this.setUseScoreResult = const DrinkResult(success: true, code: 0),
@@ -68,6 +71,15 @@ class FakeHomeApiService extends DrinkApiService {
   /// billDetail 按 billId 返回的账单详情；缺失的 id 返回 null。
   final Map<String, Map<String, dynamic>> billDetailBills;
 
+  /// 首页“今日用水”读取的账单分页；页索引耗尽后重复最后一页。
+  final List<List<Map<String, dynamic>>> usageBillPages;
+
+  /// 积分消费流水；默认空列表表示没有积分记录。
+  final List<Map<String, dynamic>> scoreLogs;
+
+  /// 首页用水账单请求是否失败（返回 null）。
+  final bool usageBillPageFailure;
+
   /// isLoggedIn 的替身返回；默认视为已登录。
   final bool loggedIn;
 
@@ -87,6 +99,9 @@ class FakeHomeApiService extends DrinkApiService {
   int balanceCalls = 0;
   int billListCalls = 0;
   int billDetailCalls = 0;
+  int usageBillPageCalls = 0;
+  int scoreLogCalls = 0;
+  final List<int> usageRequestedPages = [];
   int setUseScoreCalls = 0;
   final List<int> startPtypes = [];
 
@@ -221,6 +236,28 @@ class FakeHomeApiService extends DrinkApiService {
   Future<Map<String, dynamic>?> billDetail({required String billId}) async {
     billDetailCalls++;
     return billDetailBills[billId];
+  }
+
+  @override
+  Future<BillListPage?> billListPage({int page = 0}) async {
+    usageBillPageCalls++;
+    usageRequestedPages.add(page);
+    if (usageBillPageFailure) return null;
+    if (usageBillPages.isEmpty) {
+      return const BillListPage(records: [], hasMore: false);
+    }
+    final index =
+        page < usageBillPages.length ? page : usageBillPages.length - 1;
+    return BillListPage(
+      records: usageBillPages[index],
+      hasMore: index + 1 < usageBillPages.length,
+    );
+  }
+
+  @override
+  Future<List<Map<String, dynamic>>?> scoreLogList() async {
+    scoreLogCalls++;
+    return scoreLogs;
   }
 }
 

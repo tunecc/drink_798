@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../core/app_controller.dart';
 import '../../core/models/device_model.dart';
 import '../../core/models/settlement_bill.dart';
+import '../../core/models/water_usage.dart';
 import '../../core/services/account_service.dart';
 import '../../core/services/drink_api_service.dart';
 import '../../core/utils/account_prefs_keys.dart';
@@ -84,6 +85,7 @@ class HomeController extends GetxController {
     AccountService? accountService,
     Future<bool> Function(String key)? removePreference,
     Future<bool> Function(String key, String value)? setPreference,
+    DateTime Function()? clock,
   }) : _apiService = apiService ?? DrinkApiService(),
        _accountService =
            accountService ??
@@ -91,12 +93,14 @@ class HomeController extends GetxController {
                ? Get.find<AccountService>()
                : null),
        _removePreference = removePreference,
-       _setPreference = setPreference;
+       _setPreference = setPreference,
+       _clock = clock ?? DateTime.now;
 
   final DrinkApiService _apiService;
   final AccountService? _accountService;
   final Future<bool> Function(String key)? _removePreference;
   final Future<bool> Function(String key, String value)? _setPreference;
+  final DateTime Function() _clock;
   SharedPreferences? _prefs;
   Future<void> _preferenceWriteChain = Future<void>.value();
 
@@ -226,6 +230,15 @@ class HomeController extends GetxController {
   /// 余额区是否展示：登录后才展示（失败时以占位符呈现，不弹错误）。
   final RxBool balanceVisible = false.obs;
 
+  /// 首页“今日用水”卡的数据与状态。
+  ///
+  /// 登录后展示入口；数据未加载成功时以占位符呈现，不把失败当成
+  /// “今日 0 元”。汇总只覆盖已加载的记录，完整数据在历史页。
+  final Rxn<WaterUsageSummary> usageSummary = Rxn<WaterUsageSummary>();
+  final RxBool usageSummaryVisible = false.obs;
+  final RxBool usageScoreUnavailable = false.obs;
+  bool _usageInFlight = false;
+
   /// 本次接水的开始时刻。结算账单必须不早于它，避免把别人的账单算进来。
   /// 非本人发起的会话（预检发现占用）为 null，不做结算上报。
   DateTime? _sessionStartedAt;
@@ -315,6 +328,53 @@ class HomeController extends GetxController {
     }
   }
 
+  /// 拉取首页“今日用水”卡需要的首屏汇总。
+  ///
+  /// 只使用第一页账单（每页 20 条）计算今日/本月/本年，完整汇总由历史页
+  /// 随分页更新。请求失败时保留上一次成功值；首次失败时汇总为 null，
+  /// 卡片以占位符呈现。
+  Future<void> _loadUsageSummary() async {
+    if (_usageInFlight || _closed) return;
+    final epoch = _sessionEpoch;
+    final accountId = _sessionAccountId;
+    _usageInFlight = true;
+    try {
+      final loggedIn = await _apiService.isLoggedIn();
+      if (_sessionChanged(epoch, accountId)) return;
+      if (!loggedIn) {
+        usageSummaryVisible.value = false;
+        usageSummary.value = null;
+        usageScoreUnavailable.value = false;
+        return;
+      }
+      usageSummaryVisible.value = true;
+
+      final billsFuture = _apiService.billListPage();
+      final scoresFuture = _apiService.scoreLogList();
+      final billsPage = await billsFuture;
+      final scoreLogs = await scoresFuture;
+      if (_sessionChanged(epoch, accountId) || billsPage == null) return;
+
+      final entries = parseWaterBillPage(billsPage.records);
+      final scoreSpends =
+          scoreLogs == null
+              ? const <String, int>{}
+              : scoreSpendByBillId(scoreLogs);
+      usageSummary.value = summarizeWaterUsage(
+        mergeWaterUsageRecords(entries, scoreSpends),
+        _clock(),
+      );
+      usageScoreUnavailable.value = scoreLogs == null;
+    } catch (_) {
+      // 失败保留旧值；首次失败时汇总为 null，卡片以占位符呈现。
+    } finally {
+      _usageInFlight = false;
+    }
+  }
+
+  /// 首页卡返回后刷新今日用水；失败静默保留旧值。
+  Future<void> refreshUsageSummary() => _loadUsageSummary();
+
   /// 加载设备列表
   Future<void> loadDevices() async {
     if (_loadInFlight) {
@@ -355,6 +415,7 @@ class HomeController extends GetxController {
 
       // 余额与设备列表并行感知即可，不阻塞列表渲染。
       unawaited(_loadBalances());
+      unawaited(_loadUsageSummary());
 
       // 加载备注
       await _loadDeviceNotes();
@@ -827,6 +888,7 @@ class HomeController extends GetxController {
         _ok('已结算');
         // 结算已完成：先刷新余额，再等出账后上报消费明细。
         unawaited(_loadBalances());
+        unawaited(_loadUsageSummary());
         _startSettlementReport(deviceId);
       } else {
         _fail(result, fallback: '结算可能未成功，请检查');
@@ -884,6 +946,7 @@ class HomeController extends GetxController {
             _reportTimer = null;
             _notice(_consumptionPrompt(consumption));
             await _loadBalances();
+            unawaited(_loadUsageSummary());
             return;
           }
         }
@@ -891,6 +954,7 @@ class HomeController extends GetxController {
           timer.cancel();
           _reportTimer = null;
           await _loadBalances();
+          unawaited(_loadUsageSummary());
         }
       } catch (_) {
         if (attempts >= _maxReportAttempts) {
