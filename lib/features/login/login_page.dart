@@ -5,17 +5,44 @@ import 'package:get/get.dart';
 import '../../core/widgets/app_form_fields.dart';
 import 'login_controller.dart';
 
-class LoginPage extends StatelessWidget {
-  const LoginPage({super.key});
+class LoginPage extends StatefulWidget {
+  const LoginPage({super.key, this.onLoginSuccess});
+
+  /// 从账号管理发起登录时，用它把成功结果交回原页面；
+  /// 首次登录仍沿用全局控制器默认跳转首页。
+  final VoidCallback? onLoginSuccess;
 
   static const _bandHeight = 168.0;
 
   @override
-  Widget build(BuildContext context) {
+  State<LoginPage> createState() => _LoginPageState();
+}
+
+class _LoginPageState extends State<LoginPage> {
+  LoginController? _ownedController;
+
+  LoginController get _controller {
+    if (widget.onLoginSuccess != null) {
+      return _ownedController ??= LoginController(
+        onLoginSuccess: widget.onLoginSuccess,
+      );
+    }
     // build 可能被反复调用，控制器只在首次注册时创建。
-    final controller = Get.isRegistered<LoginController>()
+    return Get.isRegistered<LoginController>()
         ? Get.find<LoginController>()
         : Get.put(LoginController());
+  }
+
+  @override
+  void dispose() {
+    // 带回调的登录页自己持有控制器，不留在 Get 的单例表里污染后续登录。
+    _ownedController?.onClose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final controller = _controller;
     final theme = Theme.of(context);
     final scaffoldColor = theme.scaffoldBackgroundColor;
 
@@ -26,7 +53,7 @@ class LoginPage extends StatelessWidget {
             top: 0,
             left: 0,
             right: 0,
-            height: _bandHeight,
+            height: LoginPage._bandHeight,
             child: Container(
               decoration: BoxDecoration(
                 gradient: LinearGradient(

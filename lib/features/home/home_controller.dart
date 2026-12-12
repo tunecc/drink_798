@@ -4,6 +4,7 @@ import 'package:get/get.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../core/app_controller.dart';
+import '../../core/models/account.dart';
 import '../../core/models/device_model.dart';
 import '../../core/models/settlement_bill.dart';
 import '../../core/models/water_usage.dart';
@@ -114,6 +115,9 @@ class HomeController extends GetxController {
   int get _sessionEpoch => _accountService?.sessionEpoch ?? 0;
 
   String? get _sessionAccountId => _accountService?.currentAccountId;
+
+  /// 首页账号入口显示的当前账号；没有账号服务时保持为空。
+  Account? get currentAccount => _accountService?.current;
 
   bool _sessionChanged(int epoch, String? accountId) =>
       _closed ||

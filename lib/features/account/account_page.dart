@@ -3,21 +3,36 @@ import 'package:get/get.dart';
 
 import '../../core/models/account.dart';
 import '../../core/utils/account_display.dart';
+import '../login/login_page.dart';
 import 'account_controller.dart';
 
 const accountPageKey = Key('accountPage');
+const accountAddCardKey = Key('accountAddCard');
+const accountPhoneAddKey = Key('accountPhoneAdd');
 const accountImportButtonKey = Key('accountImportButton');
+const accountEmptyKey = Key('accountEmpty');
 const accountRenameFieldKey = Key('accountRenameField');
 const accountImportFieldKey = Key('accountImportField');
 
+// 默认 primary 蓝（#2196F3）压白字只有 3.12:1，小字号按钮和徽章改用更深的品牌色。
+const _actionBlueLight = Color(0xFF1976D2);
+const _badgeBlueLight = Color(0xFF0F5C99);
+const _badgeRedLight = Color(0xFFC62828);
+const _badgeRedDark = Color(0xFFEF9A9A);
+
 Key accountTileKey(String id) => Key('accountTile-$id');
+Key accountCurrentBadgeKey(String id) => Key('accountCurrentBadge-$id');
+Key accountStatusKey(String id) => Key('accountStatus-$id');
 Key accountCopyKey(String id) => Key('accountCopy-$id');
 Key accountRenameKey(String id) => Key('accountRename-$id');
 Key accountRecheckKey(String id) => Key('accountRecheck-$id');
 Key accountDeleteKey(String id) => Key('accountDelete-$id');
 
 class AccountPage extends StatefulWidget {
-  const AccountPage({super.key});
+  const AccountPage({super.key, this.loginPageBuilder});
+
+  /// 供测试注入一个轻量登录页；生产代码使用真实短信登录页。
+  final Widget Function(VoidCallback onSuccess)? loginPageBuilder;
 
   @override
   State<AccountPage> createState() => _AccountPageState();
@@ -38,69 +53,169 @@ class _AccountPageState extends State<AccountPage> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-
     return Scaffold(
       key: accountPageKey,
-      appBar: AppBar(
-        title: const Text('账号管理'),
-        actions: [
-          IconButton(
-            key: accountImportButtonKey,
-            tooltip: '导入 Token',
-            onPressed: () => _showImportDialog(context),
-            icon: const Icon(Icons.add_rounded),
-          ),
-        ],
-      ),
+      appBar: AppBar(title: const Text('账号管理')),
       body: Obx(() {
         final accounts = _controller.accounts;
-        if (accounts.isEmpty) {
-          return Center(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(
-                  Icons.person_off_outlined,
-                  size: 40,
-                  color: theme.colorScheme.onSurfaceVariant,
+        return ListView(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+          children: [
+            _buildAddAccountCard(context),
+            const SizedBox(height: 14),
+            if (accounts.isEmpty)
+              _buildEmptyCard(context)
+            else
+              for (final account in accounts) ...[
+                _AccountTile(
+                  account: account,
+                  isCurrent: account.id == _controller.currentAccountId,
+                  onSelect: () => _controller.select(account.id),
+                  onCopy: () => _controller.copyToken(account),
+                  onRename: () => _showRenameDialog(context, account),
+                  onRecheck: () => _recheck(account.id),
+                  onDelete: () => _showDeleteDialog(context, account),
                 ),
                 const SizedBox(height: 12),
-                Text(
-                  '还没有账号',
-                  style: theme.textTheme.titleMedium,
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  '点击右上角导入 Token',
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
-                  ),
-                ),
               ],
-            ),
-          );
-        }
-
-        return ListView.separated(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
-          itemCount: accounts.length,
-          separatorBuilder: (_, _) => const SizedBox(height: 12),
-          itemBuilder: (context, index) {
-            final account = accounts[index];
-            return _AccountTile(
-              account: account,
-              isCurrent: account.id == _controller.currentAccountId,
-              onSelect: () => _controller.select(account.id),
-              onCopy: () => _controller.copyToken(account),
-              onRename: () => _showRenameDialog(context, account),
-              onRecheck: () => _recheck(account.id),
-              onDelete: () => _showDeleteDialog(context, account),
-            );
-          },
+          ],
         );
       }),
     );
+  }
+
+  /// 顶部固定添加入口：短信登录与 Token 导入是同级入口，不再只留一个“+”。
+  Widget _buildAddAccountCard(BuildContext context) {
+    final theme = Theme.of(context);
+    final base = theme.cardTheme.color ?? theme.colorScheme.surface;
+    final isDark = theme.brightness == Brightness.dark;
+    final actionColor =
+        isDark ? theme.colorScheme.primary : _actionBlueLight;
+    final actionInk = isDark ? theme.colorScheme.onPrimary : Colors.white;
+
+    return Container(
+      key: accountAddCardKey,
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: base,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: theme.colorScheme.outlineVariant),
+        boxShadow: [
+          BoxShadow(
+            color: theme.colorScheme.shadow.withValues(alpha: 0.06),
+            blurRadius: 16,
+            offset: const Offset(0, 6),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            '添加账号',
+            style: theme.textTheme.titleMedium?.copyWith(
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            '用手机号登录，或粘贴已有 Token',
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          ),
+          const SizedBox(height: 12),
+          Wrap(
+            spacing: 10,
+            runSpacing: 8,
+            children: [
+              FilledButton.icon(
+                key: accountPhoneAddKey,
+                onPressed: _openPhoneLogin,
+                style: FilledButton.styleFrom(
+                  backgroundColor: actionColor,
+                  foregroundColor: actionInk,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 12,
+                  ),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                ),
+                icon: const Icon(Icons.phone_iphone_rounded, size: 18),
+                label: const Text('手机号登录'),
+              ),
+              OutlinedButton.icon(
+                key: accountImportButtonKey,
+                onPressed: () => _showImportDialog(context),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: theme.colorScheme.onSurface,
+                  side: BorderSide(color: theme.colorScheme.outline),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 12,
+                  ),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                ),
+                icon: const Icon(Icons.key_rounded, size: 18),
+                label: const Text('导入 Token'),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildEmptyCard(BuildContext context) {
+    final theme = Theme.of(context);
+    final base = theme.cardTheme.color ?? theme.colorScheme.surface;
+
+    return Container(
+      key: accountEmptyKey,
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 28),
+      decoration: BoxDecoration(
+        color: base,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: theme.colorScheme.outlineVariant),
+      ),
+      child: Column(
+        children: [
+          Icon(
+            Icons.person_add_alt_1_outlined,
+            size: 40,
+            color: theme.colorScheme.onSurfaceVariant,
+          ),
+          const SizedBox(height: 12),
+          Text('还没有账号', style: theme.textTheme.titleMedium),
+          const SizedBox(height: 6),
+          Text(
+            '用上方入口添加第一个账号',
+            textAlign: TextAlign.center,
+            style: theme.textTheme.bodyMedium?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _openPhoneLogin() {
+    final page =
+        widget.loginPageBuilder?.call(_handleLoginSuccess) ??
+        LoginPage(onLoginSuccess: _handleLoginSuccess);
+    Get.to(() => page);
+  }
+
+  void _handleLoginSuccess() {
+    // 登录页由账号管理压栈打开，成功后回到这里并同步新账号与当前标记。
+    // 不能用 Get.back()：登录成功会先弹 snackbar，GetX 此时只会关掉 snackbar。
+    Get.close(1);
+    _controller.reloadAccounts();
   }
 
   Future<void> _showRenameDialog(
@@ -267,18 +382,34 @@ class _AccountTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final accentColor =
+        isDark ? theme.colorScheme.primary : _badgeBlueLight;
     final statusColor =
         account.isExpired
-            ? theme.colorScheme.error
-            : theme.colorScheme.primary;
+            ? (isDark ? _badgeRedDark : _badgeRedLight)
+            : accentColor;
+    final base = theme.cardTheme.color ?? theme.colorScheme.surface;
+    final surface = isCurrent
+        ? Color.alphaBlend(
+            theme.colorScheme.primary.withValues(alpha: 0.08),
+            base,
+          )
+        : base;
 
     return Material(
       key: accountTileKey(account.id),
-      color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.4),
-      borderRadius: BorderRadius.circular(16),
+      color: surface,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(18),
+        side: BorderSide(
+          color: isCurrent ? accentColor : theme.colorScheme.outlineVariant,
+          width: isCurrent ? 1.5 : 1,
+        ),
+      ),
+      clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: isCurrent ? null : onSelect,
-        borderRadius: BorderRadius.circular(16),
         child: Padding(
           padding: const EdgeInsets.fromLTRB(16, 14, 8, 10),
           child: Column(
@@ -297,30 +428,40 @@ class _AccountTile extends StatelessWidget {
                   ),
                   if (isCurrent)
                     Container(
+                      key: accountCurrentBadgeKey(account.id),
                       padding: const EdgeInsets.symmetric(
                         horizontal: 8,
                         vertical: 2,
                       ),
                       decoration: BoxDecoration(
-                        color: theme.colorScheme.primary.withValues(
-                          alpha: 0.12,
-                        ),
+                        color: accentColor.withValues(alpha: 0.12),
                         borderRadius: BorderRadius.circular(999),
                       ),
                       child: Text(
                         '当前',
                         style: theme.textTheme.labelSmall?.copyWith(
-                          color: theme.colorScheme.primary,
+                          color: accentColor,
                           fontWeight: FontWeight.w600,
                         ),
                       ),
                     ),
                   const SizedBox(width: 8),
-                  Text(
-                    account.isExpired ? '已过期' : '有效',
-                    style: theme.textTheme.labelMedium?.copyWith(
-                      color: statusColor,
-                      fontWeight: FontWeight.w600,
+                  Container(
+                    key: accountStatusKey(account.id),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 2,
+                    ),
+                    decoration: BoxDecoration(
+                      color: statusColor.withValues(alpha: 0.10),
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                    child: Text(
+                      account.isExpired ? '已过期' : '有效',
+                      style: theme.textTheme.labelMedium?.copyWith(
+                        color: statusColor,
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
                   ),
                 ],

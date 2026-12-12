@@ -18,8 +18,11 @@ import 'home_prompt_colors.dart';
 /// 页面结构锚点。widget 测试靠这些 key 取"实际绘制的表面与文字颜色"，
 /// 所以改名或删掉会直接让验收断言失效，不是可选装饰。
 const homeBackgroundKey = Key('homeBackground');
-const statusCardKey = Key('statusCard');
-const statusIconChipKey = Key('statusIconChip');
+const statusPillKey = Key('statusPill');
+const statusPillIconKey = Key('statusPillIcon');
+const statusProgressKey = Key('statusProgress');
+const accountEntryKey = Key('accountEntry');
+const accountExpiredMarkerKey = Key('accountExpiredMarker');
 const balanceSectionKey = Key('balanceSection');
 const usageHistoryCardKey = Key('usageHistoryCard');
 const primaryActionKey = Key('primaryAction');
@@ -27,6 +30,7 @@ const layoutToggleKey = Key('layoutToggle');
 const reorderToggleKey = Key('reorderToggle');
 const deviceManageSheetKey = Key('deviceManageSheet');
 const settingsSheetKey = Key('settingsSheet');
+const settingsRefreshKey = Key('settingsRefresh');
 const aboutAppIconKey = Key('aboutAppIcon');
 const emptyScanActionKey = Key('emptyScanAction');
 
@@ -265,55 +269,161 @@ class HomePage extends StatelessWidget {
     );
   }
 
-  /// 顶部导航栏
+  /// 顶部导航栏：状态胶囊、账号入口和设置；刷新移到设置弹层。
   Widget _buildAppBar(BuildContext context, HomeController controller) {
     final p = _HomePalette.of(context);
+    final compact = _HomePalette.isCompact(context);
 
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
+    return Obx(() {
+      final isDrinking = controller.isDrinking.value;
+      return Padding(
+        padding: EdgeInsets.fromLTRB(
+          compact ? 16 : 20,
+          compact ? 6 : 10,
+          compact ? 8 : 12,
+          0,
+        ),
+        child: Column(
+          children: [
+            Row(
+              children: [
+                _buildStatusPill(context, p, isDrinking, compact),
+                const Spacer(),
+                _buildAccountEntry(context, controller, p),
+                IconButton(
+                  onPressed: () => _showSettingsSheet(context, controller),
+                  icon: Icon(
+                    Ionicons.settings_outline,
+                    color: p.neutralGlyph,
+                  ),
+                  tooltip: '设置',
+                ),
+              ],
+            ),
+            if (isDrinking)
+              Padding(
+                padding: EdgeInsets.only(top: compact ? 4 : 6),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(999),
+                  child: LinearProgressIndicator(
+                    key: statusProgressKey,
+                    minHeight: 2,
+                    backgroundColor: p.hairline.withValues(alpha: 0.35),
+                    valueColor: AlwaysStoppedAnimation<Color>(p.brandInk),
+                  ),
+                ),
+              ),
+          ],
+        ),
+      );
+    });
+  }
+
+  Widget _buildStatusPill(
+    BuildContext context,
+    _HomePalette p,
+    bool isDrinking,
+    bool compact,
+  ) {
+    return AnimatedContainer(
+      key: statusPillKey,
+      duration: const Duration(milliseconds: 300),
+      padding: EdgeInsets.symmetric(
+        horizontal: compact ? 10 : 12,
+        vertical: compact ? 6 : 7,
+      ),
+      decoration: BoxDecoration(
+        gradient: isDrinking ? p.accentFill : null,
+        color: isDrinking ? null : p.card,
+        borderRadius: BorderRadius.circular(999),
+        border: isDrinking ? null : Border.all(color: p.hairline, width: 1),
+      ),
       child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        mainAxisSize: MainAxisSize.min,
         children: [
-          Row(
-            children: [
-              Container(
-                padding: const EdgeInsets.all(8),
-                decoration: BoxDecoration(
-                  color: p.tint,
-                  borderRadius: BorderRadius.circular(_HomeT.radiusChip),
-                ),
-                child: Icon(
-                  Icons.water_drop_rounded,
-                  color: p.brandInk,
-                  size: 24,
-                ),
-              ),
-              const SizedBox(width: 12),
-              Text(
-                '智能饮水',
-                style: TextStyle(
-                  fontSize: 20,
-                  fontWeight: FontWeight.w700,
-                  color: p.ink,
-                ),
-              ),
-            ],
+          Icon(
+            isDrinking ? Ionicons.water : Ionicons.water_outline,
+            key: statusPillIconKey,
+            size: compact ? 14 : 16,
+            color: isDrinking ? Colors.white : p.brandInk,
           ),
-          Row(
-            children: [
-              IconButton(
-                onPressed: controller.loadDevices,
-                icon: Icon(Ionicons.refresh_outline, color: p.neutralGlyph),
-                tooltip: '刷新',
-              ),
-              IconButton(
-                onPressed: () => _showSettingsSheet(context),
-                icon: Icon(Ionicons.settings_outline, color: p.neutralGlyph),
-                tooltip: '设置',
-              ),
-            ],
+          const SizedBox(width: 6),
+          Text(
+            isDrinking ? '正在接水中' : '准备就绪',
+            style: TextStyle(
+              fontSize: compact ? 12 : 13,
+              fontWeight: FontWeight.w700,
+              color: isDrinking ? Colors.white : p.ink,
+            ),
           ),
         ],
+      ),
+    );
+  }
+
+  Widget _buildAccountEntry(
+    BuildContext context,
+    HomeController controller,
+    _HomePalette p,
+  ) {
+    final account = controller.currentAccount;
+    final name = account?.displayName.trim() ?? '';
+    final initial = name.isEmpty ? null : String.fromCharCode(name.runes.first);
+
+    return Tooltip(
+      message: '账号管理',
+      child: Material(
+        color: Colors.transparent,
+        shape: const CircleBorder(),
+        child: InkWell(
+          key: accountEntryKey,
+          customBorder: const CircleBorder(),
+          onTap: () => Get.to(() => const AccountPage()),
+          child: Stack(
+            clipBehavior: Clip.none,
+            children: [
+              Container(
+                width: 40,
+                height: 40,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: p.card,
+                  shape: BoxShape.circle,
+                  border: Border.all(color: p.hairline, width: 1),
+                ),
+                child: initial == null
+                    ? Icon(
+                        Ionicons.person_outline,
+                        size: 20,
+                        color: p.brandInk,
+                      )
+                    : Text(
+                        initial,
+                        style: TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w700,
+                          color: p.brandInk,
+                        ),
+                      ),
+              ),
+              if (account?.isExpired ?? false)
+                Positioned(
+                  right: -1,
+                  bottom: -1,
+                  child: Container(
+                    key: accountExpiredMarkerKey,
+                    width: 12,
+                    height: 12,
+                    decoration: BoxDecoration(
+                      color: p.destructive,
+                      shape: BoxShape.circle,
+                      border: Border.all(color: p.card, width: 2),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
       ),
     );
   }
@@ -327,12 +437,7 @@ class HomePage extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          SizedBox(height: compact ? 8 : 20),
-
-          // 状态显示
-          _buildStatusCard(context, controller),
-
-          SizedBox(height: compact ? 10 : 14),
+          SizedBox(height: compact ? 6 : 10),
 
           // 余额条（登录后展示；未知值以占位符呈现）
           _buildBalanceStrip(context, controller),
@@ -361,7 +466,7 @@ class HomePage extends StatelessWidget {
 
   /// 余额条：钱包余额 + 积分，登录后展示。
   ///
-  /// 复用状态卡的表面角色（card 底 + hairline 描边 + radiusCard 圆角），
+  /// 高度压到一行的量级；积分金额与点数同一行，窄宽时由 Wrap 换行。
   /// 未知值以 `--` 占位，不做可交互元素。
   Widget _buildBalanceStrip(BuildContext context, HomeController controller) {
     return Obx(() {
@@ -370,74 +475,86 @@ class HomePage extends StatelessWidget {
       final compact = _HomePalette.isCompact(context);
       final wallet = controller.walletBalance.value;
       final score = controller.scoreBalance.value;
+      final labelSize = compact ? 10.0 : 11.0;
+      final valueSize = compact ? 15.0 : 17.0;
 
-      Widget cell(String label, String value, {String? caption}) => Expanded(
+      Widget cell(String label, Widget value) => Expanded(
         child: Column(
+          mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
               label,
-              style: TextStyle(
-                fontSize: compact ? 11 : 12,
-                color: p.inkSecondary,
-              ),
+              style: TextStyle(fontSize: labelSize, color: p.inkSecondary),
             ),
-            const SizedBox(height: 2),
-            Text(
-              value,
-              style: TextStyle(
-                fontSize: compact ? 16 : 18,
-                fontWeight: FontWeight.bold,
-                color: p.ink,
-              ),
-            ),
-            if (caption != null) ...[
-              const SizedBox(height: 2),
-              Text(
-                caption,
-                style: TextStyle(
-                  fontSize: compact ? 11 : 12,
-                  color: p.inkSecondary,
-                ),
-              ),
-            ],
+            const SizedBox(height: 1),
+            value,
           ],
         ),
       );
 
+      Widget number(String text) => Text(
+        text,
+        style: TextStyle(
+          fontSize: valueSize,
+          fontWeight: FontWeight.bold,
+          color: p.ink,
+        ),
+      );
+
+      final scoreText = score == null ? '--' : '$score';
+      final scoreMoney = score == null ? null : formatScoreMoney(score);
+
       final strip = Container(
         key: balanceSectionKey,
         padding: EdgeInsets.symmetric(
-          horizontal: compact ? 14 : 18,
-          vertical: compact ? 10 : 14,
+          horizontal: compact ? 12 : 16,
+          vertical: compact ? 8 : 10,
         ),
         decoration: BoxDecoration(
           color: p.card,
-          borderRadius: BorderRadius.circular(_HomeT.radiusCard),
+          borderRadius: BorderRadius.circular(18),
           border: Border.all(color: p.hairline, width: 1),
         ),
         child: Row(
           children: [
-            cell('钱包余额', wallet == null ? '--' : '¥${wallet.toStringAsFixed(2)}'),
+            cell(
+              '钱包余额',
+              number(wallet == null ? '--' : '¥${wallet.toStringAsFixed(2)}'),
+            ),
             Container(
               width: 1,
-              height: compact ? 26 : 30,
-              margin: const EdgeInsets.symmetric(horizontal: 14),
+              height: compact ? 22 : 26,
+              margin: EdgeInsets.symmetric(horizontal: compact ? 10 : 14),
               color: p.hairline,
             ),
             cell(
               '积分',
-              score == null ? '--' : '$score',
-              caption: score == null ? null : formatScoreMoney(score),
+              Wrap(
+                spacing: 6,
+                runSpacing: 0,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  number(scoreText),
+                  if (scoreMoney != null)
+                    Text(
+                      scoreMoney,
+                      style: TextStyle(
+                        fontSize: labelSize,
+                        color: p.inkSecondary,
+                      ),
+                    ),
+                ],
+              ),
             ),
           ],
         ),
       );
-      // 间距跟条一起出现，避免未登录时状态卡与设备区之间多出一段空隙。
+      // 间距跟条一起出现，避免未登录时设备区上方多出一段空隙。
       return Column(
         children: [
           strip,
-          SizedBox(height: compact ? 14 : 24),
+          SizedBox(height: compact ? 10 : 14),
         ],
       );
     });
@@ -636,99 +753,6 @@ class HomePage extends StatelessWidget {
           ),
           SizedBox(height: compact ? 10 : 14),
         ],
-      );
-    });
-  }
-
-  /// 状态卡片
-  Widget _buildStatusCard(BuildContext context, HomeController controller) {
-    return Obx(() {
-      final isDrinking = controller.isDrinking.value;
-      final p = _HomePalette.of(context);
-
-      return AnimatedContainer(
-        key: statusCardKey,
-        duration: const Duration(milliseconds: 300),
-        padding: EdgeInsets.all(_HomePalette.isCompact(context) ? 16 : 22),
-        decoration: BoxDecoration(
-          // 承载文字的面只在接水中用渐变，且浅色对为 #0277BD→#00619E：
-          // 白色标签在最浅一端仍有 4.80:1。
-          gradient: isDrinking ? p.accentFill : null,
-          color: isDrinking ? null : p.card,
-          borderRadius: BorderRadius.circular(_HomeT.radiusCard),
-          border: isDrinking
-              ? null
-              : Border.all(color: p.hairline, width: 1),
-          boxShadow: [
-            BoxShadow(
-              color: isDrinking
-                  ? _HomeT.accentEnd.withValues(alpha: 0.28)
-                  : p.ink.withValues(alpha: 0.07),
-              blurRadius: 18,
-              offset: const Offset(0, 8),
-            ),
-          ],
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Container(
-                  key: statusIconChipKey,
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: isDrinking
-                        ? Colors.white.withValues(alpha: 0.18)
-                        : p.tint,
-                    borderRadius: BorderRadius.circular(16),
-                  ),
-                  child: Icon(
-                    isDrinking ? Ionicons.water : Ionicons.water_outline,
-                    // 图标是非文字元素，底线 3.0：tint 底上要用深一档的品牌墨，
-                    // 主题主色 #2196F3 压在淡蓝底上只有 2.57，深一档才够 3.0。
-                    color: isDrinking
-                        ? Colors.white
-                        : p.brandInk,
-                    size: 28,
-                  ),
-                ),
-                const SizedBox(width: 16),
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      isDrinking ? '正在接水中' : '准备就绪',
-                      style: TextStyle(
-                        fontSize: 22,
-                        fontWeight: FontWeight.w700,
-                        color: isDrinking ? Colors.white : p.ink,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      isDrinking ? '接完后点击结算' : '选择设备开始接水',
-                      style: TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w400,
-                        // 降层级靠字号与字重，不靠透明度：白色 α.85 压在强调面上
-                        // 只有 3.92:1。
-                        color: isDrinking ? Colors.white : p.inkSecondary,
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-            if (isDrinking) ...[
-              const SizedBox(height: 20),
-              LinearProgressIndicator(
-                backgroundColor: Colors.white.withValues(alpha:0.2),
-                valueColor: const AlwaysStoppedAnimation<Color>(Colors.white),
-              ),
-            ],
-          ],
-        ),
       );
     });
   }
@@ -1532,7 +1556,7 @@ class HomePage extends StatelessWidget {
   }
 
   /// 显示设置弹窗
-  void _showSettingsSheet(BuildContext context) {
+  void _showSettingsSheet(BuildContext context, HomeController controller) {
     final p = _HomePalette.of(context);
 
     showCupertinoModalBottomSheet(
@@ -1573,17 +1597,18 @@ class HomePage extends StatelessWidget {
               ),
               const SizedBox(height: 16),
               ListTile(
+                key: settingsRefreshKey,
                 leading: Icon(
-                  Ionicons.information_circle_outline,
+                  Ionicons.refresh_outline,
                   color: p.brandInk,
                 ),
                 title: Text(
-                  '关于',
+                  '刷新设备',
                   style: TextStyle(fontSize: 15, color: p.ink),
                 ),
                 onTap: () {
                   Navigator.pop(context);
-                  _showAboutDialog(context);
+                  controller.loadDevices();
                 },
               ),
               ListTile(
@@ -1595,6 +1620,20 @@ class HomePage extends StatelessWidget {
                 onTap: () {
                   Navigator.pop(context);
                   Get.to(() => const AccountPage());
+                },
+              ),
+              ListTile(
+                leading: Icon(
+                  Ionicons.information_circle_outline,
+                  color: p.brandInk,
+                ),
+                title: Text(
+                  '关于',
+                  style: TextStyle(fontSize: 15, color: p.ink),
+                ),
+                onTap: () {
+                  Navigator.pop(context);
+                  _showAboutDialog(context);
                 },
               ),
               const SizedBox(height: 20),

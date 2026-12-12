@@ -1107,7 +1107,7 @@ void main() {
       await pumpHomePage(tester, api: api);
       expect(find.byType(CircularProgressIndicator), findsOneWidget);
 
-      await tester.tap(find.byTooltip('刷新'));
+      Get.find<HomeController>().loadDevices();
       await tester.pump();
 
       // 回归点：在途时再点刷新会并发第二条请求，两条结果谁后到谁覆盖列表。
@@ -1152,9 +1152,9 @@ void main() {
     ) async {
       await pumpHomePage(tester);
 
-      final behind = backgroundBehind(tester, statusCardKey);
-      final card = decorationAt(tester, statusCardKey);
-      final c = channelsOf(tester, statusCardKey);
+      final behind = backgroundBehind(tester, statusPillKey);
+      final card = decorationAt(tester, statusPillKey);
+      final c = channelsOf(tester, statusPillKey);
       expect(
         c.fill,
         isTrue,
@@ -1174,8 +1174,8 @@ void main() {
     testWidgets('dark mode keeps the same separation', (tester) async {
       await pumpHomePage(tester, brightness: Brightness.dark);
 
-      // 状态卡落在顶部品牌带上，比的是带而不是本体色。
-      final c = channelsOf(tester, statusCardKey);
+      // 状态胶囊落在顶部品牌带上，比的是带而不是本体色。
+      final c = channelsOf(tester, statusPillKey);
       expect(
         c.fill,
         isTrue,
@@ -1239,26 +1239,11 @@ void main() {
     testWidgets('text on its own surface clears the contrast floors', (tester) async {
       await pumpHomePage(tester);
       final base = pageBaseColor(tester);
-      final card = surfaceColor(decorationAt(tester, statusCardKey));
+      final card = surfaceColor(decorationAt(tester, statusPillKey));
 
       expect(
-        contrastOn(textColorIn(tester, statusCardKey, '选择设备开始接水'), card),
+        contrastOn(textColorIn(tester, statusPillKey, '准备就绪'), card),
         greaterThanOrEqualTo(4.5),
-      );
-      // 标题压过副标题靠字号与字重，不靠对比度：两条都读得出时对比度差毫无意义。
-      Text textStyleOf(String s) => tester.widget<Text>(
-        find.descendant(of: find.byKey(statusCardKey), matching: find.text(s)),
-      );
-      final head = textStyleOf('准备就绪').style!;
-      final caption = textStyleOf('选择设备开始接水').style!;
-      final headRank =
-          (head.fontSize ?? 0) * 100 + (head.fontWeight?.index ?? 0);
-      final captionRank =
-          (caption.fontSize ?? 0) * 100 + (caption.fontWeight?.index ?? 0);
-      expect(
-        headRank,
-        greaterThan(captionRank),
-        reason: '状态卡标题没有靠字号或字重压过副标题',
       );
 
       // 排序提示条现在是品牌色面，文字压在自己的最浅停靠点上算，不再比页面底色
@@ -1290,28 +1275,21 @@ void main() {
       // 正文与次级文字。页面上站得住的两个标题是状态卡标题和页面主标题，逐个补进
       // 这份枚举 —— 我们的验收口径就是"枚举即契约"，漏一行等于没这条。
       expect(
-        contrastOn(textColorIn(tester, statusCardKey, '准备就绪'), card),
+        contrastOn(textColorIn(tester, statusPillKey, '准备就绪'), card),
         greaterThanOrEqualTo(3.0),
-        reason: '状态卡标题达不到标题档的 3.0 下限',
-      );
-      expect(
-        contrastOnPageText(effectiveTextColor(tester, '智能饮水'), base, band),
-        greaterThanOrEqualTo(3.0),
-        reason: '页面主标题达不到标题档的 3.0 下限',
+        reason: '状态胶囊标题达不到标题档的 3.0 下限',
       );
     });
 
-    testWidgets('brand glyph on a tinted chip clears the 3.0 non-text floor', (
+    testWidgets('status pill glyph clears the 3.0 non-text floor', (
       tester,
     ) async {
       await pumpHomePage(tester);
 
-      final chip = decorationAt(tester, statusIconChipKey);
-      final icon = tester.widget<Icon>(
-        find.descendant(of: find.byKey(statusIconChipKey), matching: find.byType(Icon)),
-      );
+      final pill = surfaceColor(decorationAt(tester, statusPillKey));
+      final icon = tester.widget<Icon>(find.byKey(statusPillIconKey));
       expect(
-        contrast(icon.color ?? Colors.black, surfaceColor(chip)),
+        contrastOn(icon.color ?? Colors.black, pill),
         greaterThanOrEqualTo(3.0),
       );
     });
@@ -1323,17 +1301,14 @@ void main() {
       Get.find<HomeController>().isDrinking.value = true;
       await tester.pump(const Duration(milliseconds: 900));
 
-      final accent = decorationAt(tester, statusCardKey);
-      expect(accent.gradient, isNotNull, reason: 'in-progress card lost its accent');
+      final accent = decorationAt(tester, statusPillKey);
+      expect(accent.gradient, isNotNull, reason: 'in-progress pill lost its accent');
       final lightest = surfaceColor(accent); // 取最浅停靠
       expect(
-        contrastOn(textColorIn(tester, statusCardKey, '正在接水中'), lightest),
+        contrastOn(textColorIn(tester, statusPillKey, '正在接水中'), lightest),
         greaterThanOrEqualTo(4.5),
       );
-      expect(
-        contrastOn(textColorIn(tester, statusCardKey, '接完后点击结算'), lightest),
-        greaterThanOrEqualTo(4.5),
-      );
+      expect(find.byKey(statusProgressKey), findsOneWidget);
       // 旧的浅青 #00D4FF 不再承载任何文字
       expect(
         paintedGradientStops(tester).where((c) => c.toARGB32() == const Color(0xFF00D4FF).toARGB32()),
@@ -1352,11 +1327,11 @@ void main() {
     testWidgets('the page carries five distinct hierarchy levels', (tester) async {
       await pumpHomePage(tester);
 
-      expect(await sizeOf(tester, '准备就绪'), 22.0);
-      expect(await sizeOf(tester, '智能饮水'), 20.0);
+      expect(await sizeOf(tester, '准备就绪'), 13.0);
       expect(await sizeOf(tester, '我的设备'), 17.0);
       expect(await sizeOf(tester, '1-101'), 15.0);
-      expect(await sizeOf(tester, '选择设备开始接水'), 13.0);
+      expect(await sizeOf(tester, '今日用水'), 14.0);
+      expect(await sizeOf(tester, '钱包余额'), 11.0);
       // 五个层级逐个钉死就是 D8 的字号常量，"层级互不相同"由这五个值本身保证，
       // 不需要再套一句永远成立的集合大小检查。
       expect(
@@ -1382,7 +1357,7 @@ void main() {
       final edit = tester.getRect(find.byKey(deviceEditKey('101')));
       expect(edit.width, greaterThanOrEqualTo(26.0));
       expect(edit.height, greaterThanOrEqualTo(26.0));
-      for (final tip in ['刷新', '双列布局', '调整顺序']) {
+      for (final tip in ['设置', '双列布局', '调整顺序']) {
         final r = tester.getRect(find.byTooltip(tip));
         expect(r.width, greaterThanOrEqualTo(40.0), reason: tip);
         expect(r.height, greaterThanOrEqualTo(40.0), reason: tip);
@@ -2337,6 +2312,7 @@ void main() {
       expect(sheet, findsOneWidget);
       expect(find.text('关于'), findsOneWidget);
       expect(find.text('账号管理'), findsOneWidget);
+      expect(find.text('刷新设备'), findsOneWidget);
       final base = pageBaseColor(tester);
       expect(
         contrast(tester.widget<Material>(sheet).color!, base),
@@ -2389,8 +2365,11 @@ void main() {
       final api = await pumpHomePage(tester);
       final controller = Get.find<HomeController>();
 
-      // 1. 刷新：再发一次列表请求
-      await tester.tap(find.byTooltip('刷新'));
+      // 1. 刷新：从设置弹层触发，再发一次列表请求
+      await tester.tap(find.byTooltip('设置'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 700));
+      await tester.tap(find.byKey(settingsRefreshKey));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 900));
       expect(api.deviceListCalls, 2);
@@ -2566,17 +2545,11 @@ void main() {
           .length;
       expect(circles, greaterThan(0), reason: '接水中的气泡丢了');
 
-      // 强调面上的图标底是 white@0.18，压平到底色再算，不能当纯白。
-      final chip = decorationAt(tester, statusIconChipKey);
-      final icon = tester.widget<Icon>(
-        find.descendant(
-          of: find.byKey(statusIconChipKey),
-          matching: find.byType(Icon),
-        ),
-      );
-      final accentFace = surfaceColor(decorationAt(tester, statusCardKey));
+      // 强调面上的图标与文字都压在胶囊自己的渐变上。
+      final icon = tester.widget<Icon>(find.byKey(statusPillIconKey));
+      final accentFace = surfaceColor(decorationAt(tester, statusPillKey));
       expect(
-        contrastOn(icon.color!, chip.color!, backdrop: accentFace),
+        contrastOn(icon.color!, accentFace),
         greaterThanOrEqualTo(3.0),
       );
     });
@@ -2630,20 +2603,11 @@ void main() {
       // floor above" 不带模式限定词，浅色补过的两条枚举这里同样得有一条。
       expect(
         contrastOn(
-          textColorIn(tester, statusCardKey, '准备就绪'),
-          surfaceColor(decorationAt(tester, statusCardKey)),
+          textColorIn(tester, statusPillKey, '准备就绪'),
+          surfaceColor(decorationAt(tester, statusPillKey)),
         ),
         greaterThanOrEqualTo(3.0),
-        reason: '深色状态卡标题达不到标题档的 3.0 下限',
-      );
-      expect(
-        contrastOnPageText(
-          effectiveTextColor(tester, '智能饮水'),
-          base,
-          pageBandColor(tester),
-        ),
-        greaterThanOrEqualTo(3.0),
-        reason: '深色页面主标题达不到标题档的 3.0 下限',
+        reason: '深色状态胶囊标题达不到标题档的 3.0 下限',
       );
 
       final resting = decorationAt(tester, deviceTileKey('102'));
@@ -2661,7 +2625,7 @@ void main() {
         reason: '图标底与条目底色撞成同一块，图标就糊进背景了',
       );
 
-      for (final tip in ['刷新', '双列布局', '调整顺序']) {
+      for (final tip in ['设置', '双列布局', '调整顺序']) {
         final icon = tester.widget<Icon>(
           find.descendant(of: find.byTooltip(tip), matching: find.byType(Icon)),
         );
@@ -2698,7 +2662,7 @@ void main() {
       final api = HangingDeviceListApiService();
       await pumpHomePage(tester, api: api);
 
-      await tester.tap(find.byTooltip('刷新'));
+      Get.find<HomeController>().loadDevices();
       await tester.pump();
       expect(api.deviceListCalls, 1, reason: '在途时不该再发一条');
 
@@ -3033,7 +2997,7 @@ void main() {
         Get.reset();
         await pumpHomePage(tester, brightness: brightness);
 
-        for (final key in [statusCardKey, deviceTileKey('102')]) {
+        for (final key in [statusPillKey, deviceTileKey('102')]) {
           final c = channelsOf(tester, key);
           expect(
             c.border,
@@ -3392,8 +3356,14 @@ void main() {
       for (final brightness in [Brightness.light, Brightness.dark]) {
         Get.reset();
         await pumpHomePage(tester, brightness: brightness);
-        final card = surfaceColor(decorationAt(tester, statusCardKey));
-        final caption = textColorIn(tester, statusCardKey, '选择设备开始接水');
+        final card =
+            tester.widget<Material>(find.byKey(usageHistoryCardKey)).color!;
+        final captionFinder = find.descendant(
+          of: find.byKey(usageHistoryCardKey),
+          matching: find.textContaining('估算'),
+        );
+        expect(captionFinder, findsOneWidget);
+        final caption = tester.widget<Text>(captionFinder).style!.color!;
 
         Get.reset();
         await pumpHomePage(tester, brightness: brightness);
@@ -3506,6 +3476,7 @@ void main() {
       await tester.tap(find.byTooltip('设置'));
       await settle(tester);
       for (final entry in {
+        '刷新设备': Ionicons.refresh_outline,
         '关于': Ionicons.information_circle_outline,
         '账号管理': Ionicons.people_outline,
       }.entries) {
@@ -3529,21 +3500,12 @@ void main() {
     ) async {
       Get.reset();
       await pumpHomePage(tester, brightness: Brightness.dark);
-      final chip = decorationAt(tester, statusIconChipKey);
-      final icon = tester.widget<Icon>(
-        find.descendant(
-          of: find.byKey(statusIconChipKey),
-          matching: find.byType(Icon),
-        ),
-      );
+      final face = surfaceColor(decorationAt(tester, statusPillKey));
+      final icon = tester.widget<Icon>(find.byKey(statusPillIconKey));
       expect(
-        contrastOn(
-          icon.color ?? Colors.black,
-          surfaceColor(chip),
-          backdrop: surfaceColor(decorationAt(tester, statusCardKey)),
-        ),
+        contrastOn(icon.color ?? Colors.black, face),
         greaterThanOrEqualTo(3.0),
-        reason: '深色模式图标底把字形吃掉了',
+        reason: '深色模式状态胶囊把字形吃掉了',
       );
     });
   });
