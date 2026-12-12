@@ -33,6 +33,8 @@ const reorderToggleKey = Key('reorderToggle');
 const deviceManageSheetKey = Key('deviceManageSheet');
 const settingsSheetKey = Key('settingsSheet');
 const settingsRefreshKey = Key('settingsRefresh');
+const settingsAccountsKey = Key('settingsAccounts');
+const settingsAboutKey = Key('settingsAbout');
 const aboutAppIconKey = Key('aboutAppIcon');
 const emptyScanActionKey = Key('emptyScanAction');
 
@@ -1482,41 +1484,33 @@ class HomePage extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 16),
-              ListTile(
+              _buildSettingsRow(
+                context,
                 key: settingsRefreshKey,
-                leading: Icon(
-                  Ionicons.refresh_outline,
-                  color: p.brandInk,
-                ),
-                title: Text(
-                  '刷新设备',
-                  style: TextStyle(fontSize: 15, color: p.ink),
-                ),
+                icon: Ionicons.refresh_outline,
+                label: '刷新设备',
                 onTap: () {
                   Navigator.pop(context);
                   controller.loadDevices();
                 },
               ),
-              ListTile(
-                leading: Icon(Ionicons.people_outline, color: p.brandInk),
-                title: Text(
-                  '账号管理',
-                  style: TextStyle(fontSize: 15, color: p.ink),
-                ),
+              const SizedBox(height: 8),
+              _buildSettingsRow(
+                context,
+                key: settingsAccountsKey,
+                icon: Ionicons.people_outline,
+                label: '账号管理',
                 onTap: () {
                   Navigator.pop(context);
                   Get.to(() => const AccountPage());
                 },
               ),
-              ListTile(
-                leading: Icon(
-                  Ionicons.information_circle_outline,
-                  color: p.brandInk,
-                ),
-                title: Text(
-                  '关于',
-                  style: TextStyle(fontSize: 15, color: p.ink),
-                ),
+              const SizedBox(height: 8),
+              _buildSettingsRow(
+                context,
+                key: settingsAboutKey,
+                icon: Ionicons.information_circle_outline,
+                label: '关于',
                 onTap: () {
                   Navigator.pop(context);
                   _showAboutDialog(context);
@@ -1524,6 +1518,55 @@ class HomePage extends StatelessWidget {
               ),
               const SizedBox(height: 20),
             ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// 设置弹层的一个选项行：与首页设备条目同源的 tint 圆角块、左图标右箭头，
+  /// 整行可点，替代默认 ListTile 的内边距和水波纹。
+  Widget _buildSettingsRow(
+    BuildContext context, {
+    required Key key,
+    required IconData icon,
+    required String label,
+    required VoidCallback onTap,
+  }) {
+    final p = HomePalette.of(context);
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      child: Material(
+        key: key,
+        color: p.tint,
+        borderRadius: BorderRadius.circular(HomeT.radiusTile),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+            child: Row(
+              children: [
+                Icon(icon, size: 20, color: p.brandInk),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    label,
+                    style: TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w600,
+                      color: p.ink,
+                    ),
+                  ),
+                ),
+                Icon(
+                  Ionicons.chevron_forward_outline,
+                  size: 16,
+                  color: p.neutralGlyph,
+                ),
+              ],
+            ),
           ),
         ),
       ),

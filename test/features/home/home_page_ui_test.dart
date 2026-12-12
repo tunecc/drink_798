@@ -16,6 +16,7 @@ import 'package:drink_water_app/features/account/account_page.dart';
 import 'package:drink_water_app/features/home/device_detail_sheet.dart';
 import 'package:drink_water_app/features/home/home_controller.dart';
 import 'package:drink_water_app/features/home/home_page.dart';
+import 'package:drink_water_app/features/home/home_palette.dart';
 import 'package:drink_water_app/features/home/home_prompt_colors.dart';
 import 'package:drink_water_app/features/scanner/scanner_page.dart';
 import 'package:drink_water_app/features/usage/usage_history_controller.dart';
@@ -2441,6 +2442,59 @@ void main() {
       await closeOverlay(tester);
     });
 
+    testWidgets('settings entries are tinted rounded rows, not ListTiles', (
+      tester,
+    ) async {
+      await pumpHomePage(tester);
+      await tester.tap(find.byTooltip('设置'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 700));
+
+      final sheet = find.byKey(settingsSheetKey);
+      expect(
+        find.descendant(of: sheet, matching: find.byType(ListTile)),
+        findsNothing,
+      );
+      for (final key in [
+        settingsRefreshKey,
+        settingsAccountsKey,
+        settingsAboutKey,
+      ]) {
+        final row = find.byKey(key);
+        final material = tester.widget<Material>(row);
+        expect(material.color, HomeT.tintLight);
+        expect(
+          material.borderRadius,
+          BorderRadius.circular(HomeT.radiusTile),
+        );
+        expect(
+          find.descendant(of: row, matching: find.byType(InkWell)),
+          findsOneWidget,
+          reason: '整行必须可点',
+        );
+      }
+      await closeOverlay(tester);
+    });
+
+    testWidgets('settings sheet fits a 320x568 screen at textScale 1.3', (
+      tester,
+    ) async {
+      await pumpHomePage(
+        tester,
+        size: const Size(320, 568),
+        textScale: 1.3,
+      );
+      await tester.tap(find.byTooltip('设置'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 700));
+
+      expect(find.byKey(settingsRefreshKey), findsOneWidget);
+      expect(find.byKey(settingsAccountsKey), findsOneWidget);
+      expect(find.byKey(settingsAboutKey), findsOneWidget);
+      expect(tester.takeException(), isNull, reason: '小屏大字号溢出');
+      await closeOverlay(tester);
+    });
+
     testWidgets('delete still asks before removing a device', (tester) async {
       final api = await pumpHomePage(tester);
       await tester.tap(find.text('管理设备'));
@@ -2533,7 +2587,7 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 700));
       expect(find.byKey(accountPageKey), findsOneWidget);
-      await tester.pageBack();
+      await tester.tap(find.byKey(accountBackKey));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 700));
       expect(find.byKey(accountPageKey), findsNothing);
@@ -3080,7 +3134,7 @@ void main() {
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 700));
 
-        // 「关于」这条 ListTile 自己会先关掉抽屉再弹对话框。
+        // 「关于」这一行自己会先关掉抽屉再弹对话框。
         await tester.tap(find.byTooltip('设置'));
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 700));
@@ -3578,19 +3632,29 @@ void main() {
       await tester.tap(find.byTooltip('设置'));
       await settle(tester);
       for (final entry in {
-        '刷新设备': Ionicons.refresh_outline,
-        '关于': Ionicons.information_circle_outline,
-        '账号管理': Ionicons.people_outline,
+        settingsRefreshKey: ('刷新设备', Ionicons.refresh_outline),
+        settingsAccountsKey: ('账号管理', Ionicons.people_outline),
+        settingsAboutKey: ('关于', Ionicons.information_circle_outline),
       }.entries) {
-        final row = find.ancestor(
-          of: find.text(entry.key),
-          matching: find.byType(ListTile),
-        );
-        expect(row, findsOneWidget, reason: '${entry.key} 不在设置抽屉里');
+        final row = find.byKey(entry.key);
+        expect(row, findsOneWidget, reason: '${entry.value.$1} 不在设置抽屉里');
         expect(
-          find.descendant(of: row, matching: find.byIcon(entry.value)),
+          find.descendant(of: row, matching: find.text(entry.value.$1)),
           findsOneWidget,
-          reason: '${entry.key} 那一行少了它的图标',
+          reason: '${entry.value.$1} 的标签不在自己的行里',
+        );
+        expect(
+          find.descendant(of: row, matching: find.byIcon(entry.value.$2)),
+          findsOneWidget,
+          reason: '${entry.value.$1} 那一行少了它的图标',
+        );
+        expect(
+          find.descendant(
+            of: row,
+            matching: find.byIcon(Ionicons.chevron_forward_outline),
+          ),
+          findsOneWidget,
+          reason: '${entry.value.$1} 那一行少了右侧箭头',
         );
       }
     });

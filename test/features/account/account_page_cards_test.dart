@@ -11,6 +11,7 @@ import 'package:drink_water_app/core/services/drink_api_service.dart';
 import 'package:drink_water_app/core/theme/app_theme.dart';
 import 'package:drink_water_app/features/account/account_controller.dart';
 import 'package:drink_water_app/features/account/account_page.dart';
+import 'package:drink_water_app/features/home/home_palette.dart';
 
 class _FakeAccountApi extends DrinkApiService {
   _FakeAccountApi() : super.test();
@@ -26,6 +27,7 @@ class _FakeAccountApi extends DrinkApiService {
 }
 
 const _fakeLoginSuccessKey = Key('fakeLoginSuccess');
+const _openAccountKey = Key('openAccountPage');
 
 Account _account({
   required String id,
@@ -63,6 +65,8 @@ Future<AccountController> _pumpAccountPage(
   required AccountService service,
   Widget Function(VoidCallback onSuccess)? loginPageBuilder,
   Brightness brightness = Brightness.light,
+  Size size = const Size(400, 900),
+  double textScale = 1.0,
 }) async {
   final app = AppController(
     accountService: service,
@@ -78,7 +82,10 @@ Future<AccountController> _pumpAccountPage(
           ? AppTheme.darkTheme
           : AppTheme.lightTheme,
       home: MediaQuery(
-        data: const MediaQueryData(size: Size(400, 900)),
+        data: MediaQueryData(
+          size: size,
+          textScaler: TextScaler.linear(textScale),
+        ),
         child: AccountPage(loginPageBuilder: loginPageBuilder),
       ),
     ),
@@ -120,8 +127,10 @@ Widget _fakeLoginPage(VoidCallback onSuccess) {
 
 Future<void> _pumpTwoAccounts(
   WidgetTester tester,
-  Brightness brightness,
-) async {
+  Brightness brightness, {
+  Size size = const Size(400, 900),
+  double textScale = 1.0,
+}) async {
   final store = await _storeWith([
     _account(id: 'a1', name: 'Alice'),
     _account(id: 'b1', name: 'Bob', status: AccountStatus.expired),
@@ -132,6 +141,8 @@ Future<void> _pumpTwoAccounts(
     tester,
     service: service,
     brightness: brightness,
+    size: size,
+    textScale: textScale,
   );
 }
 
@@ -255,6 +266,111 @@ void main() {
     );
   });
 
+  testWidgets('page sits on the home palette with a custom back header', (
+    tester,
+  ) async {
+    await _pumpTwoAccounts(tester, Brightness.light);
+
+    final scaffold = tester.widget<Scaffold>(find.byKey(accountPageKey));
+    expect(scaffold.backgroundColor, HomeT.pageLight);
+    expect(find.byType(AppBar), findsNothing);
+    expect(find.byKey(accountBackKey), findsOneWidget);
+    expect(find.text('账号管理'), findsOneWidget);
+  });
+
+  testWidgets('the custom back header returns to the previous page', (
+    tester,
+  ) async {
+    final store = await _storeWith([
+      _account(id: 'a1', name: 'Alice'),
+    ], 'a1');
+    final service = AccountService(store: store, apiService: _FakeAccountApi());
+    await service.initialize();
+    final app = AppController(
+      accountService: service,
+      onOpenHome: () {},
+      onOpenLogin: () {},
+    );
+    Get.put(AccountController(accountService: service, appController: app));
+    await tester.pumpWidget(
+      GetMaterialApp(
+        theme: AppTheme.lightTheme,
+        home: Scaffold(
+          body: Builder(
+            builder: (context) => Center(
+              child: FilledButton(
+                key: _openAccountKey,
+                onPressed: () => Navigator.of(context).push(
+                  MaterialPageRoute(builder: (_) => const AccountPage()),
+                ),
+                child: const Text('打开账号页'),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.byKey(_openAccountKey));
+    await tester.pumpAndSettle();
+    expect(find.byKey(accountPageKey), findsOneWidget);
+
+    await tester.tap(find.byKey(accountBackKey));
+    await tester.pumpAndSettle();
+    expect(find.byKey(accountPageKey), findsNothing);
+  });
+
+  testWidgets('tiles show a tinted initial avatar and tinted action buttons', (
+    tester,
+  ) async {
+    await _pumpTwoAccounts(tester, Brightness.light);
+
+    final avatar = tester.widget<Container>(find.byKey(accountAvatarKey('a1')));
+    final decoration = avatar.decoration! as BoxDecoration;
+    expect(decoration.color, HomeT.tintLight);
+    expect(decoration.shape, BoxShape.circle);
+    expect(
+      find.descendant(
+        of: find.byKey(accountAvatarKey('a1')),
+        matching: find.text('A'),
+      ),
+      findsOneWidget,
+    );
+
+    for (final key in [
+      accountCopyKey('a1'),
+      accountRenameKey('a1'),
+      accountRecheckKey('a1'),
+      accountDeleteKey('a1'),
+    ]) {
+      final button = tester.widget<IconButton>(find.byKey(key));
+      expect(button.style?.backgroundColor?.resolve({}), HomeT.tintLight);
+    }
+    final delete = tester.widget<IconButton>(
+      find.byKey(accountDeleteKey('a1')),
+    );
+    expect(
+      delete.style?.foregroundColor?.resolve({}),
+      HomeT.destructiveLight,
+    );
+  });
+
+  testWidgets('page fits a 320x568 screen at textScale 1.3', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(320, 568));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+
+    await _pumpTwoAccounts(
+      tester,
+      Brightness.light,
+      size: const Size(320, 568),
+      textScale: 1.3,
+    );
+
+    expect(find.byKey(accountTileKey('a1')), findsOneWidget);
+    expect(find.byKey(accountTileKey('b1')), findsOneWidget);
+    expect(tester.takeException(), isNull, reason: '小屏大字号溢出');
+  });
+
   testWidgets('dark mode cards keep a visible border and readable text', (
     tester,
   ) async {
@@ -273,6 +389,8 @@ void main() {
     );
 
     final theme = Theme.of(tester.element(find.byKey(accountPageKey)));
+    final scaffold = tester.widget<Scaffold>(find.byKey(accountPageKey));
+    expect(scaffold.backgroundColor, HomeT.pageDark);
     final material = tester.widget<Material>(find.byKey(accountTileKey('a1')));
     final shape = material.shape! as RoundedRectangleBorder;
     expect(material.color, isNot(theme.scaffoldBackgroundColor));

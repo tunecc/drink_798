@@ -116,7 +116,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 700));
 
     expect(find.byKey(accountPageKey), findsOneWidget);
-    await tester.pageBack();
+    await tester.tap(find.byKey(accountBackKey));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 700));
     expect(find.byKey(accountPageKey), findsNothing);

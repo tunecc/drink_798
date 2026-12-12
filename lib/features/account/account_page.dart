@@ -1,12 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:ionicons/ionicons.dart';
 
 import '../../core/models/account.dart';
 import '../../core/utils/account_display.dart';
+import '../home/home_palette.dart';
 import '../login/login_page.dart';
 import 'account_controller.dart';
 
 const accountPageKey = Key('accountPage');
+const accountBackKey = Key('accountBack');
 const accountAddCardKey = Key('accountAddCard');
 const accountPhoneAddKey = Key('accountPhoneAdd');
 const accountImportButtonKey = Key('accountImportButton');
@@ -14,19 +17,30 @@ const accountEmptyKey = Key('accountEmpty');
 const accountRenameFieldKey = Key('accountRenameField');
 const accountImportFieldKey = Key('accountImportField');
 
-// 默认 primary 蓝（#2196F3）压白字只有 3.12:1，小字号按钮和徽章改用更深的品牌色。
-const _actionBlueLight = Color(0xFF1976D2);
+// 徽章沿用实算过的深色品牌蓝/红：浅色 primary 蓝压白字只有 3.12:1。
 const _badgeBlueLight = Color(0xFF0F5C99);
 const _badgeRedLight = Color(0xFFC62828);
 const _badgeRedDark = Color(0xFFEF9A9A);
 
 Key accountTileKey(String id) => Key('accountTile-$id');
+Key accountAvatarKey(String id) => Key('accountAvatar-$id');
 Key accountCurrentBadgeKey(String id) => Key('accountCurrentBadge-$id');
 Key accountStatusKey(String id) => Key('accountStatus-$id');
 Key accountCopyKey(String id) => Key('accountCopy-$id');
 Key accountRenameKey(String id) => Key('accountRename-$id');
 Key accountRecheckKey(String id) => Key('accountRecheck-$id');
 Key accountDeleteKey(String id) => Key('accountDelete-$id');
+
+/// 账号页卡片共用的轻阴影：浅色偏品牌蓝，深色用纯黑避免发灰。
+List<BoxShadow> _cardShadow(HomePalette p) => [
+  BoxShadow(
+    color: p.isDark
+        ? Colors.black.withValues(alpha: 0.30)
+        : HomeT.accentStart.withValues(alpha: 0.10),
+    blurRadius: 18,
+    offset: const Offset(0, 8),
+  ),
+];
 
 class AccountPage extends StatefulWidget {
   const AccountPage({super.key, this.loginPageBuilder});
@@ -53,78 +67,109 @@ class _AccountPageState extends State<AccountPage> {
 
   @override
   Widget build(BuildContext context) {
+    final p = HomePalette.of(context);
+
     return Scaffold(
       key: accountPageKey,
-      appBar: AppBar(title: const Text('账号管理')),
-      body: Obx(() {
-        final accounts = _controller.accounts;
-        return ListView(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+      backgroundColor: p.page,
+      body: SafeArea(
+        child: Column(
           children: [
-            _buildAddAccountCard(context),
-            const SizedBox(height: 14),
-            if (accounts.isEmpty)
-              _buildEmptyCard(context)
-            else
-              for (final account in accounts) ...[
-                _AccountTile(
-                  account: account,
-                  isCurrent: account.id == _controller.currentAccountId,
-                  onSelect: () => _controller.select(account.id),
-                  onCopy: () => _controller.copyToken(account),
-                  onRename: () => _showRenameDialog(context, account),
-                  onRecheck: () => _recheck(account.id),
-                  onDelete: () => _showDeleteDialog(context, account),
-                ),
-                const SizedBox(height: 12),
-              ],
+            _buildHeader(context, p),
+            Expanded(
+              child: Obx(() {
+                final accounts = _controller.accounts;
+                return ListView(
+                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
+                  children: [
+                    _buildAddAccountCard(context, p),
+                    const SizedBox(height: 14),
+                    if (accounts.isEmpty)
+                      _buildEmptyCard(context, p)
+                    else
+                      for (final account in accounts) ...[
+                        _AccountTile(
+                          account: account,
+                          isCurrent:
+                              account.id == _controller.currentAccountId,
+                          onSelect: () => _controller.select(account.id),
+                          onCopy: () => _controller.copyToken(account),
+                          onRename: () => _showRenameDialog(context, account),
+                          onRecheck: () => _recheck(account.id),
+                          onDelete: () =>
+                              _showDeleteDialog(context, account),
+                        ),
+                        const SizedBox(height: 12),
+                      ],
+                  ],
+                );
+              }),
+            ),
           ],
-        );
-      }),
+        ),
+      ),
+    );
+  }
+
+  /// 与首页顶部一致：tint 圆底返回键 + 单行标题，替代 Material AppBar。
+  Widget _buildHeader(BuildContext context, HomePalette p) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 8, 16, 8),
+      child: Row(
+        children: [
+          IconButton(
+            key: accountBackKey,
+            tooltip: '返回',
+            onPressed: () => Navigator.of(context).maybePop(),
+            style: IconButton.styleFrom(
+              backgroundColor: p.tint,
+              foregroundColor: p.brandInk,
+              minimumSize: const Size(40, 40),
+            ),
+            icon: const Icon(Ionicons.chevron_back_outline, size: 20),
+          ),
+          const SizedBox(width: 8),
+          Text(
+            '账号管理',
+            style: TextStyle(
+              fontSize: 20,
+              fontWeight: FontWeight.w700,
+              color: p.ink,
+            ),
+          ),
+        ],
+      ),
     );
   }
 
   /// 顶部固定添加入口：短信登录与 Token 导入是同级入口，不再只留一个“+”。
-  Widget _buildAddAccountCard(BuildContext context) {
-    final theme = Theme.of(context);
-    final base = theme.cardTheme.color ?? theme.colorScheme.surface;
-    final isDark = theme.brightness == Brightness.dark;
-    final actionColor =
-        isDark ? theme.colorScheme.primary : _actionBlueLight;
-    final actionInk = isDark ? theme.colorScheme.onPrimary : Colors.white;
-
+  Widget _buildAddAccountCard(BuildContext context, HomePalette p) {
     return Container(
       key: accountAddCardKey,
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
-        color: base,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: theme.colorScheme.outlineVariant),
-        boxShadow: [
-          BoxShadow(
-            color: theme.colorScheme.shadow.withValues(alpha: 0.06),
-            blurRadius: 16,
-            offset: const Offset(0, 6),
-          ),
-        ],
+        color: p.card,
+        borderRadius: BorderRadius.circular(HomeT.radiusCard),
+        border: Border.all(color: p.hairline),
+        boxShadow: _cardShadow(p),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
             '添加账号',
-            style: theme.textTheme.titleMedium?.copyWith(
+            style: TextStyle(
+              fontSize: 17,
               fontWeight: FontWeight.w700,
+              color: p.ink,
             ),
           ),
           const SizedBox(height: 4),
           Text(
             '用手机号登录，或粘贴已有 Token',
-            style: theme.textTheme.bodySmall?.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
-            ),
+            style: TextStyle(fontSize: 13, color: p.inkSecondary),
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 14),
           Wrap(
             spacing: 10,
             runSpacing: 8,
@@ -133,14 +178,14 @@ class _AccountPageState extends State<AccountPage> {
                 key: accountPhoneAddKey,
                 onPressed: _openPhoneLogin,
                 style: FilledButton.styleFrom(
-                  backgroundColor: actionColor,
-                  foregroundColor: actionInk,
+                  backgroundColor: p.markerFill,
+                  foregroundColor: p.markerInk,
                   padding: const EdgeInsets.symmetric(
                     horizontal: 16,
                     vertical: 12,
                   ),
                   shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
+                    borderRadius: BorderRadius.circular(HomeT.radiusChip),
                   ),
                 ),
                 icon: const Icon(Icons.phone_iphone_rounded, size: 18),
@@ -150,14 +195,14 @@ class _AccountPageState extends State<AccountPage> {
                 key: accountImportButtonKey,
                 onPressed: () => _showImportDialog(context),
                 style: OutlinedButton.styleFrom(
-                  foregroundColor: theme.colorScheme.onSurface,
-                  side: BorderSide(color: theme.colorScheme.outline),
+                  foregroundColor: p.ink,
+                  side: BorderSide(color: p.hairline),
                   padding: const EdgeInsets.symmetric(
                     horizontal: 16,
                     vertical: 12,
                   ),
                   shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
+                    borderRadius: BorderRadius.circular(HomeT.radiusChip),
                   ),
                 ),
                 icon: const Icon(Icons.key_rounded, size: 18),
@@ -170,34 +215,45 @@ class _AccountPageState extends State<AccountPage> {
     );
   }
 
-  Widget _buildEmptyCard(BuildContext context) {
-    final theme = Theme.of(context);
-    final base = theme.cardTheme.color ?? theme.colorScheme.surface;
-
+  Widget _buildEmptyCard(BuildContext context, HomePalette p) {
     return Container(
       key: accountEmptyKey,
       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 28),
       decoration: BoxDecoration(
-        color: base,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: theme.colorScheme.outlineVariant),
+        color: p.card,
+        borderRadius: BorderRadius.circular(HomeT.radiusCard),
+        border: Border.all(color: p.hairline),
+        boxShadow: _cardShadow(p),
       ),
       child: Column(
         children: [
-          Icon(
-            Icons.person_add_alt_1_outlined,
-            size: 40,
-            color: theme.colorScheme.onSurfaceVariant,
+          Container(
+            width: 56,
+            height: 56,
+            decoration: BoxDecoration(
+              color: p.tint,
+              borderRadius: BorderRadius.circular(16),
+            ),
+            child: Icon(
+              Icons.person_add_alt_1_outlined,
+              size: 28,
+              color: p.brandInk,
+            ),
           ),
-          const SizedBox(height: 12),
-          Text('还没有账号', style: theme.textTheme.titleMedium),
+          const SizedBox(height: 14),
+          Text(
+            '还没有账号',
+            style: TextStyle(
+              fontSize: 16,
+              fontWeight: FontWeight.w700,
+              color: p.ink,
+            ),
+          ),
           const SizedBox(height: 6),
           Text(
             '用上方入口添加第一个账号',
             textAlign: TextAlign.center,
-            style: theme.textTheme.bodyMedium?.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
-            ),
+            style: TextStyle(fontSize: 13, color: p.inkSecondary),
           ),
         ],
       ),
@@ -382,6 +438,7 @@ class _AccountTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final p = HomePalette.of(context);
     final isDark = theme.brightness == Brightness.dark;
     final accentColor =
         isDark ? theme.colorScheme.primary : _badgeBlueLight;
@@ -389,21 +446,30 @@ class _AccountTile extends StatelessWidget {
         account.isExpired
             ? (isDark ? _badgeRedDark : _badgeRedLight)
             : accentColor;
-    final base = theme.cardTheme.color ?? theme.colorScheme.surface;
     final surface = isCurrent
-        ? Color.alphaBlend(
-            theme.colorScheme.primary.withValues(alpha: 0.08),
-            base,
-          )
-        : base;
+        ? (isDark
+              ? p.selected
+              : Color.alphaBlend(
+                  HomeT.accentStart.withValues(alpha: 0.08),
+                  p.card,
+                ))
+        : p.card;
+    final initial = account.displayName.isEmpty
+        ? '?'
+        : String.fromCharCode(account.displayName.runes.first);
 
     return Material(
       key: accountTileKey(account.id),
       color: surface,
+      elevation: isCurrent ? 2 : 1,
+      surfaceTintColor: Colors.transparent,
+      shadowColor: isCurrent
+          ? HomeT.accentStart.withValues(alpha: 0.22)
+          : p.ink.withValues(alpha: 0.06),
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(HomeT.radiusCard),
         side: BorderSide(
-          color: isCurrent ? accentColor : theme.colorScheme.outlineVariant,
+          color: isCurrent ? p.brandInk : p.hairline,
           width: isCurrent ? 1.5 : 1,
         ),
       ),
@@ -411,100 +477,138 @@ class _AccountTile extends StatelessWidget {
       child: InkWell(
         onTap: isCurrent ? null : onSelect,
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 14, 8, 10),
+          padding: const EdgeInsets.fromLTRB(14, 14, 14, 8),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Expanded(
+                  Container(
+                    key: accountAvatarKey(account.id),
+                    width: 40,
+                    height: 40,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: p.tint,
+                      shape: BoxShape.circle,
+                    ),
                     child: Text(
-                      account.displayName,
-                      style: theme.textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.w600,
+                      initial,
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w700,
+                        color: isDark ? p.ink : p.brandInk,
                       ),
-                      overflow: TextOverflow.ellipsis,
                     ),
                   ),
-                  if (isCurrent)
-                    Container(
-                      key: accountCurrentBadgeKey(account.id),
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 2,
-                      ),
-                      decoration: BoxDecoration(
-                        color: accentColor.withValues(alpha: 0.12),
-                        borderRadius: BorderRadius.circular(999),
-                      ),
-                      child: Text(
-                        '当前',
-                        style: theme.textTheme.labelSmall?.copyWith(
-                          color: accentColor,
-                          fontWeight: FontWeight.w600,
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                account.displayName,
+                                style: TextStyle(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.w600,
+                                  color: p.ink,
+                                ),
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                            if (isCurrent)
+                              Container(
+                                key: accountCurrentBadgeKey(account.id),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 8,
+                                  vertical: 2,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: accentColor.withValues(alpha: 0.12),
+                                  borderRadius: BorderRadius.circular(999),
+                                ),
+                                child: Text(
+                                  '当前',
+                                  style: theme.textTheme.labelSmall?.copyWith(
+                                    color: accentColor,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ),
+                            const SizedBox(width: 8),
+                            Container(
+                              key: accountStatusKey(account.id),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 2,
+                              ),
+                              decoration: BoxDecoration(
+                                color: statusColor.withValues(alpha: 0.10),
+                                borderRadius: BorderRadius.circular(999),
+                              ),
+                              child: Text(
+                                account.isExpired ? '已过期' : '有效',
+                                style: theme.textTheme.labelMedium?.copyWith(
+                                  color: statusColor,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
-                      ),
-                    ),
-                  const SizedBox(width: 8),
-                  Container(
-                    key: accountStatusKey(account.id),
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 8,
-                      vertical: 2,
-                    ),
-                    decoration: BoxDecoration(
-                      color: statusColor.withValues(alpha: 0.10),
-                      borderRadius: BorderRadius.circular(999),
-                    ),
-                    child: Text(
-                      account.isExpired ? '已过期' : '有效',
-                      style: theme.textTheme.labelMedium?.copyWith(
-                        color: statusColor,
-                        fontWeight: FontWeight.w600,
-                      ),
+                        const SizedBox(height: 4),
+                        Text(
+                          maskToken(account.token),
+                          style: TextStyle(
+                            fontSize: 13,
+                            color: p.inkSecondary,
+                            fontFamily: 'monospace',
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                 ],
               ),
-              const SizedBox(height: 4),
-              Text(
-                maskToken(account.token),
-                style: theme.textTheme.bodyMedium?.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
-                  fontFamily: 'monospace',
-                ),
-              ),
-              const SizedBox(height: 2),
+              const SizedBox(height: 6),
               Row(
                 mainAxisAlignment: MainAxisAlignment.end,
                 children: [
-                  IconButton(
+                  _buildActionButton(
                     key: accountCopyKey(account.id),
                     tooltip: '复制 Token',
                     onPressed: onCopy,
-                    icon: const Icon(Icons.copy_rounded, size: 20),
+                    icon: Icons.copy_rounded,
+                    p: p,
                   ),
-                  IconButton(
+                  const SizedBox(width: 8),
+                  _buildActionButton(
                     key: accountRenameKey(account.id),
                     tooltip: '重命名',
                     onPressed: onRename,
-                    icon: const Icon(Icons.edit_outlined, size: 20),
+                    icon: Icons.edit_outlined,
+                    p: p,
                   ),
-                  IconButton(
+                  const SizedBox(width: 8),
+                  _buildActionButton(
                     key: accountRecheckKey(account.id),
                     tooltip: '检测状态',
                     onPressed: onRecheck,
-                    icon: const Icon(Icons.refresh_rounded, size: 20),
+                    icon: Icons.refresh_rounded,
+                    p: p,
                   ),
-                  IconButton(
+                  const SizedBox(width: 8),
+                  _buildActionButton(
                     key: accountDeleteKey(account.id),
                     tooltip: '删除',
                     onPressed: onDelete,
-                    icon: Icon(
-                      Icons.delete_outline_rounded,
-                      size: 20,
-                      color: theme.colorScheme.error,
-                    ),
+                    icon: Icons.delete_outline_rounded,
+                    p: p,
+                    destructive: true,
                   ),
                 ],
               ),
@@ -512,6 +616,30 @@ class _AccountTile extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+
+  Widget _buildActionButton({
+    required Key key,
+    required String tooltip,
+    required VoidCallback onPressed,
+    required IconData icon,
+    required HomePalette p,
+    bool destructive = false,
+  }) {
+    return IconButton(
+      key: key,
+      tooltip: tooltip,
+      onPressed: onPressed,
+      style: IconButton.styleFrom(
+        backgroundColor: p.tint,
+        foregroundColor: destructive ? p.destructive : p.inkSecondary,
+        minimumSize: const Size(44, 44),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(10),
+        ),
+      ),
+      icon: Icon(icon, size: 19),
     );
   }
 }
