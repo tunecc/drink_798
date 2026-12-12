@@ -47,6 +47,22 @@ releases
 
 # Local git worktrees
 .worktrees/
+
+# Comet change runtime state
+/docs/openspec/changes/*/.comet/
+/docs/openspec/changes/archive/*/.comet/
+
+# FVM Version Cache
+.fvm/
+
+# Comet agent hooks/skills for platforms we do not use.
+# 本机只用 claude 与 codex：Comet init 默认给 7 个平台都装 hooks，
+# 其余平台目录删除并忽略，避免污染仓库与磁盘。
+/.agents/
+/.kiro/
+/.qoder/
+/.zcode/
+
 # >>> Comet managed project state >>>
 !/.comet/
 /.comet/*
@@ -71,10 +87,8 @@ releases
 .comet-state.lock
 .comet-state-transaction.json
 # <<< Comet managed project state <<<
-
-# Comet change runtime state
-/docs/openspec/changes/*/.comet/
-/docs/openspec/changes/archive/*/.comet/
-
-# FVM Version Cache
-.fvm/
+.claude
+.codex
+.comet/config.yaml
+AGENTS.md
+CLAUDE.md
