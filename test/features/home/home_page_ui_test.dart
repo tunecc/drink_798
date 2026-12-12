@@ -1328,7 +1328,7 @@ void main() {
     testWidgets('the page carries five distinct hierarchy levels', (tester) async {
       await pumpHomePage(tester);
 
-      expect(await sizeOf(tester, '准备就绪'), 13.0);
+      expect(await sizeOf(tester, '准备就绪'), 15.0);
       expect(await sizeOf(tester, '我的设备'), 17.0);
       expect(await sizeOf(tester, '1-101'), 15.0);
       expect(await sizeOf(tester, '今日用水'), 14.0);
@@ -1339,6 +1339,51 @@ void main() {
         tester.widget<Text>(find.text('准备就绪')).style!.fontWeight,
         FontWeight.w700,
       );
+    });
+
+    testWidgets('the status pill matches the account entry height', (
+      tester,
+    ) async {
+      await pumpHomePage(tester);
+
+      final pill = tester.getSize(find.byKey(statusPillKey));
+      final avatar = tester.getSize(find.byKey(accountEntryKey));
+      expect(pill.height, 40.0);
+      expect(avatar.height, 40.0);
+      expect(
+        tester.getCenter(find.byKey(statusPillKey)).dy,
+        closeTo(tester.getCenter(find.byKey(accountEntryKey)).dy, 0.5),
+      );
+      expect(tester.widget<Icon>(find.byKey(statusPillIconKey)).size, 18);
+    });
+
+    testWidgets('compact layout keeps the enlarged pill aligned', (
+      tester,
+    ) async {
+      await pumpHomePage(
+        tester,
+        size: const Size(320, 568),
+        textScale: 1.3,
+        brightness: Brightness.dark,
+      );
+
+      expect(tester.takeException(), isNull);
+      expect(tester.getSize(find.byKey(statusPillKey)).height, 40.0);
+      expect(tester.getSize(find.byKey(accountEntryKey)).height, 40.0);
+      expect(await sizeOf(tester, '准备就绪'), 14.0);
+      expect(tester.widget<Icon>(find.byKey(statusPillIconKey)).size, 16);
+    });
+
+    testWidgets('drinking state keeps the enlarged pill geometry', (
+      tester,
+    ) async {
+      await pumpHomePage(tester);
+      Get.find<HomeController>().isDrinking.value = true;
+      await tester.pump(const Duration(milliseconds: 900));
+
+      expect(tester.getSize(find.byKey(statusPillKey)).height, 40.0);
+      expect(await sizeOf(tester, '正在接水中'), 15.0);
+      expect(find.byKey(statusProgressKey), findsOneWidget);
     });
   });
 

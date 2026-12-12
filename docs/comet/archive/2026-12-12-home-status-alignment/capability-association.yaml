@@ -1,0 +1,108 @@
+schema: comet.capability-association.v1
+status: suggested
+workflow: native
+capability: account-home-ui
+current_spec: docs/comet/specs/account-home-ui/spec.md
+current_hash: f23b6fe0a01c758771d35b9fd7785911fabbebd02f145686a3b56175d097da88
+confidence: high
+query: 左上角的准备就绪可以再大一点，我们右边的那个头像框都这么大。两个起码要对齐吧？
+reason: 当前总 Spec 已命中，并找到 1 个历史来源；已核对当前能力文件，匹配 5 个查询词（high）
+historical_sources:
+  - docs/comet/archive/2026-12-12-account-home-ui/specs/account-home-ui/spec.md
+evidence:
+  - source: docs/comet/specs/account-home-ui/spec.md
+    kind: native-spec
+    title: account-home-ui Specification
+    snippet: >-
+      # account-home-ui Specification
+
+
+      ## Purpose
+
+
+      定义应用首页与账号管理的可见结构：首页直接暴露当前账号入口与接水状态，账号管理提供手机号与 Token
+      两种添加入口，并以独立卡片区分每个账号；同时压缩首页顶部与余额条占用的高度，把空间留给设备列表，不改变账号存储、导入解析、设备选择或结算行为。
+
+
+      ## Requirements
+
+
+      ### Requirement: Home exposes the current account entry
+
+
+      已登录用户的首页 SHALL 在右上角展示当前账号入口，使用账号头像或显示名首字，并 SHALL 在账号过期时给出可见状态标记。点击入口 SHALL
+      打开账号管理页。入口 SHALL 与顶部状态胶囊、设置入口同时存在，不增加额外垂直高度。
+
+
+      #### Scenario: Tap the account entry
+
+
+      验收：A1
+
+
+      - **WHEN** 已登录用户打开首页
+
+      - **THEN** 右上角显示当前账号头像或首字
+
+      - **AND** 点击后打开账号管理页
+
+
+      #### Scenario: Expired account is marked
+
+
+      验收：A1
+
+
+      - **WHEN** 当前账号状态为已过期
+
+      - **THEN** 账号入口显示可见的过期状态标记
+
+      - **AND** 点击仍可进入账号管理页处理
+  - source: docs/comet/archive/2026-12-12-account-home-ui/specs/account-home-ui/spec.md
+    kind: native-archive
+    title: account-home-ui Specification
+    snippet: >-
+      # account-home-ui Specification
+
+
+      ## Purpose
+
+
+      定义应用首页与账号管理的可见结构：首页直接暴露当前账号入口与接水状态，账号管理提供手机号与 Token
+      两种添加入口，并以独立卡片区分每个账号；同时压缩首页顶部与余额条占用的高度，把空间留给设备列表，不改变账号存储、导入解析、设备选择或结算行为。
+
+
+      ## Requirements
+
+
+      ### Requirement: Home exposes the current account entry
+
+
+      已登录用户的首页 SHALL 在右上角展示当前账号入口，使用账号头像或显示名首字，并 SHALL 在账号过期时给出可见状态标记。点击入口 SHALL
+      打开账号管理页。入口 SHALL 与顶部状态胶囊、设置入口同时存在，不增加额外垂直高度。
+
+
+      #### Scenario: Tap the account entry
+
+
+      验收：A1
+
+
+      - **WHEN** 已登录用户打开首页
+
+      - **THEN** 右上角显示当前账号头像或首字
+
+      - **AND** 点击后打开账号管理页
+
+
+      #### Scenario: Expired account is marked
+
+
+      验收：A1
+
+
+      - **WHEN** 当前账号状态为已过期
+
+      - **THEN** 账号入口显示可见的过期状态标记
+
+      - **AND** 点击仍可进入账号管理页处理

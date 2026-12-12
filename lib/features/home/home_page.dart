@@ -36,6 +36,9 @@ const settingsRefreshKey = Key('settingsRefresh');
 const aboutAppIconKey = Key('aboutAppIcon');
 const emptyScanActionKey = Key('emptyScanAction');
 
+/// 顶部状态胶囊与账号头像共用的视觉高度，两者必须保持等高对齐。
+const _topControlHeight = 40.0;
+
 Key deviceTileKey(String id) => Key('deviceTile-$id');
 
 /// 设备项右侧的备注编辑按钮容器：命中区基线就钉在这个 key 上。
@@ -172,10 +175,9 @@ class HomePage extends StatelessWidget {
     return AnimatedContainer(
       key: statusPillKey,
       duration: const Duration(milliseconds: 300),
-      padding: EdgeInsets.symmetric(
-        horizontal: compact ? 10 : 12,
-        vertical: compact ? 6 : 7,
-      ),
+      height: _topControlHeight,
+      alignment: Alignment.center,
+      padding: EdgeInsets.symmetric(horizontal: compact ? 10 : 12),
       decoration: BoxDecoration(
         gradient: isDrinking ? p.accentFill : null,
         color: isDrinking ? null : p.card,
@@ -188,14 +190,14 @@ class HomePage extends StatelessWidget {
           Icon(
             isDrinking ? Ionicons.water : Ionicons.water_outline,
             key: statusPillIconKey,
-            size: compact ? 14 : 16,
+            size: compact ? 16 : 18,
             color: isDrinking ? Colors.white : p.brandInk,
           ),
           const SizedBox(width: 6),
           Text(
             isDrinking ? '正在接水中' : '准备就绪',
             style: TextStyle(
-              fontSize: compact ? 12 : 13,
+              fontSize: compact ? 14 : 15,
               fontWeight: FontWeight.w700,
               color: isDrinking ? Colors.white : p.ink,
             ),
@@ -227,8 +229,8 @@ class HomePage extends StatelessWidget {
             clipBehavior: Clip.none,
             children: [
               Container(
-                width: 40,
-                height: 40,
+                width: _topControlHeight,
+                height: _topControlHeight,
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
                   color: p.card,
