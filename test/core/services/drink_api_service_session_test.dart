@@ -154,5 +154,30 @@ void main() {
       ]);
       expect(expiredTokens, isEmpty);
     });
+
+    test('a device summary carries detail fields when present', () async {
+      api.setHttpClientAdapter(_JsonAdapter(
+        '{"code":0,"data":{"account":{"uid":"u"},"favos":[{"id":3,'
+        '"name":"3栋303","memo":"一楼大厅","status":1,"gene":{"status":99},'
+        '"addr":{"prov":"广东省","city":"深圳市","dist":"南山区",'
+        '"detail":"科技园1栋"},'
+        '"bm":{"unit":"升","parts":[{"name":"常温","rate":0.2,"mode":13}]}}]}}',
+      ));
+
+      final devices = await api.getDeviceList();
+
+      expect(devices.single, {
+        'id': '3',
+        'name': '3栋303',
+        'memo': '一楼大厅',
+        'address': '广东省深圳市南山区科技园1栋',
+        'status': 1,
+        'geneStatus': 99,
+        'unit': '升',
+        'parts': [
+          {'name': '常温', 'rate': 0.2, 'mode': 13},
+        ],
+      });
+    });
   });
 }

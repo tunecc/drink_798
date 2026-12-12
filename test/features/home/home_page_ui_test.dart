@@ -13,6 +13,7 @@ import 'package:drink_water_app/core/models/device_status.dart';
 import 'package:drink_water_app/core/services/drink_api_service.dart';
 import 'package:drink_water_app/core/theme/app_theme.dart';
 import 'package:drink_water_app/features/account/account_page.dart';
+import 'package:drink_water_app/features/home/device_detail_sheet.dart';
 import 'package:drink_water_app/features/home/home_controller.dart';
 import 'package:drink_water_app/features/home/home_page.dart';
 import 'package:drink_water_app/features/home/home_prompt_colors.dart';
@@ -1365,6 +1366,62 @@ void main() {
       // 主按钮的 key 在 group 5 落地；这里先按 widget 类型量，避免把基线绑到未来改动上。
       expect(tester.getRect(find.byType(FilledButton).last).height,
           greaterThanOrEqualTo(64.0));
+    });
+
+    testWidgets('detail entry opens the sheet without changing selection', (
+      tester,
+    ) async {
+      await pumpHomePage(
+        tester,
+        devices: const [
+          {
+            'id': '101',
+            'name': '1栋101',
+            'address': '广东省深圳市南山区科技园1栋',
+            'unit': '升',
+            'status': 1,
+            'geneStatus': 99,
+            'parts': [
+              {'name': '常温', 'rate': 0.2, 'mode': 13},
+              {'name': '热水', 'rate': 0.35, 'mode': 92},
+            ],
+          },
+          {'id': '102', 'name': '1栋102'},
+        ],
+      );
+      final controller = Get.find<HomeController>();
+      final selectedBefore = controller.currentDevice?.id;
+
+      await tester.tap(find.byKey(deviceDetailKey('101')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+
+      expect(find.byKey(deviceDetailSheetKey), findsOneWidget);
+      expect(find.text('¥0.20/升'), findsOneWidget);
+      expect(find.text('快洗'), findsOneWidget);
+      expect(
+        controller.currentDevice?.id,
+        selectedBefore,
+        reason: '打开详情入口不能顺带切换设备',
+      );
+
+      await tester.tap(find.byKey(deviceDetailCloseKey));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(find.byKey(deviceDetailSheetKey), findsNothing);
+
+      // 条目本身的点击选中与长按备注不受新增入口影响。
+      await tester.tap(find.byKey(deviceTileKey('102')));
+      await tester.pump();
+      expect(controller.currentDevice!.id, '102');
+
+      await tester.longPress(find.byKey(deviceTileKey('102')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 700));
+      expect(find.text('编辑备注 - 1-102'), findsOneWidget);
+      await tester.tap(find.text('取消'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
     });
 
     testWidgets('grid layout expresses the same selection language', (tester) async {

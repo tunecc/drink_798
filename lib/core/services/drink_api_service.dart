@@ -464,16 +464,90 @@ class DrinkApiService {
 
       final List favos = data["favos"];
       return favos
-          .map<Map<String, dynamic>>((e) => {
-                "id": e["id"].toString(),
-                "name": e["name"].toString(),
-              })
+          .whereType<Map>()
+          .map<Map<String, dynamic>>(_deviceSummary)
           .toList()
           .reversed
           .toList();
     } catch (e) {
       return [];
     }
+  }
+
+  /// 从 `master.favos[*]` 的完整 `DeviceInfo` 中提取本应用需要的字段。
+  ///
+  /// 只写入实际存在的详情字段：服务端不下发 `bm`/`addr`/`memo` 时，返回的
+  /// map 仍然只有 `id` + `name`，与旧契约保持一致。嵌套的 `parts` 原样
+  /// 交给 `DevicePart.fromJson` 解析，避免两处各写一套容错。
+  static Map<String, dynamic> _deviceSummary(Map<dynamic, dynamic> raw) {
+    final summary = <String, dynamic>{
+      "id": raw["id"].toString(),
+      "name": raw["name"].toString(),
+    };
+
+    final memo = raw["memo"];
+    if (memo is String && memo.trim().isNotEmpty) {
+      summary["memo"] = memo.trim();
+    }
+
+    final address = _deviceAddress(raw["addr"]);
+    if (address != null) {
+      summary["address"] = address;
+    }
+
+    final status = _intOrNull(raw["status"]);
+    if (status != null) {
+      summary["status"] = status;
+    }
+
+    final gene = raw["gene"];
+    if (gene is Map) {
+      final geneStatus = _intOrNull(gene["status"]);
+      if (geneStatus != null) {
+        summary["geneStatus"] = geneStatus;
+      }
+    }
+
+    final bm = raw["bm"];
+    if (bm is Map) {
+      final unit = bm["unit"];
+      if (unit is String && unit.trim().isNotEmpty) {
+        summary["unit"] = unit.trim();
+      }
+      final parts = bm["parts"];
+      if (parts is List) {
+        final parsed = parts
+            .whereType<Map>()
+            .map((e) => Map<String, dynamic>.from(e))
+            .toList();
+        if (parsed.isNotEmpty) {
+          summary["parts"] = parsed;
+        }
+      }
+    }
+
+    return summary;
+  }
+
+  /// 拼接 `DeviceInfo.addr`：省市县级联，去掉直辖市省市同名造成的重复。
+  static String? _deviceAddress(dynamic raw) {
+    if (raw is! Map) return null;
+    final segments = <String>[];
+    for (final key in const ["prov", "city", "dist", "detail"]) {
+      final value = raw[key];
+      if (value is! String) continue;
+      final text = value.trim();
+      if (text.isEmpty) continue;
+      if (segments.isNotEmpty && segments.last == text) continue;
+      segments.add(text);
+    }
+    return segments.isEmpty ? null : segments.join();
+  }
+
+  static int? _intOrNull(dynamic value) {
+    if (value is num) return value.toInt();
+    if (value is String) return int.tryParse(value.trim());
+    return null;
   }
 
   /// 收藏/取消收藏设备

@@ -12,7 +12,9 @@ import '../../core/models/water_usage.dart';
 import '../../core/utils/score_money.dart';
 import '../account/account_page.dart';
 import '../usage/usage_history_page.dart';
+import 'device_detail_sheet.dart';
 import 'home_controller.dart';
+import 'home_palette.dart';
 import 'home_prompt_colors.dart';
 
 /// 页面结构锚点。widget 测试靠这些 key 取"实际绘制的表面与文字颜色"，
@@ -39,6 +41,9 @@ Key deviceTileKey(String id) => Key('deviceTile-$id');
 /// 设备项右侧的备注编辑按钮容器：命中区基线就钉在这个 key 上。
 Key deviceEditKey(String id) => Key('deviceEdit-$id');
 
+/// 设备项右侧的详情入口容器。与编辑按钮分开，避免两个动作互相顶掉。
+Key deviceDetailKey(String id) => Key('deviceDetail-$id');
+
 /// 选中角标的底色容器。角标是选中态的第二语言，测试要能单独取到它的面，
 /// 而 find.ancestor 在一串同类型容器里给不出"最内层"的稳定顺序。
 Key deviceCheckMarkerKey(String id) => Key('deviceCheckMarker-$id');
@@ -48,167 +53,6 @@ const reorderHintKey = Key('reorderHint');
 
 /// 抽屉顶部的拖拽条。两个抽屉各开各的，同一时刻只会有一个在树上。
 const sheetGrabberKey = Key('sheetGrabber');
-
-/// 首页专用视觉 token，数值与推导见
-/// docs/openspec/changes/refactor-home-page-ui/design.md 的 D3/D4/D8。
-///
-/// 刻意不写进 AppTheme：那会连带改掉登录页与扫码页的全局默认值。
-/// 每个"承载文字的面 / 文字"配对都按 WCAG 相对亮度实算过，改动数值必须
-/// 同步重跑 test/features/home/home_page_ui_test.dart 的对比度断言。
-abstract final class _HomeT {
-  // 浅色：页面本体比卡片暗一档，白卡片才浮得起来（page→card 1.174）。
-  static const pageLight = Color(0xFFE4EEF8);
-  static const cardLight = Color(0xFFFFFFFF);
-  static const tintLight = Color(0xFFDCEBF9);
-  static const bandTopLight = Color(0xFFC5E0F7);
-  // α.18 的淡边压在白卡 1.133 / 本体 1.099 / 品牌带 1.079，三条全在 1.15 以下：
-  // 描边画了但看不出画，"两条通道"实际只剩一档填充差。提到 α.30 才有第二条。
-  static const hairlineLight = Color(0x4D7E96AE);
-
-  // 深色：靠"抬亮"分层，但卡片必须比它真正压着的那条带也亮一档。
-  // 上一版是 page #0F1417 / band #15293C / card #1A222B，带比卡片还亮，
-  // 状态卡坐在带上只有 1.082，看着像被挖了个洞。现在 page < band < card，
-  // 卡片永远是最亮的一块：card/band 1.189、card/page 1.303、
-  // selected/card 1.198、tint/selected 1.160。
-  static const pageDark = Color(0xFF0A0F14);
-  static const cardDark = Color(0xFF1E2934);
-  static const selectedDark = Color(0xFF283645);
-  // 深色图标底与选中底必须分开：两者都取同一块时，选中条目的图标底糊成一片。
-  static const tintDark = Color(0xFF31404F);
-  static const bandTopDark = Color(0xFF0D1A28);
-  // α.24 的旧描边压在新卡片上合成后只差 1.115，等于没画；提到 α.35 才有第二条通道。
-  static const hairlineDark = Color(0x594C6076);
-
-  // 强调面：白色标签在最浅停靠点仍有 4.80，旧 #00D4FF 只有 1.77。
-  static const accentStart = Color(0xFF0277BD);
-  static const accentEnd = Color(0xFF00619E);
-  static const settle = HomePromptColors.warning;
-
-  // 墨色：次要文字用 α.60，因为主题里的 black54 压在新页面本体上只有 4.44。
-  static const inkLight = Color(0xDD000000);
-  static const inkSecondaryLight = Color(0x99000000);
-  // 顶带 #C5E0F7 比页面本体更深，标签压在上面是下限：#1565A8 只有 4.45。
-  static const brandInkLight = Color(0xFF0F5C99);
-  static const neutralGlyphLight = Color(0xFF5A6B7B);
-  static const inkDark = Color(0xFFFFFFFF);
-  static const inkSecondaryDark = Color(0xB3FFFFFF);
-  static const brandInkDark = Color(0xFF64B5F6);
-  static const neutralGlyphDark = Color(0xFF9AA7B4);
-
-  // 不可用态：按 WCAG 1.4.3 属于豁免，但仍要与可用态一眼可辨。
-  // 危险操作用 red800/red200 一档：Colors.red 压在白卡片上只有 3.68:1。
-  // 浅色取提示条的错误色同一份，两处不能各写一个红。
-  static const destructiveLight = HomePromptColors.error;
-  static const destructiveDark = Color(0xFFFF8A80);
-
-  static const disabledLight = Color(0xFFC6D3DE);
-  static const disabledInkLight = Color(0xFF4A5765);
-  static const disabledDark = Color(0xFF232B33);
-  static const disabledInkDark = Color(0xFF9AA7B4);
-
-  static const radiusCard = 24.0;
-  static const radiusTile = 14.0;
-  static const radiusChip = 12.0;
-}
-
-/// 首页表面色的按主题分支取值，避免每处都写三元判断。
-class _HomePalette {
-  const _HomePalette.dark()
-    : page = _HomeT.pageDark,
-      card = _HomeT.cardDark,
-      selected = _HomeT.selectedDark,
-      tint = _HomeT.tintDark,
-      bandTop = _HomeT.bandTopDark,
-      hairline = _HomeT.hairlineDark,
-      ink = _HomeT.inkDark,
-      inkSecondary = _HomeT.inkSecondaryDark,
-      brandInk = _HomeT.brandInkDark,
-      neutralGlyph = _HomeT.neutralGlyphDark,
-      disabled = _HomeT.disabledDark,
-      disabledInk = _HomeT.disabledInkDark,
-      destructive = _HomeT.destructiveDark,
-      isDark = true;
-
-  const _HomePalette.light()
-    : page = _HomeT.pageLight,
-      card = _HomeT.cardLight,
-      selected = _HomeT.cardLight,
-      tint = _HomeT.tintLight,
-      bandTop = _HomeT.bandTopLight,
-      hairline = _HomeT.hairlineLight,
-      ink = _HomeT.inkLight,
-      inkSecondary = _HomeT.inkSecondaryLight,
-      brandInk = _HomeT.brandInkLight,
-      neutralGlyph = _HomeT.neutralGlyphLight,
-      disabled = _HomeT.disabledLight,
-      disabledInk = _HomeT.disabledInkLight,
-      destructive = _HomeT.destructiveLight,
-      isDark = false;
-
-  static _HomePalette of(BuildContext context) =>
-      Theme.of(context).brightness == Brightness.dark
-      ? const _HomePalette.dark()
-      : const _HomePalette.light();
-
-  /// 小屏或大字号时收紧留白：固定 padding 配固定高度在这种尺寸会直接把
-  /// 卡片顶出可视区（RenderFlex overflow），收紧一档即可回到可容纳范围。
-  static bool isCompact(BuildContext context) =>
-      MediaQuery.sizeOf(context).height < 640 ||
-      MediaQuery.textScalerOf(context).scale(14) > 16.8;
-
-  final Color page;
-  final Color card;
-  final Color selected;
-  final Color tint;
-  final Color bandTop;
-  final Color hairline;
-  final Color ink;
-  final Color inkSecondary;
-  final Color brandInk;
-  final Color neutralGlyph;
-  final Color disabled;
-  final Color disabledInk;
-  final Color destructive;
-  final bool isDark;
-
-  /// 选中态是否用提亮填充表达。浅色下不换填充：当年试过的淡蓝 `#F5FAFF`
-  /// 相对页面本体只有 1.118，选中反而把卡片粘回背景，所以浅色改用
-  /// 描边+勾选+抬升两个通道。
-  bool get selectionTintsFill => isDark;
-
-  Color tileFill({required bool isSelected}) =>
-      isSelected && selectionTintsFill ? selected : card;
-
-  /// 选中角标的面与符号色。浅色用品牌渐变起手色压在白卡上是 4.80，
-  /// 深色反过来：品牌蓝底配白勾在 #283645 上只有 2.57，所以深色改成
-  /// 亮品牌蓝底配页面墨色（面 5.57、符号 8.69）。
-  Color get markerFill => isDark ? brandInk : _HomeT.accentStart;
-  Color get markerInk => isDark ? page : Colors.white;
-
-  LinearGradient get idleBackground => LinearGradient(
-    begin: Alignment.topCenter,
-    end: Alignment.bottomCenter,
-    colors: [bandTop, Color.lerp(bandTop, page, 0.55)!, page],
-    stops: const [0.0, 0.42, 1.0],
-  );
-
-  LinearGradient get activeBackground => LinearGradient(
-    begin: Alignment.topCenter,
-    end: Alignment.bottomCenter,
-    colors: [
-      Color.alphaBlend(_HomeT.accentStart.withValues(alpha: 0.28), page),
-      Color.alphaBlend(_HomeT.accentEnd.withValues(alpha: 0.18), page),
-      page,
-    ],
-    stops: const [0.0, 0.5, 1.0],
-  );
-
-  LinearGradient get accentFill => const LinearGradient(
-    begin: Alignment.topLeft,
-    end: Alignment.bottomRight,
-    colors: [_HomeT.accentStart, _HomeT.accentEnd],
-  );
-}
 
 class HomePage extends StatelessWidget {
   const HomePage({super.key});
@@ -224,7 +68,7 @@ class HomePage extends StatelessWidget {
     return Scaffold(
       // 本体色由页面自己给定，不用全局 scaffoldBackgroundColor：
       // 加载态、overscroll 发光和抽屉底衬都跟着走，才不会露出第二层灰。
-      backgroundColor: _HomePalette.of(context).page,
+      backgroundColor: HomePalette.of(context).page,
       body: Stack(
         children: [
           // 背景渐变：空闲=品牌锚点，接水中=水色渐变；两者都以本体色收尾。
@@ -233,11 +77,11 @@ class HomePage extends StatelessWidget {
               key: homeBackgroundKey,
               duration: const Duration(milliseconds: 800),
               decoration: BoxDecoration(
-                gradient: _HomePalette.of(context).idleBackground,
+                gradient: HomePalette.of(context).idleBackground,
               ),
               foregroundDecoration: controller.isDrinking.value
                   ? BoxDecoration(
-                      gradient: _HomePalette.of(context).activeBackground,
+                      gradient: HomePalette.of(context).activeBackground,
                     )
                   : null,
             )),
@@ -271,8 +115,8 @@ class HomePage extends StatelessWidget {
 
   /// 顶部导航栏：状态胶囊、账号入口和设置；刷新移到设置弹层。
   Widget _buildAppBar(BuildContext context, HomeController controller) {
-    final p = _HomePalette.of(context);
-    final compact = _HomePalette.isCompact(context);
+    final p = HomePalette.of(context);
+    final compact = HomePalette.isCompact(context);
 
     return Obx(() {
       final isDrinking = controller.isDrinking.value;
@@ -321,7 +165,7 @@ class HomePage extends StatelessWidget {
 
   Widget _buildStatusPill(
     BuildContext context,
-    _HomePalette p,
+    HomePalette p,
     bool isDrinking,
     bool compact,
   ) {
@@ -364,7 +208,7 @@ class HomePage extends StatelessWidget {
   Widget _buildAccountEntry(
     BuildContext context,
     HomeController controller,
-    _HomePalette p,
+    HomePalette p,
   ) {
     final account = controller.currentAccount;
     final name = account?.displayName.trim() ?? '';
@@ -430,7 +274,7 @@ class HomePage extends StatelessWidget {
 
   /// 主要内容
   Widget _buildContent(BuildContext context, HomeController controller) {
-    final compact = _HomePalette.isCompact(context);
+    final compact = HomePalette.isCompact(context);
 
     return Padding(
       padding: EdgeInsets.symmetric(horizontal: compact ? 16 : 20),
@@ -471,8 +315,8 @@ class HomePage extends StatelessWidget {
   Widget _buildBalanceStrip(BuildContext context, HomeController controller) {
     return Obx(() {
       if (!controller.balanceVisible.value) return const SizedBox.shrink();
-      final p = _HomePalette.of(context);
-      final compact = _HomePalette.isCompact(context);
+      final p = HomePalette.of(context);
+      final compact = HomePalette.isCompact(context);
       final wallet = controller.walletBalance.value;
       final score = controller.scoreBalance.value;
       final labelSize = compact ? 10.0 : 11.0;
@@ -575,8 +419,8 @@ class HomePage extends StatelessWidget {
         return const SizedBox.shrink();
       }
       final summary = controller.usageSummary.value;
-      final p = _HomePalette.of(context);
-      final compact = _HomePalette.isCompact(context);
+      final p = HomePalette.of(context);
+      final compact = HomePalette.isCompact(context);
       final today = summary?.today;
 
       Future<void> openHistory() async {
@@ -592,9 +436,9 @@ class HomePage extends StatelessWidget {
             Material(
               key: usageHistoryCardKey,
               color: p.card,
-              borderRadius: BorderRadius.circular(_HomeT.radiusChip),
+              borderRadius: BorderRadius.circular(HomeT.radiusChip),
               child: InkWell(
-                borderRadius: BorderRadius.circular(_HomeT.radiusChip),
+                borderRadius: BorderRadius.circular(HomeT.radiusChip),
                 onTap: openHistory,
                 child: Container(
                   padding: const EdgeInsets.symmetric(
@@ -602,7 +446,7 @@ class HomePage extends StatelessWidget {
                     vertical: 6,
                   ),
                   decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(_HomeT.radiusChip),
+                    borderRadius: BorderRadius.circular(HomeT.radiusChip),
                     border: Border.all(color: p.hairline, width: 1),
                   ),
                   child: Row(
@@ -655,9 +499,9 @@ class HomePage extends StatelessWidget {
           Material(
             key: usageHistoryCardKey,
             color: p.card,
-            borderRadius: BorderRadius.circular(_HomeT.radiusCard),
+            borderRadius: BorderRadius.circular(HomeT.radiusCard),
             child: InkWell(
-              borderRadius: BorderRadius.circular(_HomeT.radiusCard),
+              borderRadius: BorderRadius.circular(HomeT.radiusCard),
               onTap: openHistory,
               child: Container(
                 padding: EdgeInsets.symmetric(
@@ -665,7 +509,7 @@ class HomePage extends StatelessWidget {
                   vertical: compact ? 10 : 14,
                 ),
                 decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(_HomeT.radiusCard),
+                  borderRadius: BorderRadius.circular(HomeT.radiusCard),
                   border: Border.all(color: p.hairline, width: 1),
                 ),
                 child: Row(
@@ -759,7 +603,7 @@ class HomePage extends StatelessWidget {
 
   /// 设备选择区域
   Widget _buildDeviceSection(BuildContext context, HomeController controller) {
-    final p = _HomePalette.of(context);
+    final p = HomePalette.of(context);
 
     return Expanded(
       child: Column(
@@ -837,8 +681,8 @@ class HomePage extends StatelessWidget {
 
   /// 空设备卡片
   Widget _buildEmptyDeviceCard(BuildContext context, HomeController controller) {
-    final p = _HomePalette.of(context);
-    final compact = _HomePalette.isCompact(context);
+    final p = HomePalette.of(context);
+    final compact = HomePalette.isCompact(context);
 
     // 外层可滚 + 居中：小屏或大字号下这张固定内容的卡顶不住时，
     // 让它能滚而不是把 Column 撑爆。
@@ -848,7 +692,7 @@ class HomePage extends StatelessWidget {
           padding: EdgeInsets.all(compact ? 20 : 32),
           decoration: BoxDecoration(
             color: p.card,
-            borderRadius: BorderRadius.circular(_HomeT.radiusTile),
+            borderRadius: BorderRadius.circular(HomeT.radiusTile),
             border: Border.all(color: p.hairline, width: 1),
             boxShadow: [
               BoxShadow(
@@ -887,7 +731,7 @@ class HomePage extends StatelessWidget {
               FilledButton.icon(
                 key: emptyScanActionKey,
                 style: FilledButton.styleFrom(
-                  backgroundColor: _HomeT.accentStart,
+                  backgroundColor: HomeT.accentStart,
                 ),
                 onPressed: controller.scanAndAddDevice,
                 icon: const Icon(Ionicons.scan_outline),
@@ -927,7 +771,7 @@ class HomePage extends StatelessWidget {
     return Obx(() {
       final device = controller.deviceList[index];
       final isSelected = controller.selectedDeviceIndex.value == index;
-      final p = _HomePalette.of(context);
+      final p = HomePalette.of(context);
 
       return GestureDetector(
         onTap: controller.isReordering.value
@@ -947,7 +791,7 @@ class HomePage extends StatelessWidget {
             // 浅色下选中不换填充（当年那版淡蓝 `#F5FAFF` 对页面只有 1.118，选中反而糊回去），
             // 由描边 + 勾选 + 抬升两个通道表达；深色仍提亮一档。
             color: p.tileFill(isSelected: isSelected),
-            borderRadius: BorderRadius.circular(_HomeT.radiusTile),
+            borderRadius: BorderRadius.circular(HomeT.radiusTile),
             border: Border.all(
               // 选中描边是非文字指示元素，底线 3.0：primary 蓝压在本体色上只有 2.66。
               color: isSelected ? p.brandInk : p.hairline,
@@ -956,7 +800,7 @@ class HomePage extends StatelessWidget {
             boxShadow: [
               BoxShadow(
                 color: isSelected
-                    ? _HomeT.accentStart.withValues(alpha: 0.22)
+                    ? HomeT.accentStart.withValues(alpha: 0.22)
                     : p.ink.withValues(alpha: 0.06),
                 blurRadius: isSelected ? 14 : 8,
                 offset: const Offset(0, 3),
@@ -994,6 +838,24 @@ class HomePage extends StatelessWidget {
                 ),
               ),
               if (!controller.isReordering.value) ...[
+                const SizedBox(width: 8),
+                GestureDetector(
+                  onTap: () => _showDeviceDetailSheet(context, device),
+                  child: Container(
+                    key: deviceDetailKey(device.id),
+                    padding: const EdgeInsets.all(6),
+                    decoration: BoxDecoration(
+                      color: p.tint,
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(color: p.hairline, width: 1),
+                    ),
+                    child: Icon(
+                      Ionicons.information_circle_outline,
+                      size: 14,
+                      color: p.neutralGlyph,
+                    ),
+                  ),
+                ),
                 const SizedBox(width: 8),
                 GestureDetector(
                   onTap: () =>
@@ -1074,7 +936,7 @@ class HomePage extends StatelessWidget {
     return Obx(() {
       final device = controller.deviceList[index];
       final isSelected = controller.selectedDeviceIndex.value == index;
-      final p = _HomePalette.of(context);
+      final p = HomePalette.of(context);
 
       return GestureDetector(
         onTap: () => controller.selectDevice(index),
@@ -1085,7 +947,7 @@ class HomePage extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
           decoration: BoxDecoration(
             color: p.tileFill(isSelected: isSelected),
-            borderRadius: BorderRadius.circular(_HomeT.radiusTile),
+            borderRadius: BorderRadius.circular(HomeT.radiusTile),
             border: Border.all(
               // 选中描边是非文字指示元素，底线 3.0：primary 蓝压在本体色上只有 2.66。
               color: isSelected ? p.brandInk : p.hairline,
@@ -1094,7 +956,7 @@ class HomePage extends StatelessWidget {
             boxShadow: [
               BoxShadow(
                 color: isSelected
-                    ? _HomeT.accentStart.withValues(alpha: 0.22)
+                    ? HomeT.accentStart.withValues(alpha: 0.22)
                     : p.ink.withValues(alpha: 0.06),
                 blurRadius: isSelected ? 14 : 8,
                 offset: const Offset(0, 3),
@@ -1124,6 +986,19 @@ class HomePage extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                 ),
               ),
+              GestureDetector(
+                onTap: () => _showDeviceDetailSheet(context, device),
+                behavior: HitTestBehavior.opaque,
+                child: Container(
+                  key: deviceDetailKey(device.id),
+                  padding: const EdgeInsets.all(4),
+                  child: Icon(
+                    Ionicons.information_circle_outline,
+                    size: 16,
+                    color: isSelected ? p.brandInk : p.neutralGlyph,
+                  ),
+                ),
+              ),
               if (isSelected)
                 Icon(
                   Ionicons.checkmark_circle,
@@ -1142,7 +1017,7 @@ class HomePage extends StatelessWidget {
     BuildContext context,
     HomeController controller,
   ) {
-    final p = _HomePalette.of(context);
+    final p = HomePalette.of(context);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -1157,7 +1032,7 @@ class HomePage extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
             decoration: BoxDecoration(
               gradient: p.accentFill,
-              borderRadius: BorderRadius.circular(_HomeT.radiusChip),
+              borderRadius: BorderRadius.circular(HomeT.radiusChip),
               border: Border.all(color: p.brandInk, width: 1.2),
             ),
             child: const Text(
@@ -1222,8 +1097,8 @@ class HomePage extends StatelessWidget {
     return Obx(() {
       final isDrinking = controller.isDrinking.value;
       final hasDevice = controller.currentDevice != null;
-      final p = _HomePalette.of(context);
-      final compact = _HomePalette.isCompact(context);
+      final p = HomePalette.of(context);
+      final compact = HomePalette.isCompact(context);
       final radius = BorderRadius.circular(compact ? 22 : 26);
 
       final decoration = !hasDevice
@@ -1233,11 +1108,11 @@ class HomePage extends StatelessWidget {
             )
           : isDrinking
           ? BoxDecoration(
-              color: _HomeT.settle,
+              color: HomeT.settle,
               borderRadius: radius,
               boxShadow: [
                 BoxShadow(
-                  color: _HomeT.settle.withValues(alpha: 0.30),
+                  color: HomeT.settle.withValues(alpha: 0.30),
                   blurRadius: 20,
                   offset: const Offset(0, 10),
                 ),
@@ -1248,7 +1123,7 @@ class HomePage extends StatelessWidget {
               borderRadius: radius,
               boxShadow: [
                 BoxShadow(
-                  color: _HomeT.accentEnd.withValues(alpha: 0.32),
+                  color: HomeT.accentEnd.withValues(alpha: 0.32),
                   blurRadius: 22,
                   offset: const Offset(0, 10),
                 ),
@@ -1311,7 +1186,7 @@ class HomePage extends StatelessWidget {
 
   /// 底部功能按钮
   Widget _buildBottomActions(BuildContext context, HomeController controller) {
-    final p = _HomePalette.of(context);
+    final p = HomePalette.of(context);
     final style = TextButton.styleFrom(
       // 次级入口是文字，压在本体色上必须过 4.5；默认 primary 蓝只有 2.66。
       foregroundColor: p.brandInk,
@@ -1338,9 +1213,18 @@ class HomePage extends StatelessWidget {
     );
   }
 
+  /// 打开只读设备详情弹层。数据取自首页已加载的列表，不发新请求。
+  void _showDeviceDetailSheet(BuildContext context, DeviceModel device) {
+    showCupertinoModalBottomSheet(
+      context: context,
+      backgroundColor: Colors.transparent,
+      builder: (context) => DeviceDetailSheet(device: device),
+    );
+  }
+
   /// 显示设备管理弹窗
   void _showDeviceManageSheet(BuildContext context, HomeController controller) {
-    final p = _HomePalette.of(context);
+    final p = HomePalette.of(context);
 
     showCupertinoModalBottomSheet(
       context: context,
@@ -1416,7 +1300,7 @@ class HomePage extends StatelessWidget {
                           padding: const EdgeInsets.all(10),
                           decoration: BoxDecoration(
                             color: p.tint,
-                            borderRadius: BorderRadius.circular(_HomeT.radiusChip),
+                            borderRadius: BorderRadius.circular(HomeT.radiusChip),
                           ),
                           child: Icon(
                             Ionicons.hardware_chip_outline,
@@ -1508,7 +1392,7 @@ class HomePage extends StatelessWidget {
                   label: const Text('添加新设备'),
                   style: FilledButton.styleFrom(
                     // 主题的 primary 底配白字只有 3.12:1，实色按钮统一深一档。
-                    backgroundColor: _HomeT.accentStart,
+                    backgroundColor: HomeT.accentStart,
                     minimumSize: const Size(double.infinity, 50),
                   ),
                 ),
@@ -1527,7 +1411,7 @@ class HomePage extends StatelessWidget {
       builder: (context) => AlertDialog(
         // 对话框底色取自页面 token：主题的 surface 是全局 #F5F9FF，
         // 在新的本体色旁边会露出第三层灰。
-        backgroundColor: _HomePalette.of(context).card,
+        backgroundColor: HomePalette.of(context).card,
         title: const Text('确认删除'),
         content: Text('确定要删除设备 "${device.formattedName}" 吗？'),
         actions: [
@@ -1536,7 +1420,7 @@ class HomePage extends StatelessWidget {
             // 不吃主题 primary（#2196F3 压在白色对话框面上只有 3.12），
             // 统一到页面自己的品牌墨：浅色 6.97，深色 6.67。
             style: TextButton.styleFrom(
-              foregroundColor: _HomePalette.of(context).brandInk,
+              foregroundColor: HomePalette.of(context).brandInk,
             ),
             child: const Text('取消'),
           ),
@@ -1546,7 +1430,7 @@ class HomePage extends StatelessWidget {
               controller.removeDevice(device);
             },
             style: TextButton.styleFrom(
-              foregroundColor: _HomePalette.of(context).destructive,
+              foregroundColor: HomePalette.of(context).destructive,
             ),
             child: const Text('删除'),
           ),
@@ -1557,7 +1441,7 @@ class HomePage extends StatelessWidget {
 
   /// 显示设置弹窗
   void _showSettingsSheet(BuildContext context, HomeController controller) {
-    final p = _HomePalette.of(context);
+    final p = HomePalette.of(context);
 
     showCupertinoModalBottomSheet(
       context: context,
@@ -1646,7 +1530,7 @@ class HomePage extends StatelessWidget {
 
   /// 关于对话框
   void _showAboutDialog(BuildContext context) {
-    final p = _HomePalette.of(context);
+    final p = HomePalette.of(context);
 
     showDialog(
       context: context,
@@ -1661,7 +1545,7 @@ class HomePage extends StatelessWidget {
               padding: const EdgeInsets.all(8),
               decoration: BoxDecoration(
                 color: p.tint,
-                borderRadius: BorderRadius.circular(_HomeT.radiusChip),
+                borderRadius: BorderRadius.circular(HomeT.radiusChip),
               ),
               child: Icon(
                 Icons.water_drop_rounded,
@@ -1710,7 +1594,7 @@ class HomePage extends StatelessWidget {
           TextButton(
             onPressed: () => Navigator.pop(context),
             style: TextButton.styleFrom(
-              foregroundColor: _HomePalette.of(context).brandInk,
+              foregroundColor: HomePalette.of(context).brandInk,
             ),
             child: const Text('确定'),
           ),
@@ -1755,11 +1639,11 @@ class _NoteEditDialogState extends State<_NoteEditDialog> {
 
   @override
   Widget build(BuildContext context) {
-    final p = _HomePalette.of(context);
+    final p = HomePalette.of(context);
     // 主题的输入框底是纯白 / #1F1F1F，压在对话框上分不出边界；这里用本体色，
     // 比对话框面低一档，副文字压在上面仍然达标。
     final fieldBorder = OutlineInputBorder(
-      borderRadius: BorderRadius.circular(_HomeT.radiusChip),
+      borderRadius: BorderRadius.circular(HomeT.radiusChip),
       borderSide: BorderSide(color: p.hairline),
     );
 
@@ -1787,7 +1671,7 @@ class _NoteEditDialogState extends State<_NoteEditDialog> {
           counterStyle: TextStyle(color: p.inkSecondary),
           enabledBorder: fieldBorder,
           focusedBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(_HomeT.radiusChip),
+            borderRadius: BorderRadius.circular(HomeT.radiusChip),
             borderSide: BorderSide(color: p.brandInk, width: 1.6),
           ),
         ),
@@ -1802,7 +1686,7 @@ class _NoteEditDialogState extends State<_NoteEditDialog> {
         ),
         FilledButton(
           // 主题的 primary 底配白字只有 3.12:1，实色按钮统一走深一档的品牌蓝。
-          style: FilledButton.styleFrom(backgroundColor: _HomeT.accentStart),
+          style: FilledButton.styleFrom(backgroundColor: HomeT.accentStart),
           onPressed: () {
             widget.controller.saveDeviceNote(widget.device.id, _text.text);
             Navigator.pop(context);
