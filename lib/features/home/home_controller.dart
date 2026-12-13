@@ -282,6 +282,10 @@ class HomeController extends GetxController {
   /// 非本人发起的会话（预检发现占用）为 null，不做结算上报。
   DateTime? _sessionStartedAt;
 
+  /// 结束接水成功后，设备端可能还会短暂返回“运行中”。在观察到空闲前
+  /// 不把首页翻回接水态，避免结算刚完成又显示正在接水。
+  bool _awaitingIdleAfterStop = false;
+
   /// 结算上报轮询。出账有延迟：有界轮询账单列表，命中后拉详情拿积分抵扣。
   Timer? _reportTimer;
 
@@ -293,9 +297,22 @@ class HomeController extends GetxController {
   /// 只用来挡住连点刷新造成的并发请求（后到的结果会覆盖前一条列表）。
   bool _loadInFlight = false;
 
+  /// 当前设备列表请求的完成信号，供下拉刷新等待在途请求落地。
+  Completer<void>? _deviceLoadSettled;
+
+  /// 最近一轮设备列表请求是否失败；下拉刷新据此决定是否补拉一次。
+  bool _lastDeviceLoadFailed = false;
+
   /// 在途期间又有人要求重载。不能直接丢掉：扫码添加后就是靠这一次重载
   /// 把新设备列出来。当前请求返回后补跑一次。
   bool _reloadQueued = false;
+
+  /// 排队重载里是否包含可见请求。只要有一次普通加载排队，补跑就必须
+  /// 保持可见（loading 与失败提示），不能被静默下拉吞掉。
+  bool _reloadQueuedVisible = false;
+
+  /// 下拉刷新正在进行。连拉只复用同一轮，避免并发请求互相覆盖。
+  Future<void>? _refreshInFlight;
 
   /// 最近一次用户选择但尚未完成本地持久化的设备 ID。
   ///
@@ -484,35 +501,44 @@ class HomeController extends GetxController {
     }
   }
 
-  /// 加载设备列表
-  Future<void> loadDevices() async {
+  /// 加载设备列表。
+  ///
+  /// [silent] 用于下拉刷新：不切换全屏 loading，也不弹加载失败提示，
+  /// 让已展示的内容留在原位等待新数据。
+  Future<void> loadDevices({bool silent = false}) async {
     if (_loadInFlight) {
       _reloadQueued = true;
+      if (!silent) _reloadQueuedVisible = true;
       return;
     }
     final epoch = _sessionEpoch;
     final accountId = _sessionAccountId;
     _loadInFlight = true;
-    isLoading.value = true;
+    final settled = Completer<void>();
+    _deviceLoadSettled = settled;
+    var failed = false;
+    if (!silent) isLoading.value = true;
     try {
       _selectionBeforeLoadId = currentDevice?.id;
       final devices = await _apiService.getDeviceList();
       if (_sessionChanged(epoch, accountId)) {
-        _reloadQueued = false;
+        _clearReloadQueue();
         return;
       }
 
       // 检查是否登录失效
       if (devices.isNotEmpty && devices[0]["name"] == "登录已过期") {
-        Get.snackbar(
-          '提示',
-          '登录已过期，请在账号管理中重新检测或切换账号',
-          snackPosition: SnackPosition.BOTTOM,
-          backgroundColor: HomePromptColors.warning,
-          colorText: HomePromptColors.label,
-        );
+        if (!silent) {
+          Get.snackbar(
+            '提示',
+            '登录已过期，请在账号管理中重新检测或切换账号',
+            snackPosition: SnackPosition.BOTTOM,
+            backgroundColor: HomePromptColors.warning,
+            colorText: HomePromptColors.label,
+          );
+        }
         // 账号失效不跳登录页：保留首页，账号管理入口才能继续操作。
-        _reloadQueued = false;
+        _clearReloadQueue();
         return;
       }
 
@@ -522,9 +548,12 @@ class HomeController extends GetxController {
               .where((device) => !_removedDeviceIds.contains(device.id))
               .toList();
 
-      // 余额与设备列表并行感知即可，不阻塞列表渲染。
-      unawaited(_loadBalances());
-      unawaited(_loadUsageSummary());
+      // 首屏让列表先渲染，余额与用水在后台补；下拉刷新由 refreshHome
+      // 统一等待，设备列表失败也不会阻断余额、用水和状态刷新。
+      if (!silent) {
+        unawaited(_loadBalances());
+        unawaited(_loadUsageSummary());
+      }
 
       // 加载备注
       await _loadDeviceNotes();
@@ -535,19 +564,141 @@ class HomeController extends GetxController {
       // 按显式默认、最近选择和当前排序后的第一台设备恢复选择。
       await _resolveSavedSelection();
     } catch (e) {
-      if (!_sessionChanged(epoch, accountId)) {
+      failed = true;
+      if (!_sessionChanged(epoch, accountId) && !silent) {
         _err('加载设备失败');
       }
     } finally {
       _loadInFlight = false;
-      if (!_closed) isLoading.value = false;
+      _lastDeviceLoadFailed = failed;
+      if (identical(_deviceLoadSettled, settled)) {
+        _deviceLoadSettled = null;
+      }
+      settled.complete();
+      if (!_closed && !silent) isLoading.value = false;
     }
     // 登录过期那条分支已经在 try 里 return 了，不会走到这里补跑。
     if (_reloadQueued && !_sessionChanged(epoch, accountId)) {
-      _reloadQueued = false;
-      return loadDevices();
+      final queuedSilent = !_reloadQueuedVisible;
+      _clearReloadQueue();
+      return loadDevices(silent: queuedSilent);
     }
+    _clearReloadQueue();
+  }
+
+  void _clearReloadQueue() {
     _reloadQueued = false;
+    _reloadQueuedVisible = false;
+  }
+
+  /// 下拉刷新首页：设备列表、余额、积分、今日用水和当前设备运行状态。
+  ///
+  /// 刷新中再次触发复用同一轮；正在进行的设备列表请求不重复发起。
+  /// 所有请求失败都静默保留旧值，与余额/用水的既有失败处理一致。
+  Future<void> refreshHome() {
+    final existing = _refreshInFlight;
+    if (existing != null) return existing;
+    final future = _runHomeRefresh();
+    _refreshInFlight = future;
+    return future.whenComplete(() {
+      if (identical(_refreshInFlight, future)) _refreshInFlight = null;
+    });
+  }
+
+  Future<void> _runHomeRefresh() async {
+    if (_closed) return;
+    final epoch = _sessionEpoch;
+    final accountId = _sessionAccountId;
+    if (_loadInFlight) {
+      // 先等上一轮列表请求落地；成功后就是本次刷新的结果，失败才补拉。
+      await _awaitDeviceLoad();
+      if (!_loadInFlight && _lastDeviceLoadFailed) {
+        await loadDevices(silent: true);
+      }
+    } else {
+      await loadDevices(silent: true);
+    }
+    // 列表失败不影响余额、积分和用水各自刷新；它们各自保留旧值。
+    await Future.wait([_loadBalances(), _loadUsageSummary()]);
+    if (_closed || _sessionChanged(epoch, accountId)) return;
+    await _syncCurrentDeviceStatus();
+  }
+
+  /// 等在途设备列表请求（含排队补跑）全部落地。
+  Future<void> _awaitDeviceLoad() async {
+    while (_loadInFlight) {
+      final settled = _deviceLoadSettled;
+      if (settled == null) return;
+      await settled.future;
+    }
+  }
+
+  /// 按当前设备状态同步首页的接水显示。
+  ///
+  /// 空闲才算“已停止用水”；离线、禁用、未知或查询失败都保持原状。
+  /// 正在接水时读到空闲会短暂复检一次，避免启动瞬间的旧状态误结算。
+  Future<void> _syncCurrentDeviceStatus() async {
+    try {
+      await _syncCurrentDeviceStatusUnsafe();
+    } catch (_) {
+      // 状态查询失败保留下拉前的接水显示，不打断页面。
+    }
+  }
+
+  Future<void> _syncCurrentDeviceStatusUnsafe() async {
+    if (_starting) return;
+    final device = currentDevice;
+    if (device == null) return;
+    final epoch = _sessionEpoch;
+    final accountId = _sessionAccountId;
+
+    final result = await _apiService.deviceStatus(deviceId: device.id);
+    if (_closed ||
+        _sessionChanged(epoch, accountId) ||
+        currentDevice?.id != device.id) {
+      return;
+    }
+    if (!result.success || result.status == null) return;
+    final status = result.status!;
+
+    if (status.isAvailable) {
+      _awaitingIdleAfterStop = false;
+      if (!isDrinking.value) return;
+      final sessionStartedAt = _sessionStartedAt;
+      await Future<void>.delayed(const Duration(milliseconds: 800));
+      if (_closed ||
+          _starting ||
+          !isDrinking.value ||
+          _sessionStartedAt != sessionStartedAt ||
+          _sessionChanged(epoch, accountId) ||
+          currentDevice?.id != device.id) {
+        return;
+      }
+      final recheck = await _apiService.deviceStatus(deviceId: device.id);
+      if (_closed || _sessionChanged(epoch, accountId)) return;
+      if (!recheck.success ||
+          recheck.status == null ||
+          !recheck.status!.isAvailable) {
+        return;
+      }
+      isDrinking.value = false;
+      _statusTimer?.cancel();
+      _statusTimer = null;
+      _startSettlementReport(device.id);
+      return;
+    }
+
+    if (status.isRunning) {
+      // 刚结束接水时设备可能还没切到空闲，先保持结算后的“准备就绪”。
+      if (_awaitingIdleAfterStop) return;
+      if (!isDrinking.value) {
+        isDrinking.value = true;
+        _startStatusCheck();
+      } else if (_statusTimer == null) {
+        // 轮询已到 30 分钟上限或被设备切换打断时，刷新把它接回来。
+        _startStatusCheck();
+      }
+    }
   }
 
   /// 加载设备备注
@@ -935,6 +1086,7 @@ class HomeController extends GetxController {
         }
         if (!status.isAvailable) {
           // 设备正在运行：同步为可结算状态，避免重复发起启动。
+          _awaitingIdleAfterStop = false;
           isDrinking.value = true;
           _startStatusCheck();
           _notice('设备正在使用中，可点击结算结束本次使用');
@@ -968,6 +1120,7 @@ class HomeController extends GetxController {
       );
 
       if (result.success) {
+        _awaitingIdleAfterStop = false;
         isDrinking.value = true;
         _sessionStartedAt = startedAt;
         _startStatusCheck();
@@ -1008,6 +1161,7 @@ class HomeController extends GetxController {
           fallbackOutcome = retry.success ? 'succeeded' : 'failed';
           finalResult = retry;
           if (retry.success) {
+            _awaitingIdleAfterStop = false;
             isDrinking.value = true;
             _sessionStartedAt = startedAt;
             _startStatusCheck();
@@ -1046,6 +1200,7 @@ class HomeController extends GetxController {
       isDrinking.value = false;
 
       if (result.success) {
+        _awaitingIdleAfterStop = true;
         _ok('已结算');
         // 结算已完成：先刷新余额，再等出账后上报消费明细。
         unawaited(_loadBalances());
@@ -1282,22 +1437,33 @@ class HomeController extends GetxController {
   /// 30 分钟上限防止异常情况下定时器长期驻留；轮询中登录过期则终止
   /// 轮询并引导重新登录，但不打断用户正在看的页面。
   void _startStatusCheck() {
+    _statusTimer?.cancel();
+    final deviceId = currentDevice?.id;
+    if (deviceId == null) return;
     int idleCount = 0;
     final startedAt = DateTime.now();
+    final epoch = _sessionEpoch;
+    final accountId = _sessionAccountId;
     _statusTimer = Timer.periodic(const Duration(seconds: 1), (timer) async {
-      if (currentDevice == null) {
+      if (currentDevice?.id != deviceId ||
+          _sessionChanged(epoch, accountId)) {
         timer.cancel();
+        if (identical(_statusTimer, timer)) _statusTimer = null;
         return;
       }
       if (DateTime.now().difference(startedAt) > const Duration(minutes: 30)) {
         timer.cancel();
+        if (identical(_statusTimer, timer)) _statusTimer = null;
         return;
       }
 
       try {
-        final result = await _apiService.deviceStatus(
-          deviceId: currentDevice!.id,
-        );
+        final result = await _apiService.deviceStatus(deviceId: deviceId);
+        if (_closed ||
+            currentDevice?.id != deviceId ||
+            _sessionChanged(epoch, accountId)) {
+          return;
+        }
         if (!result.success || result.status == null) return;
 
         final isAvailable = result.status!.isAvailable;
@@ -1305,8 +1471,9 @@ class HomeController extends GetxController {
           // 设备空闲，自动结算
           isDrinking.value = false;
           timer.cancel();
+          if (identical(_statusTimer, timer)) _statusTimer = null;
           // 非本人发起的会话没有会话起点，不做结算上报（见 _startSettlementReport）。
-          _startSettlementReport(currentDevice!.id);
+          _startSettlementReport(deviceId);
         } else if (isAvailable) {
           idleCount++;
         } else {

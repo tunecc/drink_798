@@ -154,11 +154,17 @@ void main() {
     await _dismissSnack(tester);
   });
 
-  testWidgets('settings keeps account management and adds device refresh', (
+  testWidgets('settings no longer offers device refresh; pulling refreshes', (
     tester,
   ) async {
     final (_, api) = await _pumpHomeShell(tester);
     final before = api.deviceListCalls;
+
+    await tester.fling(find.byType(ListView), const Offset(0, 320), 1000);
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 2));
+
+    expect(api.deviceListCalls, before + 1);
 
     await tester.tap(find.byTooltip('设置'));
     await tester.pump();
@@ -166,13 +172,7 @@ void main() {
 
     expect(find.byKey(settingsSheetKey), findsOneWidget);
     expect(find.text('账号管理'), findsOneWidget);
-    expect(find.byKey(settingsRefreshKey), findsOneWidget);
-
-    await tester.tap(find.byKey(settingsRefreshKey));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 900));
-
-    expect(api.deviceListCalls, before + 1);
+    expect(find.text('刷新设备'), findsNothing);
     await _dismissSnack(tester);
   });
 

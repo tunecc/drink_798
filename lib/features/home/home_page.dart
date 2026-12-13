@@ -22,6 +22,7 @@ import 'device_failure_dialog.dart';
 import 'home_controller.dart';
 import 'home_palette.dart';
 import 'home_prompt_colors.dart';
+import 'water_refresh_indicator.dart';
 
 /// 页面结构锚点。widget 测试靠这些 key 取"实际绘制的表面与文字颜色"，
 /// 所以改名或删掉会直接让验收断言失效，不是可选装饰。
@@ -39,7 +40,6 @@ const layoutToggleKey = Key('layoutToggle');
 const reorderToggleKey = Key('reorderToggle');
 const deviceManageSheetKey = Key('deviceManageSheet');
 const settingsSheetKey = Key('settingsSheet');
-const settingsRefreshKey = Key('settingsRefresh');
 const settingsAccountsKey = Key('settingsAccounts');
 const settingsRecordsKey = Key('settingsRecords');
 const settingsWalletKey = Key('settingsWallet');
@@ -117,7 +117,15 @@ class HomePage extends StatelessWidget {
                     if (controller.isLoading.value) {
                       return const Center(child: CircularProgressIndicator());
                     }
-                    return _buildContent(context, controller);
+                    final content = _buildContent(context, controller);
+                    if (controller.isReordering.value) {
+                      return content;
+                    }
+                    return WaterRefreshIndicator(
+                      key: homeRefreshIndicatorKey,
+                      onRefresh: controller.refreshHome,
+                      child: content,
+                    );
                   }),
                 ),
               ],
@@ -128,7 +136,7 @@ class HomePage extends StatelessWidget {
     );
   }
 
-  /// 顶部导航栏：状态胶囊、账号入口和设置；刷新移到设置弹层。
+  /// 顶部导航栏：状态胶囊、账号入口和设置；刷新由内容区下拉手势承担。
   Widget _buildAppBar(BuildContext context, HomeController controller) {
     final p = HomePalette.of(context);
     final compact = HomePalette.isCompact(context);
@@ -730,6 +738,7 @@ class HomePage extends StatelessWidget {
     // 让它能滚而不是把 Column 撑爆。
     return Center(
       child: SingleChildScrollView(
+        physics: const AlwaysScrollableScrollPhysics(),
         child: Container(
           padding: EdgeInsets.all(compact ? 20 : 32),
           decoration: BoxDecoration(
@@ -792,6 +801,7 @@ class HomePage extends StatelessWidget {
     HomeController controller,
   ) {
     return ListView.builder(
+      physics: const AlwaysScrollableScrollPhysics(),
       padding: const EdgeInsets.only(bottom: 8),
       itemCount: controller.deviceList.length,
       itemBuilder: (context, index) {
@@ -956,6 +966,7 @@ class HomePage extends StatelessWidget {
     HomeController controller,
   ) {
     return GridView.builder(
+      physics: const AlwaysScrollableScrollPhysics(),
       padding: const EdgeInsets.only(bottom: 8),
       gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
         crossAxisCount: 2,
@@ -1523,17 +1534,6 @@ class HomePage extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 16),
-              _buildSettingsRow(
-                context,
-                key: settingsRefreshKey,
-                icon: Ionicons.refresh_outline,
-                label: '刷新设备',
-                onTap: () {
-                  Navigator.pop(context);
-                  controller.loadDevices();
-                },
-              ),
-              const SizedBox(height: 8),
               _buildSettingsRow(
                 context,
                 key: settingsAccountsKey,

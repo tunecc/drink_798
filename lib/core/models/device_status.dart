@@ -22,6 +22,13 @@ class DeviceStatus {
   /// 设备空闲，可以开始接水。
   bool get isAvailable => deviceStatus != 0 && geneStatus == 99;
 
+  /// 设备正在运行（非离线、非禁用、非空闲）。
+  ///
+  /// 与开始接水预检的 `!isAvailable` 语义一致：只有解析失败哨兵（-1）
+  /// 不认定为运行中，避免异常响应把首页误切到接水态。
+  bool get isRunning =>
+      !isOffline && !isDisabled && !isAvailable && geneStatus != -1;
+
   factory DeviceStatus.fromJson(dynamic data) {
     if (data is! Map) {
       return const DeviceStatus(deviceStatus: -1, geneStatus: -1);

@@ -19,6 +19,7 @@ class FakeHomeApiService extends DrinkApiService {
     this.stopResult = const DrinkResult(success: true, code: 0),
     this.deviceAvailable = false,
     this.toggleResult = true,
+    this.deviceListFailureOnRefresh = false,
     // 预检（deviceStatus 第一次调用）默认返回空闲可用，保持既有测试的
     // 「start 成功」路径不被新增的预检拦下。
     this.precheckStatus = const DeviceStatus(deviceStatus: 1, geneStatus: 99),
@@ -49,6 +50,9 @@ class FakeHomeApiService extends DrinkApiService {
   /// 轮询阶段（deviceStatus 预检之后）设备是否空闲可用。
   final bool deviceAvailable;
   final bool toggleResult;
+
+  /// 置真时第二次及以后的设备列表请求抛错，用于下拉刷新失败用例。
+  final bool deviceListFailureOnRefresh;
 
   /// 预检返回的设备状态，默认空闲。
   final DeviceStatus precheckStatus;
@@ -141,14 +145,15 @@ class FakeHomeApiService extends DrinkApiService {
   }
 
   /// 轮询阶段按 [deviceAvailable] 派生状态：非空闲视为仍在运行。
-  DeviceStatus get _pollStatus => DeviceStatus(
-        deviceStatus: 1,
-        geneStatus: deviceAvailable ? 99 : 1,
-      );
+  DeviceStatus get _pollStatus =>
+      DeviceStatus(deviceStatus: 1, geneStatus: deviceAvailable ? 99 : 1);
 
   @override
   Future<List<Map<String, dynamic>>> getDeviceList() async {
     deviceListCalls++;
+    if (deviceListFailureOnRefresh && deviceListCalls > 1) {
+      throw StateError('device list refresh failed');
+    }
     return devices;
   }
 
@@ -202,9 +207,10 @@ class FakeHomeApiService extends DrinkApiService {
     statusCalls++;
     if (statusQueue.isNotEmpty) {
       final index = statusCalls - 1;
-      final status = statusQueue[index < statusQueue.length
-          ? index
-          : statusQueue.length - 1];
+      final status =
+          statusQueue[index < statusQueue.length
+              ? index
+              : statusQueue.length - 1];
       return DeviceStatusResult(success: true, code: 0, status: status);
     }
     if (hangStatus) {
@@ -326,6 +332,25 @@ class ReorderingDeviceListApiService extends FakeHomeApiService {
     final index = deviceListCalls - 1;
     if (gate != null && deviceListCalls > 1) await gate!.future;
     return responses[index < responses.length ? index : responses.length - 1];
+  }
+}
+
+/// 第二次设备列表请求挂起后失败的替身。
+///
+/// 用于验证下拉刷新遇到在途列表请求时先等它落地，失败后再补拉一次。
+class GatedFailingRefreshApiService extends FakeHomeApiService {
+  GatedFailingRefreshApiService({super.devices});
+
+  final Completer<void> gate = Completer<void>();
+
+  @override
+  Future<List<Map<String, dynamic>>> getDeviceList() async {
+    deviceListCalls++;
+    if (deviceListCalls == 2) {
+      await gate.future;
+      throw StateError('in-flight device list failed');
+    }
+    return devices;
   }
 }
 

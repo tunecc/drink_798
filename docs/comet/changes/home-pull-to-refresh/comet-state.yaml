@@ -1,0 +1,96 @@
+# comet-execution: managed-run
+schema: comet.native.v4
+name: home-pull-to-refresh
+language: zh-CN
+phase: build
+status: active
+state_version: 3
+brief: brief.md
+document_constraints_version: 3
+spec_changes: []
+workspace:
+  isolation: worktree
+  change_branch: comet/home-pull-to-refresh
+  target_branch: comet/wallet-balance-records
+  finish: null
+loop:
+  stage: building
+  goal_cycle: 1
+  iteration: 1
+  attempt: 0
+  retry_epoch: 0
+  failed_iteration_count: 0
+  no_progress_count: 0
+  execution_failure_count: 0
+  previous_unresolved_ids: []
+  next_action: submit-builder-candidate
+acceptance:
+  - id: A1
+    source: brief.md
+    text: 在主页设备区下拉时出现自定义水滴水泡刷新动画；松开后触发刷新，刷新完成或失败后动画收起，不残留。
+    result: pending
+    reason: null
+  - id: A2
+    source: brief.md
+    text: 一次下拉刷新会重新请求并更新设备列表、钱包余额、积分余额和首页今日用水汇总；刷新期间保留当前已展示内容，不出现整屏 loading。
+    result: pending
+    reason: null
+  - id: A3
+    source: brief.md
+    text: 设备列表为空或不足一屏时，主页仍可下拉触发刷新。
+    result: pending
+    reason: null
+  - id: A4
+    source: brief.md
+    text: 当前设备实际运行中且首页此前显示准备就绪时，下拉刷新后首页显示“正在接水中”并启动状态轮询。
+    result: pending
+    reason: null
+  - id: A5
+    source: brief.md
+    text: 当前设备已停止且首页此前显示“正在接水中”时，下拉刷新后收起为准备就绪，并触发既有的结算上报流程。
+    result: pending
+    reason: null
+  - id: A6
+    source: brief.md
+    text: 设备离线、禁用或状态查询失败时，下拉刷新不改变现有接水状态，也不弹出错误提示。
+    result: pending
+    reason: null
+  - id: A7
+    source: brief.md
+    text: 刷新请求进行中连续下拉只执行一轮刷新，不重复发送设备、余额、积分、用水或状态请求。
+    result: pending
+    reason: null
+  - id: A8
+    source: brief.md
+    text: 设备排序模式下不触发下拉刷新，拖拽排序手势保持正常。
+    result: pending
+    reason: null
+  - id: A9
+    source: brief.md
+    text: 设置弹层不再出现“刷新设备”入口，账号管理、积分与消费记录、钱包与充值、故障诊断和关于仍然存在。
+    result: pending
+    reason: null
+  - id: A10
+    source: brief.md
+    text: 下拉刷新中的设备、余额、积分或用水请求失败时保留旧值，不弹错误对话框，刷新动画正常结束。
+    result: pending
+    reason: null
+builder_handoff: null
+blockers: []
+verification: null
+history: []
+history_overflow:
+  dropped_entries: 0
+  first_dropped_at: null
+  last_dropped_at: null
+  outcome_counts:
+    pass: 0
+    fail: 0
+    blocked: 0
+    execution-error: 0
+    recovery: 0
+verification_result: pending
+verification_report: null
+archived: false
+created_at: 2026-12-13T09:28:03.202Z
+run_checkpoint: {"schema":"comet.workflow-run-checkpoint.v1","hash":"93f6dd1473b9b824838ba2c1ab0d466de94003eb609d29be29eb2b4dd98395d4","run":{"protocolVersion":1,"schemaVersion":1,"runId":"home-pull-to-refresh","revision":1,"workflow":{"id":"comet-native","version":"4","hash":"a4e64ffbd76a550331a69bca1a149bcae73b6fabe8117152be4bfc1abf28d8eb"},"definitionHashes":{"[\"comet-native\",\"4\"]":"a4e64ffbd76a550331a69bca1a149bcae73b6fabe8117152be4bfc1abf28d8eb"},"initialStateHash":"0f1a332b5218c1724b06ce50449dac9a1d91105a645e874ba46c5f796a43d650","input":{"artifactRootRef":"docs","name":"home-pull-to-refresh","task":"主页增加一个下拉刷新，并且配合好的动画，刷新设备积分、钱包余额和当前设备是否已经停止用水。我们设置里面的刷新设备这个功能就给它去掉。"},"state":{"acceptance":[{"id":"A1","reason":null,"result":"pending","source":"brief.md","text":"在主页设备区下拉时出现自定义水滴水泡刷新动画；松开后触发刷新，刷新完成或失败后动画收起，不残留。"},{"id":"A2","reason":null,"result":"pending","source":"brief.md","text":"一次下拉刷新会重新请求并更新设备列表、钱包余额、积分余额和首页今日用水汇总；刷新期间保留当前已展示内容，不出现整屏 loading。"},{"id":"A3","reason":null,"result":"pending","source":"brief.md","text":"设备列表为空或不足一屏时，主页仍可下拉触发刷新。"},{"id":"A4","reason":null,"result":"pending","source":"brief.md","text":"当前设备实际运行中且首页此前显示准备就绪时，下拉刷新后首页显示“正在接水中”并启动状态轮询。"},{"id":"A5","reason":null,"result":"pending","source":"brief.md","text":"当前设备已停止且首页此前显示“正在接水中”时，下拉刷新后收起为准备就绪，并触发既有的结算上报流程。"},{"id":"A6","reason":null,"result":"pending","source":"brief.md","text":"设备离线、禁用或状态查询失败时，下拉刷新不改变现有接水状态，也不弹出错误提示。"},{"id":"A7","reason":null,"result":"pending","source":"brief.md","text":"刷新请求进行中连续下拉只执行一轮刷新，不重复发送设备、余额、积分、用水或状态请求。"},{"id":"A8","reason":null,"result":"pending","source":"brief.md","text":"设备排序模式下不触发下拉刷新，拖拽排序手势保持正常。"},{"id":"A9","reason":null,"result":"pending","source":"brief.md","text":"设置弹层不再出现“刷新设备”入口，账号管理、积分与消费记录、钱包与充值、故障诊断和关于仍然存在。"},{"id":"A10","reason":null,"result":"pending","source":"brief.md","text":"下拉刷新中的设备、余额、积分或用水请求失败时保留旧值，不弹错误对话框，刷新动画正常结束。"}],"archived":false,"blockers":[],"brief":"brief.md","builder_handoff":null,"created_at":"2026-12-13T09:28:03.202Z","document_constraints_version":3,"history":[],"history_overflow":{"dropped_entries":0,"first_dropped_at":null,"last_dropped_at":null,"outcome_counts":{"blocked":0,"execution-error":0,"fail":0,"pass":0,"recovery":0}},"language":"zh-CN","loop":{"attempt":0,"execution_failure_count":0,"failed_iteration_count":0,"goal_cycle":1,"iteration":1,"next_action":"submit-builder-candidate","no_progress_count":0,"previous_unresolved_ids":[],"retry_epoch":0,"stage":"building"},"name":"home-pull-to-refresh","phase":"build","schema":"comet.native.v4","spec_changes":[],"state_version":3,"status":"active","verification":null,"verification_report":null,"verification_result":"pending","workspace":{"change_branch":"comet/home-pull-to-refresh","finish":null,"isolation":"worktree","target_branch":"comet/wallet-balance-records"}},"status":"running","sequence":3,"actions":[{"attempt":1,"claim":{"executorId":"native-host","sessionId":"claude-home-pull-to-refresh","token":"portable-3d105475abae6407136445687126c1736bb223853768b31272f1a66d07ab5592"},"executionOrigin":{"workflow":{"hash":"a4e64ffbd76a550331a69bca1a149bcae73b6fabe8117152be4bfc1abf28d8eb","id":"comet-native","version":"4"}},"id":"home-pull-to-refresh:1","input":{"input":{"artifactRootRef":"docs","name":"home-pull-to-refresh","task":"主页增加一个下拉刷新，并且配合好的动画，刷新设备积分、钱包余额和当前设备是否已经停止用水。我们设置里面的刷新设备这个功能就给它去掉。"},"outputs":{}},"inputHash":"98e453d9fa74d443f4fa11c04f186cbf9371d4d67a6bff72862a5521b017c9d5","outcome":{"actionId":"home-pull-to-refresh:1","attempt":1,"claimToken":"portable-3d105475abae6407136445687126c1736bb223853768b31272f1a66d07ab5592","inputHash":"98e453d9fa74d443f4fa11c04f186cbf9371d4d67a6bff72862a5521b017c9d5","outcomeId":"native-result-0afca5a8de5067106cdf741cc7007bad741c4012b5d6ffe167fb3e414cae1666","output":{"acceptance":[{"id":"A1","source":"brief.md","text":"在主页设备区下拉时出现自定义水滴水泡刷新动画；松开后触发刷新，刷新完成或失败后动画收起，不残留。"},{"id":"A2","source":"brief.md","text":"一次下拉刷新会重新请求并更新设备列表、钱包余额、积分余额和首页今日用水汇总；刷新期间保留当前已展示内容，不出现整屏 loading。"},{"id":"A3","source":"brief.md","text":"设备列表为空或不足一屏时，主页仍可下拉触发刷新。"},{"id":"A4","source":"brief.md","text":"当前设备实际运行中且首页此前显示准备就绪时，下拉刷新后首页显示“正在接水中”并启动状态轮询。"},{"id":"A5","source":"brief.md","text":"当前设备已停止且首页此前显示“正在接水中”时，下拉刷新后收起为准备就绪，并触发既有的结算上报流程。"},{"id":"A6","source":"brief.md","text":"设备离线、禁用或状态查询失败时，下拉刷新不改变现有接水状态，也不弹出错误提示。"},{"id":"A7","source":"brief.md","text":"刷新请求进行中连续下拉只执行一轮刷新，不重复发送设备、余额、积分、用水或状态请求。"},{"id":"A8","source":"brief.md","text":"设备排序模式下不触发下拉刷新，拖拽排序手势保持正常。"},{"id":"A9","source":"brief.md","text":"设置弹层不再出现“刷新设备”入口，账号管理、积分与消费记录、钱包与充值、故障诊断和关于仍然存在。"},{"id":"A10","source":"brief.md","text":"下拉刷新中的设备、余额、积分或用水请求失败时保留旧值，不弹错误对话框，刷新动画正常结束。"}],"children":null,"specChanges":[]},"status":"succeeded"},"protocolVersion":1,"receipts":[{"hash":"dc77c5a9fd0cd4058eb25c9deb39f4177135c9223b8114c64fe4f2cb7f5ce30b","outcomeId":"native-result-0afca5a8de5067106cdf741cc7007bad741c4012b5d6ffe167fb3e414cae1666"}],"reconciliations":[],"ref":"native-shape-prepare","requiredCapabilities":[],"retry":"manual","runId":"home-pull-to-refresh","status":"succeeded","stepId":"shape.prepare","type":"call_tool"},{"attempt":1,"claim":{"executorId":"native-host","sessionId":"claude-home-pull-to-refresh","token":"portable-52f7778827ef35ef6a299b5ff985e4fed895e592b213f680bd64c6bf9cdf5ece"},"executionOrigin":{"workflow":{"hash":"a4e64ffbd76a550331a69bca1a149bcae73b6fabe8117152be4bfc1abf28d8eb","id":"comet-native","version":"4"}},"id":"home-pull-to-refresh:3","input":{"input":{"artifactRootRef":"docs","name":"home-pull-to-refresh","task":"主页增加一个下拉刷新，并且配合好的动画，刷新设备积分、钱包余额和当前设备是否已经停止用水。我们设置里面的刷新设备这个功能就给它去掉。"},"outputs":{"shape.confirm":{"choice":"approved","proposal":{"input":{"artifactRootRef":"docs","name":"home-pull-to-refresh","task":"主页增加一个下拉刷新，并且配合好的动画，刷新设备积分、钱包余额和当前设备是否已经停止用水。我们设置里面的刷新设备这个功能就给它去掉。"},"outputs":{"shape.prepare":{"acceptance":[{"id":"A1","source":"brief.md","text":"在主页设备区下拉时出现自定义水滴水泡刷新动画；松开后触发刷新，刷新完成或失败后动画收起，不残留。"},{"id":"A2","source":"brief.md","text":"一次下拉刷新会重新请求并更新设备列表、钱包余额、积分余额和首页今日用水汇总；刷新期间保留当前已展示内容，不出现整屏 loading。"},{"id":"A3","source":"brief.md","text":"设备列表为空或不足一屏时，主页仍可下拉触发刷新。"},{"id":"A4","source":"brief.md","text":"当前设备实际运行中且首页此前显示准备就绪时，下拉刷新后首页显示“正在接水中”并启动状态轮询。"},{"id":"A5","source":"brief.md","text":"当前设备已停止且首页此前显示“正在接水中”时，下拉刷新后收起为准备就绪，并触发既有的结算上报流程。"},{"id":"A6","source":"brief.md","text":"设备离线、禁用或状态查询失败时，下拉刷新不改变现有接水状态，也不弹出错误提示。"},{"id":"A7","source":"brief.md","text":"刷新请求进行中连续下拉只执行一轮刷新，不重复发送设备、余额、积分、用水或状态请求。"},{"id":"A8","source":"brief.md","text":"设备排序模式下不触发下拉刷新，拖拽排序手势保持正常。"},{"id":"A9","source":"brief.md","text":"设置弹层不再出现“刷新设备”入口，账号管理、积分与消费记录、钱包与充值、故障诊断和关于仍然存在。"},{"id":"A10","source":"brief.md","text":"下拉刷新中的设备、余额、积分或用水请求失败时保留旧值，不弹错误对话框，刷新动画正常结束。"}],"children":null,"specChanges":[]}}}},"shape.prepare":{"acceptance":[{"id":"A1","source":"brief.md","text":"在主页设备区下拉时出现自定义水滴水泡刷新动画；松开后触发刷新，刷新完成或失败后动画收起，不残留。"},{"id":"A2","source":"brief.md","text":"一次下拉刷新会重新请求并更新设备列表、钱包余额、积分余额和首页今日用水汇总；刷新期间保留当前已展示内容，不出现整屏 loading。"},{"id":"A3","source":"brief.md","text":"设备列表为空或不足一屏时，主页仍可下拉触发刷新。"},{"id":"A4","source":"brief.md","text":"当前设备实际运行中且首页此前显示准备就绪时，下拉刷新后首页显示“正在接水中”并启动状态轮询。"},{"id":"A5","source":"brief.md","text":"当前设备已停止且首页此前显示“正在接水中”时，下拉刷新后收起为准备就绪，并触发既有的结算上报流程。"},{"id":"A6","source":"brief.md","text":"设备离线、禁用或状态查询失败时，下拉刷新不改变现有接水状态，也不弹出错误提示。"},{"id":"A7","source":"brief.md","text":"刷新请求进行中连续下拉只执行一轮刷新，不重复发送设备、余额、积分、用水或状态请求。"},{"id":"A8","source":"brief.md","text":"设备排序模式下不触发下拉刷新，拖拽排序手势保持正常。"},{"id":"A9","source":"brief.md","text":"设置弹层不再出现“刷新设备”入口，账号管理、积分与消费记录、钱包与充值、故障诊断和关于仍然存在。"},{"id":"A10","source":"brief.md","text":"下拉刷新中的设备、余额、积分或用水请求失败时保留旧值，不弹错误对话框，刷新动画正常结束。"}],"children":null,"specChanges":[]}}},"inputHash":"a6542c0269c5519d81b44f13db32bc4708b3d697ba2bec9acc880379ad9bf404","protocolVersion":1,"reason":"Portable recovery requires reconciliation of external execution","receipts":[],"reconciliations":[],"ref":"native-builder","requiredCapabilities":[],"retry":"manual","runId":"home-pull-to-refresh","status":"unknown","stepId":"build.builder","type":"handoff"}],"actionContexts":{"home-pull-to-refresh:1":{"results":{},"sequence":1},"home-pull-to-refresh:3":{"results":{"shape.confirm":{"sequence":2,"value":{"choice":"approved","proposal":{"input":{"artifactRootRef":"docs","name":"home-pull-to-refresh","task":"主页增加一个下拉刷新，并且配合好的动画，刷新设备积分、钱包余额和当前设备是否已经停止用水。我们设置里面的刷新设备这个功能就给它去掉。"},"outputs":{"shape.prepare":{"acceptance":[{"id":"A1","source":"brief.md","text":"在主页设备区下拉时出现自定义水滴水泡刷新动画；松开后触发刷新，刷新完成或失败后动画收起，不残留。"},{"id":"A2","source":"brief.md","text":"一次下拉刷新会重新请求并更新设备列表、钱包余额、积分余额和首页今日用水汇总；刷新期间保留当前已展示内容，不出现整屏 loading。"},{"id":"A3","source":"brief.md","text":"设备列表为空或不足一屏时，主页仍可下拉触发刷新。"},{"id":"A4","source":"brief.md","text":"当前设备实际运行中且首页此前显示准备就绪时，下拉刷新后首页显示“正在接水中”并启动状态轮询。"},{"id":"A5","source":"brief.md","text":"当前设备已停止且首页此前显示“正在接水中”时，下拉刷新后收起为准备就绪，并触发既有的结算上报流程。"},{"id":"A6","source":"brief.md","text":"设备离线、禁用或状态查询失败时，下拉刷新不改变现有接水状态，也不弹出错误提示。"},{"id":"A7","source":"brief.md","text":"刷新请求进行中连续下拉只执行一轮刷新，不重复发送设备、余额、积分、用水或状态请求。"},{"id":"A8","source":"brief.md","text":"设备排序模式下不触发下拉刷新，拖拽排序手势保持正常。"},{"id":"A9","source":"brief.md","text":"设置弹层不再出现“刷新设备”入口，账号管理、积分与消费记录、钱包与充值、故障诊断和关于仍然存在。"},{"id":"A10","source":"brief.md","text":"下拉刷新中的设备、余额、积分或用水请求失败时保留旧值，不弹错误对话框，刷新动画正常结束。"}],"children":null,"specChanges":[]}}}}},"shape.prepare":{"sequence":1,"value":{"acceptance":[{"id":"A1","source":"brief.md","text":"在主页设备区下拉时出现自定义水滴水泡刷新动画；松开后触发刷新，刷新完成或失败后动画收起，不残留。"},{"id":"A2","source":"brief.md","text":"一次下拉刷新会重新请求并更新设备列表、钱包余额、积分余额和首页今日用水汇总；刷新期间保留当前已展示内容，不出现整屏 loading。"},{"id":"A3","source":"brief.md","text":"设备列表为空或不足一屏时，主页仍可下拉触发刷新。"},{"id":"A4","source":"brief.md","text":"当前设备实际运行中且首页此前显示准备就绪时，下拉刷新后首页显示“正在接水中”并启动状态轮询。"},{"id":"A5","source":"brief.md","text":"当前设备已停止且首页此前显示“正在接水中”时，下拉刷新后收起为准备就绪，并触发既有的结算上报流程。"},{"id":"A6","source":"brief.md","text":"设备离线、禁用或状态查询失败时，下拉刷新不改变现有接水状态，也不弹出错误提示。"},{"id":"A7","source":"brief.md","text":"刷新请求进行中连续下拉只执行一轮刷新，不重复发送设备、余额、积分、用水或状态请求。"},{"id":"A8","source":"brief.md","text":"设备排序模式下不触发下拉刷新，拖拽排序手势保持正常。"},{"id":"A9","source":"brief.md","text":"设置弹层不再出现“刷新设备”入口，账号管理、积分与消费记录、钱包与充值、故障诊断和关于仍然存在。"},{"id":"A10","source":"brief.md","text":"下拉刷新中的设备、余额、积分或用水请求失败时保留旧值，不弹错误对话框，刷新动画正常结束。"}],"children":null,"specChanges":[]}}},"sequence":3}},"waits":[{"id":"home-pull-to-refresh:2","stepId":"shape.confirm","sequence":2,"status":"resolved","proposal":{"input":{"artifactRootRef":"docs","name":"home-pull-to-refresh","task":"主页增加一个下拉刷新，并且配合好的动画，刷新设备积分、钱包余额和当前设备是否已经停止用水。我们设置里面的刷新设备这个功能就给它去掉。"},"outputs":{"shape.prepare":{"acceptance":[{"id":"A1","source":"brief.md","text":"在主页设备区下拉时出现自定义水滴水泡刷新动画；松开后触发刷新，刷新完成或失败后动画收起，不残留。"},{"id":"A2","source":"brief.md","text":"一次下拉刷新会重新请求并更新设备列表、钱包余额、积分余额和首页今日用水汇总；刷新期间保留当前已展示内容，不出现整屏 loading。"},{"id":"A3","source":"brief.md","text":"设备列表为空或不足一屏时，主页仍可下拉触发刷新。"},{"id":"A4","source":"brief.md","text":"当前设备实际运行中且首页此前显示准备就绪时，下拉刷新后首页显示“正在接水中”并启动状态轮询。"},{"id":"A5","source":"brief.md","text":"当前设备已停止且首页此前显示“正在接水中”时，下拉刷新后收起为准备就绪，并触发既有的结算上报流程。"},{"id":"A6","source":"brief.md","text":"设备离线、禁用或状态查询失败时，下拉刷新不改变现有接水状态，也不弹出错误提示。"},{"id":"A7","source":"brief.md","text":"刷新请求进行中连续下拉只执行一轮刷新，不重复发送设备、余额、积分、用水或状态请求。"},{"id":"A8","source":"brief.md","text":"设备排序模式下不触发下拉刷新，拖拽排序手势保持正常。"},{"id":"A9","source":"brief.md","text":"设置弹层不再出现“刷新设备”入口，账号管理、积分与消费记录、钱包与充值、故障诊断和关于仍然存在。"},{"id":"A10","source":"brief.md","text":"下拉刷新中的设备、余额、积分或用水请求失败时保留旧值，不弹错误对话框，刷新动画正常结束。"}],"children":null,"specChanges":[]}}},"proposalHash":"cf032d8d1675c08336facc3fad25b61de51f89e11bc2c51a057eb3b9fd95d454","choices":["approved","rejected"],"results":{"shape.prepare":{"sequence":1,"value":{"acceptance":[{"id":"A1","source":"brief.md","text":"在主页设备区下拉时出现自定义水滴水泡刷新动画；松开后触发刷新，刷新完成或失败后动画收起，不残留。"},{"id":"A2","source":"brief.md","text":"一次下拉刷新会重新请求并更新设备列表、钱包余额、积分余额和首页今日用水汇总；刷新期间保留当前已展示内容，不出现整屏 loading。"},{"id":"A3","source":"brief.md","text":"设备列表为空或不足一屏时，主页仍可下拉触发刷新。"},{"id":"A4","source":"brief.md","text":"当前设备实际运行中且首页此前显示准备就绪时，下拉刷新后首页显示“正在接水中”并启动状态轮询。"},{"id":"A5","source":"brief.md","text":"当前设备已停止且首页此前显示“正在接水中”时，下拉刷新后收起为准备就绪，并触发既有的结算上报流程。"},{"id":"A6","source":"brief.md","text":"设备离线、禁用或状态查询失败时，下拉刷新不改变现有接水状态，也不弹出错误提示。"},{"id":"A7","source":"brief.md","text":"刷新请求进行中连续下拉只执行一轮刷新，不重复发送设备、余额、积分、用水或状态请求。"},{"id":"A8","source":"brief.md","text":"设备排序模式下不触发下拉刷新，拖拽排序手势保持正常。"},{"id":"A9","source":"brief.md","text":"设置弹层不再出现“刷新设备”入口，账号管理、积分与消费记录、钱包与充值、故障诊断和关于仍然存在。"},{"id":"A10","source":"brief.md","text":"下拉刷新中的设备、余额、积分或用水请求失败时保留旧值，不弹错误对话框，刷新动画正常结束。"}],"children":null,"specChanges":[]}}},"decision":{"id":"13bfda26ff6eff2897ebad63d35febee60812d79c69758cbed9cd2983c46d787","choice":"approved","proposalHash":"cf032d8d1675c08336facc3fad25b61de51f89e11bc2c51a057eb3b9fd95d454"}}],"ready":[],"joins":{},"outputs":{"shape.confirm":{"sequence":2,"value":{"choice":"approved","proposal":{"input":{"artifactRootRef":"docs","name":"home-pull-to-refresh","task":"主页增加一个下拉刷新，并且配合好的动画，刷新设备积分、钱包余额和当前设备是否已经停止用水。我们设置里面的刷新设备这个功能就给它去掉。"},"outputs":{"shape.prepare":{"acceptance":[{"id":"A1","source":"brief.md","text":"在主页设备区下拉时出现自定义水滴水泡刷新动画；松开后触发刷新，刷新完成或失败后动画收起，不残留。"},{"id":"A2","source":"brief.md","text":"一次下拉刷新会重新请求并更新设备列表、钱包余额、积分余额和首页今日用水汇总；刷新期间保留当前已展示内容，不出现整屏 loading。"},{"id":"A3","source":"brief.md","text":"设备列表为空或不足一屏时，主页仍可下拉触发刷新。"},{"id":"A4","source":"brief.md","text":"当前设备实际运行中且首页此前显示准备就绪时，下拉刷新后首页显示“正在接水中”并启动状态轮询。"},{"id":"A5","source":"brief.md","text":"当前设备已停止且首页此前显示“正在接水中”时，下拉刷新后收起为准备就绪，并触发既有的结算上报流程。"},{"id":"A6","source":"brief.md","text":"设备离线、禁用或状态查询失败时，下拉刷新不改变现有接水状态，也不弹出错误提示。"},{"id":"A7","source":"brief.md","text":"刷新请求进行中连续下拉只执行一轮刷新，不重复发送设备、余额、积分、用水或状态请求。"},{"id":"A8","source":"brief.md","text":"设备排序模式下不触发下拉刷新，拖拽排序手势保持正常。"},{"id":"A9","source":"brief.md","text":"设置弹层不再出现“刷新设备”入口，账号管理、积分与消费记录、钱包与充值、故障诊断和关于仍然存在。"},{"id":"A10","source":"brief.md","text":"下拉刷新中的设备、余额、积分或用水请求失败时保留旧值，不弹错误对话框，刷新动画正常结束。"}],"children":null,"specChanges":[]}}}}},"shape.prepare":{"sequence":1,"value":{"acceptance":[{"id":"A1","source":"brief.md","text":"在主页设备区下拉时出现自定义水滴水泡刷新动画；松开后触发刷新，刷新完成或失败后动画收起，不残留。"},{"id":"A2","source":"brief.md","text":"一次下拉刷新会重新请求并更新设备列表、钱包余额、积分余额和首页今日用水汇总；刷新期间保留当前已展示内容，不出现整屏 loading。"},{"id":"A3","source":"brief.md","text":"设备列表为空或不足一屏时，主页仍可下拉触发刷新。"},{"id":"A4","source":"brief.md","text":"当前设备实际运行中且首页此前显示准备就绪时，下拉刷新后首页显示“正在接水中”并启动状态轮询。"},{"id":"A5","source":"brief.md","text":"当前设备已停止且首页此前显示“正在接水中”时，下拉刷新后收起为准备就绪，并触发既有的结算上报流程。"},{"id":"A6","source":"brief.md","text":"设备离线、禁用或状态查询失败时，下拉刷新不改变现有接水状态，也不弹出错误提示。"},{"id":"A7","source":"brief.md","text":"刷新请求进行中连续下拉只执行一轮刷新，不重复发送设备、余额、积分、用水或状态请求。"},{"id":"A8","source":"brief.md","text":"设备排序模式下不触发下拉刷新，拖拽排序手势保持正常。"},{"id":"A9","source":"brief.md","text":"设置弹层不再出现“刷新设备”入口，账号管理、积分与消费记录、钱包与充值、故障诊断和关于仍然存在。"},{"id":"A10","source":"brief.md","text":"下拉刷新中的设备、余额、积分或用水请求失败时保留旧值，不弹错误对话框，刷新动画正常结束。"}],"children":null,"specChanges":[]}}},"children":[],"lineage":[]},"sourceRevision":5,"sourceHash":"bb17375e3d8216736f531b77e85afaa18c5b1989f64163622f52228381be94d3"}

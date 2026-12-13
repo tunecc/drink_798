@@ -23,6 +23,7 @@ import 'package:drink_water_app/features/home/home_controller.dart';
 import 'package:drink_water_app/features/home/home_page.dart';
 import 'package:drink_water_app/features/home/home_palette.dart';
 import 'package:drink_water_app/features/home/home_prompt_colors.dart';
+import 'package:drink_water_app/features/home/water_refresh_indicator.dart';
 import 'package:drink_water_app/features/records/score_records_controller.dart';
 import 'package:drink_water_app/features/records/score_records_page.dart';
 import 'package:drink_water_app/features/scanner/scanner_page.dart';
@@ -473,6 +474,307 @@ void main() {
     });
   });
 
+
+  group('home pull to refresh', () {
+    Future<void> settleRefresh(WidgetTester tester) async {
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 2));
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.pump(const Duration(milliseconds: 300));
+    }
+
+    Future<void> pullToRefresh(WidgetTester tester) async {
+      final gesture = await tester.startGesture(const Offset(200, 560));
+      await gesture.moveBy(const Offset(0, 80));
+      await tester.pump();
+      await gesture.moveBy(const Offset(0, 240));
+      await tester.pump();
+      await gesture.up();
+      await settleRefresh(tester);
+    }
+
+    testWidgets('pull shows the water animation and refreshes home data', (
+      tester,
+    ) async {
+      final api = await pumpHomePage(
+        tester,
+        api: FakeHomeApiService(
+          devices: _twoDevices,
+          balanceSequence: const [
+            AccountBalance(walletYuan: 9.9, score: 100),
+            AccountBalance(walletYuan: 9.55, score: 60),
+          ],
+        ),
+      );
+      expect(find.text('¥9.90'), findsOneWidget);
+
+      final gesture = await tester.startGesture(const Offset(200, 560));
+      await gesture.moveBy(const Offset(0, 80));
+      await tester.pump();
+      await gesture.moveBy(const Offset(0, 240));
+      await tester.pump();
+      expect(find.byKey(homeRefreshAnimationKey), findsOneWidget);
+
+      await gesture.up();
+      await settleRefresh(tester);
+
+      expect(api.deviceListCalls, 2);
+      expect(api.balanceCalls, greaterThanOrEqualTo(2));
+      expect(api.usageBillPageCalls, greaterThanOrEqualTo(2));
+      expect(find.text('¥9.55'), findsOneWidget);
+      expect(find.text('60'), findsOneWidget);
+      expect(find.byKey(homeRefreshAnimationKey), findsNothing);
+    });
+
+    testWidgets('pull refreshes the device list itself', (tester) async {
+      final api = ReorderingDeviceListApiService(
+        responses: [
+          _twoDevices,
+          const [
+            {'id': '101', 'name': '1栋101'},
+          ],
+        ],
+      );
+      await pumpHomePage(tester, api: api);
+      expect(find.text('1-102'), findsOneWidget);
+
+      await pullToRefresh(tester);
+
+      expect(api.deviceListCalls, 2);
+      expect(find.text('1-102'), findsNothing);
+    });
+
+    testWidgets('empty device list can still pull to refresh', (tester) async {
+      final api = await pumpHomePage(tester, devices: const []);
+      expect(find.text('暂无设备'), findsOneWidget);
+
+      await pullToRefresh(tester);
+
+      expect(api.deviceListCalls, 2);
+    });
+
+    testWidgets('pull shows a running device as drinking and polls it', (
+      tester,
+    ) async {
+      const running = DeviceStatus(deviceStatus: 1, geneStatus: 1);
+      final api = await pumpHomePage(
+        tester,
+        api: FakeHomeApiService(statusQueue: const [running]),
+      );
+      final controller = Get.find<HomeController>();
+      expect(find.text('准备就绪'), findsOneWidget);
+
+      await controller.refreshHome();
+      await tester.pump();
+
+      expect(controller.isDrinking.value, isTrue);
+      expect(find.text('正在接水中'), findsOneWidget);
+      final statusCalls = api.statusCalls;
+      await tester.pump(const Duration(seconds: 1));
+      expect(api.statusCalls, greaterThan(statusCalls));
+      controller.onClose();
+    });
+
+    testWidgets('pull closes drinking when the device has stopped', (
+      tester,
+    ) async {
+      const idle = DeviceStatus(deviceStatus: 1, geneStatus: 99);
+      final api = await pumpHomePage(
+        tester,
+        api: FakeHomeApiService(statusQueue: const [idle, idle, idle]),
+      );
+      final controller = Get.find<HomeController>();
+      await controller.startDrinking();
+      await tester.pump();
+      expect(controller.isDrinking.value, isTrue);
+
+      final refresh = controller.refreshHome();
+      await tester.pump(const Duration(seconds: 1));
+      await refresh;
+      await tester.pump();
+
+      expect(controller.isDrinking.value, isFalse);
+      expect(find.text('准备就绪'), findsOneWidget);
+      await tester.pump(const Duration(seconds: 2));
+      expect(api.billListCalls, greaterThan(0), reason: '停止用水后应上报结算');
+      controller.onClose();
+    });
+
+    testWidgets('a late running status does not flip a stopped session back', (
+      tester,
+    ) async {
+      const idle = DeviceStatus(deviceStatus: 1, geneStatus: 99);
+      const running = DeviceStatus(deviceStatus: 1, geneStatus: 1);
+      await pumpHomePage(
+        tester,
+        api: FakeHomeApiService(statusQueue: const [idle, running]),
+      );
+      final controller = Get.find<HomeController>();
+      await controller.startDrinking();
+      await tester.pump();
+      expect(controller.isDrinking.value, isTrue);
+
+      await controller.stopDrinking();
+      await tester.pump();
+      expect(controller.isDrinking.value, isFalse);
+
+      // 停止后设备状态还没切到空闲：下拉读到运行中也不能翻回「接水中」。
+      await controller.refreshHome();
+      await tester.pump();
+      expect(controller.isDrinking.value, isFalse);
+      expect(find.text('准备就绪'), findsOneWidget);
+
+      await dismissSnack(tester);
+      controller.onClose();
+      await tester.pump();
+    });
+
+    testWidgets('offline and disabled devices keep the drinking state', (
+      tester,
+    ) async {
+      final offline = await pumpHomePage(
+        tester,
+        api: FakeHomeApiService(
+          statusQueue: const [DeviceStatus(deviceStatus: 0, geneStatus: 99)],
+        ),
+      );
+      final offlineController = Get.find<HomeController>();
+      offlineController.isDrinking.value = true;
+      await offlineController.refreshHome();
+      await tester.pump();
+      expect(offlineController.isDrinking.value, isTrue);
+      expect(offline.statusCalls, greaterThan(0));
+
+      Get.reset();
+      final disabledApi = await pumpHomePage(
+        tester,
+        api: FakeHomeApiService(
+          statusQueue: const [DeviceStatus(deviceStatus: 1, geneStatus: 98)],
+        ),
+      );
+      final disabledController = Get.find<HomeController>();
+      disabledController.isDrinking.value = true;
+      await disabledController.refreshHome();
+      await tester.pump();
+      expect(disabledController.isDrinking.value, isTrue);
+      expect(disabledApi.statusCalls, greaterThan(0));
+    });
+
+    testWidgets('status query failure keeps the drinking state', (
+      tester,
+    ) async {
+      await pumpHomePage(
+        tester,
+        api: FakeHomeApiService(
+          statusFailure: const DeviceStatusResult(success: false, code: -1),
+        ),
+      );
+      final controller = Get.find<HomeController>();
+      controller.isDrinking.value = true;
+
+      await controller.refreshHome();
+      await tester.pump();
+
+      expect(controller.isDrinking.value, isTrue);
+      expect(find.text('正在接水中'), findsOneWidget);
+    });
+
+    testWidgets('repeat pulls share one in-flight refresh', (tester) async {
+      final gate = Completer<void>();
+      final api = ReorderingDeviceListApiService(
+        responses: [_twoDevices, _twoDevices],
+        gate: gate,
+      );
+      await pumpHomePage(tester, api: api);
+      final controller = Get.find<HomeController>();
+
+      final first = controller.refreshHome();
+      await tester.pump();
+      final second = controller.refreshHome();
+      await tester.pump();
+
+      expect(api.deviceListCalls, 2, reason: '第二轮不应再发设备请求');
+      expect(
+        find.byType(CircularProgressIndicator),
+        findsNothing,
+        reason: '静默刷新不切整屏 loading',
+      );
+      expect(find.text('¥9.90'), findsOneWidget, reason: '刷新中保留旧值');
+
+      gate.complete();
+      await tester.pump();
+      await first;
+      await second;
+      expect(api.deviceListCalls, 2);
+    });
+
+    testWidgets('a pull waits for an in-flight list load and retries it', (
+      tester,
+    ) async {
+      final api = GatedFailingRefreshApiService(devices: _twoDevices);
+      await pumpHomePage(tester, api: api);
+      final controller = Get.find<HomeController>();
+
+      final pendingLoad = controller.loadDevices(silent: true);
+      await tester.pump();
+      final refresh = controller.refreshHome();
+      await tester.pump();
+      expect(api.deviceListCalls, 2, reason: '在途请求不重复发');
+
+      api.gate.complete();
+      await pendingLoad;
+      await tester.pump();
+      await refresh;
+      await tester.pump();
+
+      expect(api.deviceListCalls, 3, reason: '在途请求失败后补拉一次');
+      expect(find.text('1-102'), findsOneWidget);
+      controller.onClose();
+      await tester.pump();
+    });
+
+    testWidgets('reorder mode does not enable pull to refresh', (tester) async {
+      final api = await pumpHomePage(tester);
+      final controller = Get.find<HomeController>();
+      controller.toggleReorderMode();
+      await tester.pump();
+
+      expect(controller.isReordering.value, isTrue);
+      expect(find.byKey(homeRefreshIndicatorKey), findsNothing);
+
+      await tester.fling(
+        find.byType(ReorderableListView),
+        const Offset(0, 320),
+        1000,
+      );
+      await tester.pump(const Duration(seconds: 2));
+      expect(api.deviceListCalls, 1);
+    });
+
+    testWidgets('failed refresh keeps old values without an error prompt', (
+      tester,
+    ) async {
+      await pumpHomePage(
+        tester,
+        api: FakeHomeApiService(
+          devices: _twoDevices,
+          balanceSequence: const [
+            AccountBalance(walletYuan: 9.9, score: 100),
+            null,
+          ],
+          usageBillPageFailure: true,
+          deviceListFailureOnRefresh: true,
+        ),
+      );
+      expect(find.text('¥9.90'), findsOneWidget);
+
+      await pullToRefresh(tester);
+
+      expect(find.text('¥9.90'), findsOneWidget);
+      expect(find.text('加载设备失败'), findsNothing);
+      expect(find.byKey(homeRefreshAnimationKey), findsNothing);
+    });
+  });
 
   group('device selection preferences', () {
     testWidgets('restores the explicit default before the last selection', (
@@ -2941,7 +3243,7 @@ void main() {
       expect(sheet, findsOneWidget);
       expect(find.text('关于'), findsOneWidget);
       expect(find.text('账号管理'), findsOneWidget);
-      expect(find.text('刷新设备'), findsOneWidget);
+      expect(find.text('刷新设备'), findsNothing);
       final base = pageBaseColor(tester);
       expect(
         contrast(tester.widget<Material>(sheet).color!, base),
@@ -2982,7 +3284,6 @@ void main() {
         findsNothing,
       );
       for (final key in [
-        settingsRefreshKey,
         settingsAccountsKey,
         settingsAboutKey,
       ]) {
@@ -3014,7 +3315,7 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 700));
 
-      expect(find.byKey(settingsRefreshKey), findsOneWidget);
+      expect(find.text('刷新设备'), findsNothing);
       expect(find.byKey(settingsAccountsKey), findsOneWidget);
       expect(find.byKey(settingsAboutKey), findsOneWidget);
       expect(tester.takeException(), isNull, reason: '小屏大字号溢出');
@@ -3044,16 +3345,18 @@ void main() {
 
   group('interaction sweep', () {
     testWidgets('every entry the page had before is still reachable', (tester) async {
-      final api = await pumpHomePage(tester);
+      final api = await pumpHomePage(
+        tester,
+        api: FakeHomeApiService(
+          statusQueue: const [DeviceStatus(deviceStatus: 1, geneStatus: 99)],
+        ),
+      );
       final controller = Get.find<HomeController>();
 
-      // 1. 刷新：从设置弹层触发，再发一次列表请求
-      await tester.tap(find.byTooltip('设置'));
+      // 1. 下拉刷新：设备列表再发一次请求
+      await tester.fling(find.byType(ListView), const Offset(0, 320), 1000);
       await tester.pump();
-      await tester.pump(const Duration(milliseconds: 700));
-      await tester.tap(find.byKey(settingsRefreshKey));
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 900));
+      await tester.pump(const Duration(seconds: 2));
       expect(api.deviceListCalls, 2);
 
       // 2. 选中另一台设备
@@ -4158,7 +4461,6 @@ void main() {
       await tester.tap(find.byTooltip('设置'));
       await settle(tester);
       for (final entry in {
-        settingsRefreshKey: ('刷新设备', Ionicons.refresh_outline),
         settingsAccountsKey: ('账号管理', Ionicons.people_outline),
         settingsAboutKey: ('关于', Ionicons.information_circle_outline),
       }.entries) {
