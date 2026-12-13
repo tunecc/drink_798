@@ -29,12 +29,22 @@ class WaterRefreshIndicator extends StatefulWidget {
 }
 
 class _WaterRefreshIndicatorState extends State<WaterRefreshIndicator>
-    with SingleTickerProviderStateMixin {
+    with TickerProviderStateMixin {
+  /// 内容区随手指下移的最大位移；超过后不再继续拉长。
+  static const double _maxPull = 120;
+
+  /// 内容先下移，超过这个位移才露出刷新浮层。
+  static const double _overlayThreshold = 24;
+
+  /// 手指位移到内容位移的阻尼，避免整页过于跟手。
+  static const double _dragResistance = 0.45;
+
   RefreshIndicatorStatus? _status;
   bool _present = false;
   bool _visible = false;
   Timer? _hideTimer;
   late final AnimationController _breath;
+  late final AnimationController _pull;
 
   @override
   void initState() {
@@ -43,12 +53,19 @@ class _WaterRefreshIndicatorState extends State<WaterRefreshIndicator>
       vsync: this,
       duration: const Duration(milliseconds: 900),
     );
+    _pull = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 220),
+      lowerBound: 0,
+      upperBound: _maxPull,
+    );
   }
 
   @override
   void dispose() {
     _hideTimer?.cancel();
     _breath.dispose();
+    _pull.dispose();
     super.dispose();
   }
 
@@ -60,22 +77,57 @@ class _WaterRefreshIndicatorState extends State<WaterRefreshIndicator>
   void _handleStatus(RefreshIndicatorStatus? status) {
     if (!mounted) return;
     _hideTimer?.cancel();
-    if (status == null || status == RefreshIndicatorStatus.canceled) {
-      _breath.stop();
-      _hide();
-      return;
-    }
-    if (status == RefreshIndicatorStatus.done) {
-      // 回调结束后淡出，不把水滴停在页面上。
-      _breath.stop();
-      _hide();
-      return;
-    }
-    if (!_breath.isAnimating) {
-      _breath.repeat(reverse: true);
-    }
-    setState(() {
+    if (status == null ||
+        status == RefreshIndicatorStatus.canceled ||
+        status == RefreshIndicatorStatus.done) {
       _status = status;
+      _breath.stop();
+      _settlePull();
+      _hide();
+      return;
+    }
+    _status = status;
+    if (status == RefreshIndicatorStatus.drag) {
+      // 拖动阶段先让内容跟手下移；浮层由位移阈值决定何时露出。
+      return;
+    }
+    _showOverlay();
+  }
+
+  /// 内容区跟随下拉位移，超过阈值后才露出刷新浮层。
+  bool _handleScroll(ScrollNotification notification) {
+    if (notification.depth != 0) return false;
+    if (notification is OverscrollNotification) {
+      // 顶部下拉时 overscroll 为负值；只跟手拖动，不跟惯性。
+      if (notification.dragDetails != null && notification.overscroll < 0) {
+        _extendPull(-notification.overscroll);
+      }
+      return false;
+    }
+    if (notification is ScrollEndNotification) {
+      // 松手后内容回位；刷新期间也先回到原位，动画由浮层继续呈现。
+      _settlePull();
+    }
+    return false;
+  }
+
+  void _extendPull(double delta) {
+    if (_status == RefreshIndicatorStatus.refresh) return;
+    final next = (_pull.value + delta * _dragResistance).clamp(0.0, _maxPull);
+    if (next == _pull.value) return;
+    _pull.value = next;
+    if (next >= _overlayThreshold) _showOverlay();
+  }
+
+  void _settlePull() {
+    if (_pull.value == 0 || _pull.isAnimating) return;
+    _pull.animateTo(0, curve: Curves.easeOutCubic);
+  }
+
+  void _showOverlay() {
+    if (!_breath.isAnimating) _breath.repeat(reverse: true);
+    if (_present && _visible) return;
+    setState(() {
       _present = true;
       _visible = true;
     });
@@ -96,10 +148,21 @@ class _WaterRefreshIndicatorState extends State<WaterRefreshIndicator>
     return Stack(
       clipBehavior: Clip.none,
       children: [
-        RefreshIndicator.noSpinner(
-          onRefresh: widget.onRefresh,
-          onStatusChange: _handleStatus,
-          child: widget.child,
+        NotificationListener<ScrollNotification>(
+          onNotification: _handleScroll,
+          child: AnimatedBuilder(
+            animation: _pull,
+            builder:
+                (context, child) => Transform.translate(
+                  offset: Offset(0, _pull.value),
+                  child: child,
+                ),
+            child: RefreshIndicator.noSpinner(
+              onRefresh: widget.onRefresh,
+              onStatusChange: _handleStatus,
+              child: widget.child,
+            ),
+          ),
         ),
         if (_present)
           Positioned(

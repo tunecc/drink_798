@@ -526,6 +526,57 @@ void main() {
       expect(find.byKey(homeRefreshAnimationKey), findsNothing);
     });
 
+    testWidgets('content follows the drag before the overlay appears', (
+      tester,
+    ) async {
+      await pumpHomePage(tester);
+      final tile = find.byKey(deviceTileKey('101'));
+      final before = tester.getTopLeft(tile).dy;
+
+      final gesture = await tester.startGesture(const Offset(200, 560));
+      await gesture.moveBy(const Offset(0, 30));
+      await tester.pump();
+
+      final pulled = tester.getTopLeft(tile).dy;
+      expect(pulled, greaterThan(before), reason: '内容应先跟着手指下移');
+      expect(
+        find.byKey(homeRefreshAnimationKey),
+        findsNothing,
+        reason: '位移还小，刷新浮层不应提前出现',
+      );
+
+      await gesture.moveBy(const Offset(0, 120));
+      await tester.pump();
+
+      expect(find.byKey(homeRefreshAnimationKey), findsOneWidget);
+      expect(
+        tester.getTopLeft(tile).dy,
+        greaterThan(pulled),
+        reason: '继续下拉时内容应继续下移',
+      );
+
+      await gesture.up();
+      await settleRefresh(tester);
+    });
+
+    testWidgets('a short pull returns without refreshing', (tester) async {
+      final api = await pumpHomePage(tester);
+      final tile = find.byKey(deviceTileKey('101'));
+      final before = tester.getTopLeft(tile).dy;
+
+      final gesture = await tester.startGesture(const Offset(200, 560));
+      await gesture.moveBy(const Offset(0, 30));
+      await tester.pump();
+      expect(tester.getTopLeft(tile).dy, greaterThan(before));
+
+      await gesture.up();
+      await settleRefresh(tester);
+
+      expect(api.deviceListCalls, 1, reason: '不足阈值不应发起刷新');
+      expect(find.byKey(homeRefreshAnimationKey), findsNothing);
+      expect(tester.getTopLeft(tile).dy, closeTo(before, 0.5), reason: '内容应回位');
+    });
+
     testWidgets('pull refreshes the device list itself', (tester) async {
       final api = ReorderingDeviceListApiService(
         responses: [
