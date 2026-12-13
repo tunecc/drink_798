@@ -9,11 +9,14 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/app_info.dart';
 import '../../core/models/device_model.dart';
+import '../../core/models/water_estimate.dart';
 import '../../core/models/water_usage.dart';
 import '../../core/services/diagnostic_log.dart';
 import '../../core/utils/score_money.dart';
 import '../account/account_page.dart';
+import '../records/score_records_page.dart';
 import '../usage/usage_history_page.dart';
+import '../wallet/wallet_page.dart';
 import 'device_detail_sheet.dart';
 import 'device_failure_dialog.dart';
 import 'home_controller.dart';
@@ -37,6 +40,8 @@ const deviceManageSheetKey = Key('deviceManageSheet');
 const settingsSheetKey = Key('settingsSheet');
 const settingsRefreshKey = Key('settingsRefresh');
 const settingsAccountsKey = Key('settingsAccounts');
+const settingsRecordsKey = Key('settingsRecords');
+const settingsWalletKey = Key('settingsWallet');
 const settingsDiagnosticsKey = Key('settingsDiagnostics');
 const settingsAboutKey = Key('settingsAbout');
 const aboutAppIconKey = Key('aboutAppIcon');
@@ -430,6 +435,7 @@ class HomePage extends StatelessWidget {
       final p = HomePalette.of(context);
       final compact = HomePalette.isCompact(context);
       final today = summary?.today;
+      final showWater = controller.waterEstimate.value.visible;
 
       Future<void> openHistory() async {
         await Get.to(() => const UsageHistoryPage());
@@ -473,9 +479,11 @@ class HomePage extends StatelessWidget {
                       Expanded(
                         child: Text(
                           today == null
-                              ? '-- · 估算 --'
-                              : '${formatUsageYuan(today.totalMilli)} · '
-                                  '${formatUsageWater(today.waterMillilitres)}',
+                              ? (showWater ? '-- · 估算 --' : '--')
+                              : showWater
+                              ? '${formatUsageYuan(today.totalMilli)} · '
+                                    '${formatEstimatedWater(today.waterMillilitres)}'
+                              : formatUsageYuan(today.totalMilli),
                           textAlign: TextAlign.end,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
@@ -574,15 +582,16 @@ class HomePage extends StatelessWidget {
                                   color: p.ink,
                                 ),
                               ),
-                              Text(
-                                today == null
-                                    ? '估算 --'
-                                    : '估算 ${formatUsageWater(today.waterMillilitres)}',
-                                style: TextStyle(
-                                  fontSize: compact ? 11 : 12,
-                                  color: p.inkSecondary,
+                              if (showWater)
+                                Text(
+                                  today == null
+                                      ? '估算 --'
+                                      : '估算 ${formatEstimatedWater(today.waterMillilitres)}',
+                                  style: TextStyle(
+                                    fontSize: compact ? 11 : 12,
+                                    color: p.inkSecondary,
+                                  ),
                                 ),
-                              ),
                             ],
                           ),
                           if (controller.usageScoreUnavailable.value) ...[
@@ -1462,9 +1471,10 @@ class HomePage extends StatelessWidget {
           topRight: Radius.circular(24),
         ),
         child: SafeArea(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
               const SizedBox(height: 12),
               Container(
                 key: sheetGrabberKey,
@@ -1512,6 +1522,30 @@ class HomePage extends StatelessWidget {
               const SizedBox(height: 8),
               _buildSettingsRow(
                 context,
+                key: settingsRecordsKey,
+                icon: Ionicons.receipt_outline,
+                label: '积分与消费记录',
+                onTap: () async {
+                  Navigator.pop(context);
+                  await Get.to(() => const ScoreRecordsPage());
+                  unawaited(controller.refreshUsageSummary());
+                },
+              ),
+              const SizedBox(height: 8),
+              _buildSettingsRow(
+                context,
+                key: settingsWalletKey,
+                icon: Ionicons.card_outline,
+                label: '钱包与充值',
+                onTap: () async {
+                  Navigator.pop(context);
+                  await Get.to(() => const WalletPage());
+                  unawaited(controller.refreshUsageSummary());
+                },
+              ),
+              const SizedBox(height: 8),
+              _buildSettingsRow(
+                context,
                 key: settingsDiagnosticsKey,
                 icon: Ionicons.bug_outline,
                 label: '故障诊断',
@@ -1532,7 +1566,8 @@ class HomePage extends StatelessWidget {
                 },
               ),
               const SizedBox(height: 20),
-            ],
+              ],
+            ),
           ),
         ),
       ),

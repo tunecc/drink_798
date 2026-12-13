@@ -73,3 +73,8 @@ android {
 flutter {
     source = "../.."
 }
+
+dependencies {
+    // 支付宝 App 支付 SDK，用于钱包充值；版本与上游客户端保持一致。
+    implementation("com.alipay.sdk:alipaysdk-android:15.8.42")
+}

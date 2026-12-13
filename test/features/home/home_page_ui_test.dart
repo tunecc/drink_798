@@ -2363,8 +2363,38 @@ void main() {
       expect(api.billDetailCalls, greaterThanOrEqualTo(1));
       expect(find.textContaining('本次消费'), findsOneWidget);
       expect(find.textContaining('积分抵扣'), findsOneWidget);
+      expect(find.textContaining('水量约 3.1 L'), findsOneWidget);
       expect(controller.walletBalance.value, 9.55, reason: '结算后余额应刷新');
       expect(controller.scoreBalance.value, 60);
+      await dismissSnack(tester);
+    });
+
+    testWidgets('hiding the estimate omits water from the settle report', (
+      tester,
+    ) async {
+      SharedPreferences.setMockInitialValues({
+        'water_estimate_visible': false,
+      });
+      await pumpHomePage(
+        tester,
+        api: FakeHomeApiService(
+          billListPages: [
+            [settledBill],
+          ],
+          billDetailBills: {'b9': settledBillDetail},
+        ),
+      );
+
+      await tester.tap(find.byKey(primaryActionKey));
+      await tester.pump();
+      await tester.tap(find.byKey(primaryActionKey));
+      await tester.pump();
+
+      await tester.pump(const Duration(seconds: 2));
+      await tester.pump(const Duration(seconds: 2));
+
+      expect(find.textContaining('本次消费'), findsOneWidget);
+      expect(find.textContaining('水量约'), findsNothing);
       await dismissSnack(tester);
     });
 

@@ -80,6 +80,29 @@ class BillListPage {
   final bool hasMore;
 }
 
+/// 带原始 `data` 的接口结果，供多账号积分/钱包功能解析。
+///
+/// [code] 为服务端返回码；网络失败或响应形状异常时为 null。
+class ApiDataResult {
+  const ApiDataResult({
+    required this.success,
+    this.code,
+    this.message,
+    this.data,
+    this.httpStatus,
+    this.transportError,
+  });
+
+  final bool success;
+  final int? code;
+  final String? message;
+  final Object? data;
+  final int? httpStatus;
+  final String? transportError;
+
+  bool get isSessionExpired => code == -99;
+}
+
 /// 惠生活798 饮水API服务
 class DrinkApiService {
   static final DrinkApiService _instance = DrinkApiService._internal();
@@ -161,6 +184,10 @@ class DrinkApiService {
 
   static const String _baseUrl = "https://i.ilife798.com/api/v1";
   static const String _clientVersion = "3.1.8";
+
+  /// 应用 Token（设备登录信息）使用的客户端版本与 User-Agent。
+  /// 对照 life-798 `requestApp`：ApplicationType=1,1、VersionCode=3.1.9。
+  static const String _appClientVersion = "3.1.9";
 
   /// 登录请求使用的官方 iOS 客户端身份与 API 版本。
   static const String _loginUserAgent =
@@ -999,6 +1026,186 @@ class DrinkApiService {
       return null;
     }
   }
+
+  // ===== 多账号积分与消费记录 / 钱包 =====
+
+  /// 请求头：主 Token 用 ApplicationType=1,5；应用 Token 用 1,1 + 3.1.9。
+  Options _tokenOptions(String token, {required bool appToken}) {
+    return Options(
+      headers: {
+        'Authorization': token,
+        'ApplicationType': appToken ? '1,1' : '1,5',
+        if (appToken) 'VersionCode': _appClientVersion,
+        if (appToken) 'User-Agent': 'Android_ilife798_$_appClientVersion',
+      },
+    );
+  }
+
+  Future<ApiDataResult> _authorizedRequest(
+    String method,
+    String path,
+    String token, {
+    required bool appToken,
+    Map<String, dynamic>? query,
+    Object? body,
+  }) async {
+    if (token.isEmpty) {
+      return const ApiDataResult(success: false, message: '缺少登录信息');
+    }
+    try {
+      final Response response = await _dio.request(
+        "$_baseUrl$path",
+        data: body,
+        queryParameters: query,
+        options: _tokenOptions(token, appToken: appToken).copyWith(
+          method: method,
+        ),
+      );
+      final payload = response.data;
+      if (payload is! Map) {
+        return ApiDataResult(
+          success: false,
+          message: '服务端返回格式异常',
+          httpStatus: response.statusCode,
+        );
+      }
+      final code = payload['code'];
+      final codeValue = code is int
+          ? code
+          : code is num
+          ? code.toInt()
+          : int.tryParse('$code');
+      final message = payload['msg'];
+      return ApiDataResult(
+        success: codeValue == 0,
+        code: codeValue,
+        message: message is String && message.isNotEmpty ? message : null,
+        data: payload['data'],
+        httpStatus: response.statusCode,
+      );
+    } on DioException catch (e) {
+      return ApiDataResult(
+        success: false,
+        message: '网络错误：${e.message}',
+        httpStatus: e.response?.statusCode,
+        transportError: e.type.name,
+      );
+    } catch (e) {
+      return ApiDataResult(success: false, message: '请求失败：$e');
+    }
+  }
+
+  /// 积分概览：`/acc/score/mission-lst`。
+  Future<ApiDataResult> scoreOverviewForToken(
+    String token, {
+    bool appToken = false,
+  }) => _authorizedRequest(
+    'GET',
+    '/acc/score/mission-lst',
+    token,
+    appToken: appToken,
+  );
+
+  /// 积分明细：`/acc/score/score-lst?page=0&size=200&hasCount=1`。
+  Future<ApiDataResult> scoreLogsForToken(
+    String token, {
+    bool appToken = false,
+  }) => _authorizedRequest(
+    'GET',
+    '/acc/score/score-lst',
+    token,
+    appToken: appToken,
+    query: const {'page': 0, 'size': 200, 'hasCount': 1},
+  );
+
+  /// 指定账号的账单页：`/bill/lst-owner?page=n&size=20`（应用 Token）。
+  Future<ApiDataResult> billListForToken(
+    String appToken, {
+    int page = 0,
+  }) => _authorizedRequest(
+    'GET',
+    '/bill/lst-owner',
+    appToken,
+    appToken: true,
+    query: {'page': page, 'size': _billPageSize},
+  );
+
+  /// 账单详情：`/bill/view-full?id=<billId>`（应用 Token）。
+  Future<ApiDataResult> billDetailForToken(
+    String appToken,
+    String billId,
+  ) => _authorizedRequest(
+    'GET',
+    '/bill/view-full',
+    appToken,
+    appToken: true,
+    query: {'id': billId},
+  );
+
+  /// 钱包列表：`/acc/wallet/owner`（应用 Token）。
+  Future<ApiDataResult> walletOwnerForToken(String appToken) =>
+      _authorizedRequest('GET', '/acc/wallet/owner', appToken, appToken: true);
+
+  /// 可用积分：`/acc/score/acc-score`（应用 Token）。
+  Future<ApiDataResult> appScoreForToken(String appToken) =>
+      _authorizedRequest('GET', '/acc/score/acc-score', appToken, appToken: true);
+
+  /// 指定钱包端点的充值产品。
+  Future<ApiDataResult> rechargeProductsForToken(
+    String appToken,
+    String endpointId,
+  ) => _authorizedRequest(
+    'GET',
+    '/prd/lst',
+    appToken,
+    appToken: true,
+    query: {
+      'eid': endpointId,
+      'type': 1,
+      'status': 1,
+      'all': false,
+      'did': '',
+      'page': 0,
+      'size': 100,
+      'hasCount': false,
+    },
+  );
+
+  /// 创建充值订单。
+  Future<ApiDataResult> createRechargeOrderForToken(
+    String appToken,
+    Map<String, dynamic> body,
+  ) => _authorizedRequest(
+    'POST',
+    '/bill/save',
+    appToken,
+    appToken: true,
+    body: body,
+  );
+
+  /// 支付宝预支付串：`/trans/prepay/21?id=<orderId>`。
+  Future<ApiDataResult> prepayAlipayForToken(
+    String appToken,
+    String orderId,
+  ) => _authorizedRequest(
+    'GET',
+    '/trans/prepay/21',
+    appToken,
+    appToken: true,
+    query: {'id': orderId},
+  );
+
+  /// 积分兑换：`POST /acc/score/score-use`。
+  Future<ApiDataResult> exchangeScoreForToken(
+    String appToken,
+    Map<String, dynamic> body,
+  ) => _authorizedRequest(
+    'POST',
+    '/acc/score/score-use',
+    appToken,
+    appToken: true,
+    body: body,
+  );
 
   Map<String, dynamic>? _successData(dynamic body) {
     if (body is! Map || body['code'] != 0) return null;

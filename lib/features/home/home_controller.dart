@@ -8,10 +8,12 @@ import '../../core/app_info.dart';
 import '../../core/models/account.dart';
 import '../../core/models/device_model.dart';
 import '../../core/models/settlement_bill.dart';
+import '../../core/models/water_estimate.dart';
 import '../../core/models/water_usage.dart';
 import '../../core/services/account_service.dart';
 import '../../core/services/diagnostic_log.dart';
 import '../../core/services/drink_api_service.dart';
+import '../../core/services/water_estimate_store.dart';
 import '../../core/utils/account_display.dart';
 import '../../core/utils/account_prefs_keys.dart';
 import '../../core/utils/device_order.dart';
@@ -112,6 +114,7 @@ class HomeController extends GetxController {
     Future<bool> Function(String key)? removePreference,
     Future<bool> Function(String key, String value)? setPreference,
     DateTime Function()? clock,
+    WaterEstimateStore? estimateStore,
   }) : _apiService = apiService ?? DrinkApiService(),
        _accountService =
            accountService ??
@@ -121,7 +124,8 @@ class HomeController extends GetxController {
        _diagnostics = diagnosticLog ?? DiagnosticLog(),
        _removePreference = removePreference,
        _setPreference = setPreference,
-       _clock = clock ?? DateTime.now;
+       _clock = clock ?? DateTime.now,
+       _estimateStore = estimateStore ?? WaterEstimateStore();
 
   final DrinkApiService _apiService;
   final AccountService? _accountService;
@@ -129,6 +133,7 @@ class HomeController extends GetxController {
   final Future<bool> Function(String key)? _removePreference;
   final Future<bool> Function(String key, String value)? _setPreference;
   final DateTime Function() _clock;
+  final WaterEstimateStore _estimateStore;
   SharedPreferences? _prefs;
   Future<void> _preferenceWriteChain = Future<void>.value();
 
@@ -268,6 +273,9 @@ class HomeController extends GetxController {
   final Rxn<WaterUsageSummary> usageSummary = Rxn<WaterUsageSummary>();
   final RxBool usageSummaryVisible = false.obs;
   final RxBool usageScoreUnavailable = false.obs;
+  final Rx<WaterEstimate> waterEstimate = const WaterEstimate().obs;
+  List<WaterUsageRecord> _usageRecords = const <WaterUsageRecord>[];
+  bool _estimateLoading = false;
   bool _usageInFlight = false;
 
   /// 本次接水的开始时刻。结算账单必须不早于它，避免把别人的账单算进来。
@@ -376,9 +384,15 @@ class HomeController extends GetxController {
         usageSummaryVisible.value = false;
         usageSummary.value = null;
         usageScoreUnavailable.value = false;
+        _usageRecords = const <WaterUsageRecord>[];
         return;
       }
       usageSummaryVisible.value = true;
+
+      // 预估水量设置是全局偏好，可能在历史页刚修改过；异步读取并在
+      // 完成后按新比例重算，不阻塞账单请求。
+      unawaited(_refreshEstimate());
+      if (_sessionChanged(epoch, accountId)) return;
 
       final billsFuture = _apiService.billListPage();
       final scoresFuture = _apiService.scoreLogList();
@@ -391,9 +405,11 @@ class HomeController extends GetxController {
           scoreLogs == null
               ? const <String, int>{}
               : scoreSpendByBillId(scoreLogs);
+      _usageRecords = mergeWaterUsageRecords(entries, scoreSpends);
       usageSummary.value = summarizeWaterUsage(
-        mergeWaterUsageRecords(entries, scoreSpends),
+        _usageRecords,
         _clock(),
+        estimate: waterEstimate.value,
       );
       usageScoreUnavailable.value = scoreLogs == null;
     } catch (_) {
@@ -405,6 +421,32 @@ class HomeController extends GetxController {
 
   /// 首页卡返回后刷新今日用水；失败静默保留旧值。
   Future<void> refreshUsageSummary() => _loadUsageSummary();
+
+  /// 异步读取全局预估水量设置，并在变化后按新比例重算。
+  Future<void> _refreshEstimate() async {
+    if (_estimateLoading) return;
+    _estimateLoading = true;
+    try {
+      final next = await _estimateStore.load();
+      if (next.visible == waterEstimate.value.visible &&
+          next.amountYuan == waterEstimate.value.amountYuan &&
+          next.volumeMl == waterEstimate.value.volumeMl) {
+        return;
+      }
+      waterEstimate.value = next;
+      if (_usageRecords.isNotEmpty) {
+        usageSummary.value = summarizeWaterUsage(
+          _usageRecords,
+          _clock(),
+          estimate: next,
+        );
+      }
+    } catch (_) {
+      // 读取失败保留当前设置。
+    } finally {
+      _estimateLoading = false;
+    }
+  }
 
   /// 加载设备列表
   Future<void> loadDevices() async {
@@ -1063,17 +1105,32 @@ class HomeController extends GetxController {
     });
   }
 
-  /// 消费明细的提示文案：无费用、积分抵扣、钱包支付三种信息按需出现。
+  /// 消费明细的提示文案：无费用、积分抵扣、钱包支付三种信息按需出现；
+  /// 开启预估水量时附带按当前比例换算的估算水量。
   String _consumptionPrompt(SettlementConsumption consumption) {
     if (consumption.noCharge) return '本次未产生费用';
     final total = consumption.totalYuan.toStringAsFixed(2);
-    if (consumption.scoreYuan <= 0) return '本次消费 ¥$total';
-    final score = consumption.scoreYuan.toStringAsFixed(2);
-    if (consumption.walletYuan <= 0) {
-      return '本次消费 ¥$total（积分抵扣 ¥$score）';
+    final buffer = StringBuffer();
+    if (consumption.scoreYuan <= 0) {
+      buffer.write('本次消费 ¥$total');
+    } else {
+      final score = consumption.scoreYuan.toStringAsFixed(2);
+      if (consumption.walletYuan <= 0) {
+        buffer.write('本次消费 ¥$total（积分抵扣 ¥$score）');
+      } else {
+        final wallet = consumption.walletYuan.toStringAsFixed(2);
+        buffer.write('本次消费 ¥$total（积分抵扣 ¥$score · 钱包支付 ¥$wallet）');
+      }
     }
-    final wallet = consumption.walletYuan.toStringAsFixed(2);
-    return '本次消费 ¥$total（积分抵扣 ¥$score · 钱包支付 ¥$wallet）';
+
+    final estimate = waterEstimate.value;
+    final water = estimate.waterMillilitresForMilli(
+      (consumption.totalYuan * 1000).round(),
+    );
+    if (estimate.visible && water > 0) {
+      buffer.write(' · 水量约 ${formatEstimatedWater(water)}');
+    }
+    return buffer.toString();
   }
 
   /// 按服务端返回码呈现失败原因。

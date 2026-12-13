@@ -1,8 +1,12 @@
+import 'dart:async';
+
 import 'package:get/get.dart';
 
+import '../../core/models/water_estimate.dart';
 import '../../core/models/water_usage.dart';
 import '../../core/services/account_service.dart';
 import '../../core/services/drink_api_service.dart';
+import '../../core/services/water_estimate_store.dart';
 
 /// 驱动用水历史页：读取账单与积分流水、合并费用、分页与刷新。
 ///
@@ -12,20 +16,27 @@ class UsageHistoryController extends GetxController {
     DrinkApiService? apiService,
     AccountService? accountService,
     DateTime Function()? clock,
+    WaterEstimateStore? estimateStore,
+    WaterEstimate initialEstimate = const WaterEstimate(),
   }) : _api = apiService ?? DrinkApiService(),
        _accountService =
            accountService ??
            (Get.isRegistered<AccountService>()
                ? Get.find<AccountService>()
                : null),
-       _clock = clock ?? DateTime.now;
+       _clock = clock ?? DateTime.now,
+       _estimateStore = estimateStore ?? WaterEstimateStore(),
+       _initialEstimate = initialEstimate;
 
   final DrinkApiService _api;
   final AccountService? _accountService;
   final DateTime Function() _clock;
+  final WaterEstimateStore _estimateStore;
+  final WaterEstimate _initialEstimate;
 
   final RxList<WaterUsageRecord> records = <WaterUsageRecord>[].obs;
   final Rxn<WaterUsageSummary> summary = Rxn<WaterUsageSummary>();
+  final Rx<WaterEstimate> estimate = const WaterEstimate().obs;
   final RxBool isLoading = false.obs;
   final RxBool isRefreshing = false.obs;
   final RxBool isLoadingMore = false.obs;
@@ -45,6 +56,7 @@ class UsageHistoryController extends GetxController {
   /// 在途响应由 [_stale] 拦截，已落地的旧账号数据则在这里清掉。
   int? _loadedEpoch;
   String? _loadedAccountId;
+  bool _estimateLoaded = false;
 
   int get _epoch => _accountService?.sessionEpoch ?? 0;
 
@@ -68,9 +80,36 @@ class UsageHistoryController extends GetxController {
     return true;
   }
 
+  /// 读取本地预估水量设置；读取失败时保留当前值。
+  Future<void> loadEstimate() async {
+    try {
+      estimate.value = await _estimateStore.load();
+    } catch (_) {
+      if (!_estimateLoaded) estimate.value = _initialEstimate;
+    }
+    _estimateLoaded = true;
+    if (records.isNotEmpty) _rebuild();
+  }
+
+  /// 保存设置并立即按新比例重算已加载记录。
+  Future<void> saveEstimate(WaterEstimate value) async {
+    estimate.value = value;
+    _estimateLoaded = true;
+    _rebuild();
+    try {
+      await _estimateStore.save(value);
+    } catch (_) {
+      // 本地持久化失败不阻断本次会话内的展示。
+    }
+  }
+
   /// 首次加载或重试；成功后替换全部记录与汇总。
   Future<void> load() async {
     if (isLoading.value) return;
+    if (!_estimateLoaded) {
+      // 设置读取不阻塞数据加载；完成后会按新比例重算已有汇总。
+      unawaited(loadEstimate());
+    }
     await _accountService?.initialize();
     final epoch = _epoch;
     final accountId = _accountId;
@@ -239,7 +278,11 @@ class UsageHistoryController extends GetxController {
         _bills.values.toList()
           ..sort((a, b) => b.occurredAt.compareTo(a.occurredAt));
     records.assignAll(mergeWaterUsageRecords(entries, _scoreSpends));
-    summary.value = summarizeWaterUsage(records, _clock());
+    summary.value = summarizeWaterUsage(
+      records,
+      _clock(),
+      estimate: estimate.value,
+    );
   }
 
   void _clearData() {

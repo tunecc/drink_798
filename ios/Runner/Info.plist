@@ -26,6 +26,11 @@
 	<string>$(FLUTTER_BUILD_NUMBER)</string>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
+	<key>LSApplicationQueriesSchemes</key>
+	<array>
+		<string>alipays</string>
+		<string>alipay</string>
+	</array>
 	<key>NSCameraUsageDescription</key>
 	<string>需要使用相机扫描设备二维码</string>
 	<key>UIApplicationSceneManifest</key>

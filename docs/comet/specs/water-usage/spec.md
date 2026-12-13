@@ -2,13 +2,13 @@
 
 ## Purpose
 
-定义应用如何展示用户的用水历史：按当前账号读取已完成的接水账单，合并积分抵扣后展示每次接水的费用与估算水量，并提供今日/本月/本年汇总。数据来自账单列表与积分消费流水，不改变真实计费或结算逻辑。
+定义应用如何展示用户的用水历史：按当前账号读取已完成的接水账单，合并积分抵扣后展示每次接水的费用与估算水量，并提供今日/本月/本年汇总。数据来自账单列表与积分消费流水，不改变真实计费或结算逻辑。估算水量使用用户当前的预估水量设置（默认 `¥0.16 ↔ 500 ml`，可隐藏或改比例）。
 
 ## Requirements
 
 ### Requirement: Home page shows today's usage entry
 
-已登录用户的首页 SHALL 展示“今日用水”卡，包含今日用水花费（`¥x.xx`）与按固定比例估算的水量。该卡 SHALL 可点击打开用水历史页。未登录时 SHALL NOT 展示该卡，也 SHALL NOT 因该卡发送账单或积分流水请求。汇总尚未加载或加载失败时，卡片 SHALL 以 `--` 占位，不弹出错误对话框。
+已登录用户的首页 SHALL 展示“今日用水”卡，包含今日用水花费（`¥x.xx`）与按当前估算设置计算的水量（估算关闭时不显示水量）。该卡 SHALL 可点击打开用水历史页。未登录时 SHALL NOT 展示该卡，也 SHALL NOT 因该卡发送账单或积分流水请求。汇总尚未加载或加载失败时，卡片 SHALL 以 `--` 占位，不弹出错误对话框。
 
 #### Scenario: Logged-in home shows today's usage
 
@@ -36,7 +36,7 @@
 
 ### Requirement: History page lists completed water bills
 
-用水历史页 SHALL 展示当前账号已完成的接水账单，按发生时间倒序排列。每条记录 SHALL 包含日期时间、设备名称、本次总花费与估算水量；有积分抵扣时 SHALL 同时展示“积分抵扣”和“钱包支付”构成。记录 SHALL 只包含 `type=91`、`status=3`、`cata=6` 的已完成饮水账单（`cata` 缺失时按兼容处理），按账单 `id` 去重。没有有效发生时间的账单 SHALL NOT 进入列表。
+用水历史页 SHALL 展示当前账号已完成的接水账单，按发生时间倒序排列。每条记录 SHALL 包含日期时间、设备名称、本次总花费与估算水量（估算关闭时不显示水量）；有积分抵扣时 SHALL 同时展示“积分抵扣”和“钱包支付”构成。记录 SHALL 只包含 `type=91`、`status=3`、`cata=6` 的已完成饮水账单（`cata` 缺失时按兼容处理），按账单 `id` 去重。没有有效发生时间的账单 SHALL NOT 进入列表。
 
 #### Scenario: Multiple completed bills
 
@@ -96,7 +96,7 @@
 
 ### Requirement: Summary covers today, month, and year of loaded records
 
-用水历史页 SHALL 在顶部展示今日、本月、本年的用水花费与估算水量。统计 SHALL 基于当前已加载的记录，按本地时区划分日期边界，并在加载更多或刷新后更新。页面 SHALL 明确标注统计范围（仅统计已加载的记录）。首次成功加载且没有记录时，汇总 SHALL 显示 `¥0.00` 与 `0 ml`；尚未加载或加载失败时 SHALL 以 `--` 占位。
+用水历史页 SHALL 在顶部展示今日、本月、本年的用水花费与估算水量。统计 SHALL 基于当前已加载的记录，按本地时区划分日期边界，并在加载更多或刷新后更新。页面 SHALL 明确标注统计范围（仅统计已加载的记录）。首次成功加载且没有记录时，汇总 SHALL 显示 `¥0.00` 与 `0 ml`（估算关闭时只显示金额）；尚未加载或加载失败时 SHALL 以 `--` 占位。
 
 #### Scenario: Summary follows loaded records
 
@@ -128,22 +128,22 @@
 - **WHEN** 一条记录发生在本地时间本月第一天的零点之后
 - **THEN** 它计入本月汇总；发生在第一天零点之前的记录不计入本月
 
-### Requirement: Water volume uses a fixed estimate ratio
+### Requirement: Water volume uses the configured estimate ratio
 
-估算水量 SHALL 按固定比例 `¥0.16 ↔ 500 ml` 从总花费换算，不区分设备，也不读取设备真实流量。不足 1000 ml 时 SHALL 四舍五入到最接近的 10 ml 并以 `ml` 展示；达到 1000 ml 时 SHALL 以 `L` 展示并保留一位小数。页面 SHALL 注明水量为估算值。
+估算水量 SHALL 按当前的预估水量设置换算，默认比例为 `¥0.16 ↔ 500 ml`；用户可隐藏水量或修改金额与水量比例。换算不区分设备，也不读取设备真实流量。不足 1000 ml 时 SHALL 四舍五入到最接近的 10 ml 并以 `ml` 展示；达到 1000 ml 时 SHALL 以 `L` 展示并保留一位小数。估算关闭时 SHALL NOT 展示水量。页面 SHALL 注明水量为估算值；历史记录 SHALL 按当前比例重新估算，实际消费金额 SHALL 保持不变。
 
 #### Scenario: Sub-litre estimate
 
 验收：A11
 
-- **WHEN** 一条记录总花费为 `¥0.16`
+- **WHEN** 一条记录总花费为 `¥0.16` 且使用默认比例
 - **THEN** 估算水量显示 `500 ml`
 
 #### Scenario: Litre estimate
 
 验收：A11
 
-- **WHEN** 一条记录总花费为 `¥1.00`
+- **WHEN** 一条记录总花费为 `¥1.00` 且使用默认比例
 - **THEN** 估算水量显示 `3.1 L`
 
 #### Scenario: Zero cost
@@ -152,6 +152,14 @@
 
 - **WHEN** 一条记录总花费为零
 - **THEN** 估算水量显示 `0 ml`
+
+#### Scenario: Custom ratio applies to history
+
+验收：A27
+
+- **WHEN** 用户将比例改为 `¥0.20 ↔ 1000 ml`
+- **THEN** 历史记录按新比例重新估算水量
+- **AND** 记录金额不变
 
 ### Requirement: History is scoped to the current account
 
@@ -209,7 +217,7 @@
 
 ### Requirement: History layout stays readable
 
-首页“今日用水”卡、汇总卡与记录项 SHALL 在浅色、深色、紧凑布局和大字号下保持可读，不溢出可用宽度。新增文字 SHALL 遵循首页现有的文字层级与对比度下限。
+首页“今日用水”卡、汇总卡、记录项与右上角设置入口 SHALL 在浅色、深色、紧凑布局和大字号下保持可读，不溢出可用宽度。新增文字 SHALL 遵循首页现有的文字层级与对比度下限。
 
 #### Scenario: Compact and large text
 

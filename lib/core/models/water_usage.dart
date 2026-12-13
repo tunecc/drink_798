@@ -4,17 +4,20 @@
 /// - 饮水账单为 `type=91`、`status=3`、`cata=6`（类目缺失时兼容）。
 /// - 积分消费流水为 `type=107`，`data.spend` 为本次消耗积分，`data.sn` 对齐账单 `id`。
 /// - 换算固定为 1000 积分 = ¥1.00，即 1 积分 = 1 毫元。
-/// - 水量按 ¥0.16 ↔ 500 ml 估算，只用于展示，不参与结算。
+/// - 水量按用户设置的比例估算（默认 ¥0.16 ↔ 500 ml），只用于展示，
+///   不参与结算。
 library;
+
+import 'water_estimate.dart';
 
 /// 一枚积分对应的毫元数（1000 积分 = ¥1.00）。
 const int scoreMilliPerPoint = 1;
 
-/// 水量估算的默认金额（元）。
-const double waterEstimateAmountYuan = 0.16;
+/// 水量估算的默认金额（元），保留给旧调用方。
+const double waterEstimateAmountYuan = WaterEstimate.defaultAmountYuan;
 
-/// 水量估算的默认容量（毫升）。
-const double waterEstimateVolumeMl = 500;
+/// 水量估算的默认容量（毫升），保留给旧调用方。
+const double waterEstimateVolumeMl = WaterEstimate.defaultVolumeMl;
 
 /// 一条已完成的接水账单（尚未合并积分抵扣）。
 class WaterBillEntry {
@@ -62,6 +65,10 @@ class WaterUsageRecord {
   final int totalMilli;
 
   int get waterMillilitres => waterMillilitresForMilli(totalMilli);
+
+  /// 按当前设置的比例计算估算毫升。
+  int waterMillilitresFor(WaterEstimate estimate) =>
+      estimate.waterMillilitresForMilli(totalMilli);
 }
 
 /// 一个时间范围的用水汇总。
@@ -204,10 +211,13 @@ List<WaterUsageRecord> mergeWaterUsageRecords(
 }
 
 /// 按本地时区把记录汇总为今日、本月、本年。
+///
+/// [estimate] 为当前水量估算设置；缺省保持 ¥0.16 ↔ 500 ml。
 WaterUsageSummary summarizeWaterUsage(
   List<WaterUsageRecord> records,
-  DateTime now,
-) {
+  DateTime now, {
+  WaterEstimate estimate = const WaterEstimate(),
+}) {
   var todayMilli = 0;
   var monthMilli = 0;
   var yearMilli = 0;
@@ -225,26 +235,23 @@ WaterUsageSummary summarizeWaterUsage(
   return WaterUsageSummary(
     today: WaterUsageBucket(
       totalMilli: todayMilli,
-      waterMillilitres: waterMillilitresForMilli(todayMilli),
+      waterMillilitres: estimate.waterMillilitresForMilli(todayMilli),
     ),
     month: WaterUsageBucket(
       totalMilli: monthMilli,
-      waterMillilitres: waterMillilitresForMilli(monthMilli),
+      waterMillilitres: estimate.waterMillilitresForMilli(monthMilli),
     ),
     year: WaterUsageBucket(
       totalMilli: yearMilli,
-      waterMillilitres: waterMillilitresForMilli(yearMilli),
+      waterMillilitres: estimate.waterMillilitresForMilli(yearMilli),
     ),
     recordCount: records.length,
   );
 }
 
-/// 毫元按固定比例换算为估算毫升：¥0.16 ↔ 500 ml。
-int waterMillilitresForMilli(int totalMilli) {
-  if (totalMilli <= 0) return 0;
-  // totalMilli / 1000 元 × (500 / 0.16) ml = totalMilli × 25 / 8。
-  return (totalMilli * 25) ~/ 8;
-}
+/// 毫元按默认比例（¥0.16 ↔ 500 ml）换算为估算毫升。
+int waterMillilitresForMilli(int totalMilli) =>
+    const WaterEstimate().waterMillilitresForMilli(totalMilli);
 
 /// 毫元格式化为 `¥x.xx`，按分四舍五入。
 String formatUsageYuan(int milli) {
@@ -255,14 +262,7 @@ String formatUsageYuan(int milli) {
 }
 
 /// 估算水量：不足 1 L 取整到 10 ml，达到 1 L 用 L 保留一位小数。
-String formatUsageWater(int millilitres) {
-  final safe = millilitres < 0 ? 0 : millilitres;
-  final rounded = ((safe + 5) ~/ 10) * 10;
-  if (rounded >= 1000) {
-    return '${(safe / 1000).toStringAsFixed(1)} L';
-  }
-  return '$rounded ml';
-}
+String formatUsageWater(int millilitres) => formatEstimatedWater(millilitres);
 
 /// 记录时间格式：`yyyy-MM-dd HH:mm`。
 String formatUsageDateTime(DateTime time) {

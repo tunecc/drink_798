@@ -4,11 +4,14 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:ionicons/ionicons.dart';
 
+import '../../core/models/water_estimate.dart';
 import '../../core/models/water_usage.dart';
 import 'usage_history_controller.dart';
+import '../settings/water_estimate_settings_sheet.dart';
 
 /// 页面与列表锚点：widget 测试用这些 key 定位状态与交互元素。
 const usageHistoryPageKey = Key('usageHistoryPage');
+const usageEstimateEntryKey = Key('usageEstimateEntry');
 const usageSummaryCardKey = Key('usageSummaryCard');
 const usageLoggedOutKey = Key('usageLoggedOut');
 const usageEmptyKey = Key('usageEmpty');
@@ -58,6 +61,15 @@ class _UsageHistoryPageState extends State<UsageHistoryPage> {
     super.dispose();
   }
 
+  Future<void> _openEstimateSettings() async {
+    final result = await showWaterEstimateSettingsSheet(
+      context,
+      initial: _controller.estimate.value,
+    );
+    if (result == null || !mounted) return;
+    await _controller.saveEstimate(result);
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -67,6 +79,12 @@ class _UsageHistoryPageState extends State<UsageHistoryPage> {
       appBar: AppBar(
         title: const Text('用水历史'),
         actions: [
+          IconButton(
+            key: usageEstimateEntryKey,
+            tooltip: '预估水量设置',
+            onPressed: _openEstimateSettings,
+            icon: const Icon(Ionicons.options_outline),
+          ),
           Obx(() {
             final busy =
                 _controller.isLoading.value || _controller.isRefreshing.value;
@@ -225,6 +243,8 @@ class _UsageHistoryPageState extends State<UsageHistoryPage> {
 
   Widget _buildSummaryCard(BuildContext context, WaterUsageSummary summary) {
     final theme = Theme.of(context);
+    final estimate = _controller.estimate.value;
+    final showWater = estimate.visible;
     final stacked =
         MediaQuery.textScalerOf(context).scale(14) > 17 ||
         MediaQuery.sizeOf(context).width < 340;
@@ -247,13 +267,15 @@ class _UsageHistoryPageState extends State<UsageHistoryPage> {
               fontWeight: FontWeight.w700,
             ),
           ),
-          const SizedBox(height: 2),
-          Text(
-            formatUsageWater(bucket.waterMillilitres),
-            style: theme.textTheme.bodySmall?.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
+          if (showWater) ...[
+            const SizedBox(height: 2),
+            Text(
+              formatEstimatedWater(bucket.waterMillilitres),
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
             ),
-          ),
+          ],
         ],
       );
     }
@@ -297,7 +319,11 @@ class _UsageHistoryPageState extends State<UsageHistoryPage> {
             ),
             const SizedBox(height: 4),
             Text(
-              '水量为估算值，不区分设备（按 ¥0.16 ≈ 500 ml 换算）。',
+              showWater
+                  ? '水量为估算值，不区分设备'
+                        '（按 ¥${estimate.amountText} ≈ '
+                        '${estimate.volumeText} ml 换算）。'
+                  : '预估水量已隐藏，可点右上角设置重新开启。',
               style: theme.textTheme.bodySmall?.copyWith(
                 color: theme.colorScheme.onSurfaceVariant,
               ),
@@ -366,6 +392,7 @@ class _UsageHistoryPageState extends State<UsageHistoryPage> {
 
   Widget _buildRecordTile(ThemeData theme, WaterUsageRecord record) {
     final scoreDeducted = record.scorePoints > 0;
+    final estimate = _controller.estimate.value;
 
     return Material(
       key: usageRecordKey(record.billId),
@@ -403,12 +430,13 @@ class _UsageHistoryPageState extends State<UsageHistoryPage> {
                     fontWeight: FontWeight.w600,
                   ),
                 ),
-                Text(
-                  formatUsageWater(record.waterMillilitres),
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
+                if (estimate.visible)
+                  Text(
+                    formatEstimatedWater(record.waterMillilitresFor(estimate)),
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
                   ),
-                ),
               ],
             ),
             if (scoreDeducted) ...[
