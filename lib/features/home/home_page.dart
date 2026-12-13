@@ -7,6 +7,7 @@ import 'package:ionicons/ionicons.dart';
 import 'package:modal_bottom_sheet/modal_bottom_sheet.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../core/app_info.dart';
 import '../../core/models/device_model.dart';
 import '../../core/models/water_usage.dart';
 import '../../core/services/diagnostic_log.dart';
@@ -1624,7 +1625,7 @@ class HomePage extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text('版本: 1.2.0'),
+            Text('版本: ${AppInfo.version}'),
             const SizedBox(height: 8),
             const Text('惠生活798喝水功能的第三方客户端'),
             const SizedBox(height: 4),

@@ -8,8 +8,8 @@ import 'dart:io';
 class AppInfo {
   AppInfo._();
 
-  static const String version = '1.2.0';
-  static const String build = '11';
+  static const String version = '1.2.1';
+  static const String build = '12';
 
   static String get fullVersion => '$version+$build';
 
