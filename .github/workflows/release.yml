@@ -48,6 +48,28 @@ jobs:
       - name: Install dependencies
         run: flutter pub get
 
+      - name: Configure release signing
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          for name in ANDROID_KEYSTORE_BASE64 ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_ALIAS ANDROID_KEY_PASSWORD; do
+            if [ -z "${!name}" ]; then
+              echo "Missing repository secret: $name" >&2
+              exit 1
+            fi
+          done
+          KEYSTORE_PATH="$RUNNER_TEMP/drink798-release.keystore"
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE_PATH"
+          {
+            echo "ANDROID_KEYSTORE_PATH=$KEYSTORE_PATH"
+            echo "ANDROID_KEYSTORE_PASSWORD=$ANDROID_KEYSTORE_PASSWORD"
+            echo "ANDROID_KEY_ALIAS=$ANDROID_KEY_ALIAS"
+            echo "ANDROID_KEY_PASSWORD=$ANDROID_KEY_PASSWORD"
+          } >> "$GITHUB_ENV"
+
       - name: Verify tag matches pubspec version
         run: |
           TAG="${{ steps.ref.outputs.ref }}"
@@ -61,6 +83,24 @@ jobs:
 
       - name: Build arm64 release APK
         run: flutter build apk --release --target-platform android-arm64
+
+      - name: Verify release APK signature
+        run: |
+          SDK_ROOT="${ANDROID_HOME:-$HOME/Library/Android/sdk}"
+          APKSIGNER="$(find "$SDK_ROOT/build-tools" -name apksigner -type f | sort -V | tail -1)"
+          if [ -z "$APKSIGNER" ]; then
+            echo "apksigner not found under $SDK_ROOT" >&2
+            exit 1
+          fi
+          "$APKSIGNER" verify --print-certs build/app/outputs/flutter-apk/app-release.apk
+          CERT="$("$APKSIGNER" verify --print-certs build/app/outputs/flutter-apk/app-release.apk \
+            | awk -F': ' '/Signer #1 certificate SHA-256 digest/ {print $2}' \
+            | tr 'A-F' 'a-f')"
+          EXPECTED="fe01c53aeb634375e072d64fb11a2b0f31bf3a5414bf83bc6bbc0be370a268ac"
+          if [ "$CERT" != "$EXPECTED" ]; then
+            echo "Unexpected APK signing certificate: $CERT (expected $EXPECTED)" >&2
+            exit 1
+          fi
 
       - name: Build unsigned iOS IPA
         run: bash scripts/build_android_release.sh ios
