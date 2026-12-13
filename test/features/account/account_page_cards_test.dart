@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
@@ -27,6 +29,39 @@ class _FakeAccountApi extends DrinkApiService {
     String? mainToken,
     String? appToken,
   }) async => null;
+}
+
+/// 按主 Token 返回余额，并可用 [hold] 卡住某个账号的请求以观察加载态。
+class _BalanceFakeApi extends DrinkApiService {
+  _BalanceFakeApi(this.values) : super.test();
+
+  final Map<String, AccountBalance?> values;
+  final List<String> calls = [];
+  final Map<String, Completer<AccountBalance?>> _gates = {};
+
+  void hold(String token) => _gates[token] = Completer<AccountBalance?>();
+
+  void release(String token, AccountBalance? balance) {
+    _gates.remove(token)?.complete(balance);
+  }
+
+  @override
+  Future<bool> isLoggedIn() async => true;
+
+  @override
+  Future<List<Map<String, dynamic>>> getDeviceList() async => [];
+
+  @override
+  Future<AccountBalance?> accountBalance({
+    String? mainToken,
+    String? appToken,
+  }) async {
+    final key = mainToken ?? appToken ?? '';
+    calls.add(key);
+    final gate = _gates[key];
+    if (gate != null) return gate.future;
+    return values[key];
+  }
 }
 
 const _fakeLoginSuccessKey = Key('fakeLoginSuccess');
@@ -70,6 +105,7 @@ Future<AccountController> _pumpAccountPage(
   Brightness brightness = Brightness.light,
   Size size = const Size(400, 900),
   double textScale = 1.0,
+  bool settle = true,
 }) async {
   final app = AppController(
     accountService: service,
@@ -93,7 +129,11 @@ Future<AccountController> _pumpAccountPage(
       ),
     ),
   );
-  await tester.pumpAndSettle();
+  if (settle) {
+    await tester.pumpAndSettle();
+  } else {
+    await tester.pump();
+  }
   return controller;
 }
 
@@ -519,5 +559,202 @@ void main() {
     expect(find.byKey(accountTileKey('a1')), findsOneWidget);
     expect(find.byKey(accountTileKey('a2')), findsNothing);
     expect(service.currentAccountId, 'a1');
+  });
+
+  testWidgets('each card shows its own wallet balance and score', (
+    tester,
+  ) async {
+    final store = await _storeWith([
+      _account(id: 'a1', name: 'Alice'),
+      _account(id: 'b1', name: 'Bob', status: AccountStatus.expired),
+    ], 'a1');
+    final api = _BalanceFakeApi({
+      'token-a1': const AccountBalance(walletYuan: 8.5, score: 1234),
+      'token-b1': const AccountBalance(walletYuan: 12, score: 2000),
+    });
+    final service = AccountService(store: store, apiService: api);
+    await service.initialize();
+    await _pumpAccountPage(tester, service: service);
+
+    Finder inTile(String id, String text) => find.descendant(
+      of: find.byKey(accountTileKey(id)),
+      matching: find.text(text),
+    );
+
+    expect(find.byKey(accountBalanceStripKey('a1')), findsOneWidget);
+    expect(find.byKey(accountBalanceStripKey('b1')), findsOneWidget);
+    expect(inTile('a1', '钱包余额'), findsOneWidget);
+    expect(inTile('a1', '积分'), findsOneWidget);
+    expect(inTile('a1', '¥8.50'), findsOneWidget);
+    expect(inTile('a1', '1,234'), findsOneWidget);
+    expect(inTile('a1', '≈¥1.23'), findsOneWidget);
+    expect(inTile('b1', '¥12.00'), findsOneWidget);
+    expect(inTile('b1', '2,000'), findsOneWidget);
+    expect(inTile('b1', '≈¥2.00'), findsOneWidget);
+    expect(inTile('a1', '¥12.00'), findsNothing, reason: '账号之间串用了余额');
+    expect(api.calls.toSet(), {'token-a1', 'token-b1'});
+  });
+
+  testWidgets(
+    'an account card shows a loading spinner until its balance arrives',
+    (tester) async {
+      final store = await _storeWith([
+        _account(id: 'a1', name: 'Alice'),
+      ], 'a1');
+      final api = _BalanceFakeApi({
+        'token-a1': const AccountBalance(walletYuan: 3.2, score: 500),
+      });
+      api.hold('token-a1');
+      final service = AccountService(store: store, apiService: api);
+      await service.initialize();
+
+      await _pumpAccountPage(tester, service: service, settle: false);
+      await tester.pump();
+
+      expect(find.byKey(accountBalanceLoadingKey('a1')), findsOneWidget);
+      expect(
+        tester.widget<Text>(find.byKey(accountWalletBalanceKey('a1'))).data,
+        '--',
+      );
+
+      api.release(
+        'token-a1',
+        const AccountBalance(walletYuan: 3.2, score: 500),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(accountBalanceLoadingKey('a1')), findsNothing);
+      expect(
+        tester.widget<Text>(find.byKey(accountWalletBalanceKey('a1'))).data,
+        '¥3.20',
+      );
+      expect(
+        tester.widget<Text>(find.byKey(accountScoreBalanceKey('a1'))).data,
+        '500',
+      );
+    },
+  );
+
+  testWidgets('a failed account only blanks its own metrics', (tester) async {
+    final store = await _storeWith([
+      _account(id: 'a1', name: 'Alice'),
+      _account(id: 'b1', name: 'Bob'),
+    ], 'a1');
+    final api = _BalanceFakeApi({
+      'token-a1': const AccountBalance(walletYuan: 8.5, score: 1234),
+      'token-b1': null,
+    });
+    final service = AccountService(store: store, apiService: api);
+    await service.initialize();
+    await _pumpAccountPage(tester, service: service);
+
+    expect(
+      tester.widget<Text>(find.byKey(accountWalletBalanceKey('a1'))).data,
+      '¥8.50',
+    );
+    expect(
+      tester.widget<Text>(find.byKey(accountWalletBalanceKey('b1'))).data,
+      '--',
+    );
+    expect(
+      tester.widget<Text>(find.byKey(accountScoreBalanceKey('b1'))).data,
+      '--',
+    );
+    expect(find.byKey(accountBalanceLoadingKey('b1')), findsNothing);
+  });
+
+  testWidgets('refreshBalance updates the requested card only', (
+    tester,
+  ) async {
+    final store = await _storeWith([
+      _account(id: 'a1', name: 'Alice'),
+      _account(id: 'b1', name: 'Bob'),
+    ], 'a1');
+    final api = _BalanceFakeApi({
+      'token-a1': const AccountBalance(walletYuan: 8.5, score: 1234),
+      'token-b1': const AccountBalance(walletYuan: 12, score: 2000),
+    });
+    final service = AccountService(store: store, apiService: api);
+    await service.initialize();
+    final controller = await _pumpAccountPage(tester, service: service);
+
+    api.values['token-a1'] = const AccountBalance(
+      walletYuan: 99.9,
+      score: 4321,
+    );
+    await controller.refreshBalance('a1');
+    await tester.pumpAndSettle();
+
+    expect(
+      tester.widget<Text>(find.byKey(accountWalletBalanceKey('a1'))).data,
+      '¥99.90',
+    );
+    expect(
+      tester.widget<Text>(find.byKey(accountScoreBalanceKey('a1'))).data,
+      '4,321',
+    );
+    expect(
+      tester.widget<Text>(find.byKey(accountWalletBalanceKey('b1'))).data,
+      '¥12.00',
+      reason: '刷新一个账号不应改动另一个账号',
+    );
+    expect(
+      tester.widget<Text>(find.byKey(accountScoreBalanceKey('b1'))).data,
+      '2,000',
+    );
+  });
+
+  testWidgets('compact dark cards fit long balances without overflow', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(320, 568));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+
+    final store = await _storeWith([
+      _account(id: 'a1', name: 'Alice'),
+      _account(id: 'b1', name: 'Bob'),
+    ], 'a1');
+    final api = _BalanceFakeApi({
+      'token-a1': const AccountBalance(
+        walletYuan: 123456.78,
+        score: 123456789,
+      ),
+      'token-b1': const AccountBalance(walletYuan: 0, score: 0),
+    });
+    final service = AccountService(store: store, apiService: api);
+    await service.initialize();
+    await _pumpAccountPage(
+      tester,
+      service: service,
+      brightness: Brightness.dark,
+      size: const Size(320, 568),
+      textScale: 1.3,
+    );
+
+    expect(find.byKey(accountBalanceStripKey('a1')), findsOneWidget);
+    expect(tester.takeException(), isNull, reason: '小屏大字号溢出');
+
+    final strip = tester.widget<Container>(
+      find.byKey(accountBalanceStripKey('a1')),
+    );
+    final background = (strip.decoration! as BoxDecoration).color!;
+    expect(background, HomeT.tintDark);
+    final label = tester.widget<Text>(
+      find.descendant(
+        of: find.byKey(accountBalanceStripKey('a1')),
+        matching: find.text('钱包余额'),
+      ),
+    );
+    final value = tester.widget<Text>(
+      find.byKey(accountWalletBalanceKey('a1')),
+    );
+    expect(
+      _contrast(label.style!.color!, background),
+      greaterThanOrEqualTo(4.5),
+    );
+    expect(
+      _contrast(value.style!.color!, background),
+      greaterThanOrEqualTo(4.5),
+    );
   });
 }

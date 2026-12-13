@@ -51,6 +51,9 @@ class AccountService {
 
   List<Account> get accounts => _store.accounts;
 
+  /// 与账号服务共用同一个 API 实例，避免余额查询走另一份 Token 状态。
+  DrinkApiService get apiService => _api;
+
   Account? get current => _store.currentAccount;
 
   String? get currentAccountId => _store.currentAccountId;

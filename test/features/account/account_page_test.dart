@@ -283,6 +283,8 @@ void main() {
     ], 'a1');
     await _pumpAccountPage(tester, service: service);
 
+    await tester.ensureVisible(find.byKey(accountDeleteKey('b1')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(accountDeleteKey('b1')));
     await tester.pumpAndSettle();
     await tester.tap(find.text('删除'));

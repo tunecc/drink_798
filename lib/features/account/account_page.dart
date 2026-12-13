@@ -4,6 +4,7 @@ import 'package:ionicons/ionicons.dart';
 
 import '../../core/models/account.dart';
 import '../../core/utils/account_display.dart';
+import '../../core/utils/score_money.dart';
 import '../home/home_palette.dart';
 import '../login/login_page.dart';
 import 'account_controller.dart';
@@ -32,6 +33,20 @@ Key accountCopyKey(String id) => Key('accountCopy-$id');
 Key accountRenameKey(String id) => Key('accountRename-$id');
 Key accountRecheckKey(String id) => Key('accountRecheck-$id');
 Key accountDeleteKey(String id) => Key('accountDelete-$id');
+Key accountBalanceStripKey(String id) => Key('accountBalanceStrip-$id');
+Key accountWalletBalanceKey(String id) => Key('accountWalletBalance-$id');
+Key accountScoreBalanceKey(String id) => Key('accountScoreBalance-$id');
+Key accountBalanceLoadingKey(String id) => Key('accountBalanceLoading-$id');
+
+String _formatScore(int score) {
+  final text = score.toString();
+  final buffer = StringBuffer();
+  for (var i = 0; i < text.length; i++) {
+    if (i > 0 && (text.length - i) % 3 == 0) buffer.write(',');
+    buffer.write(text[i]);
+  }
+  return buffer.toString();
+}
 
 /// 账号页卡片共用的轻阴影：浅色偏品牌蓝，深色用纯黑避免发灰。
 List<BoxShadow> _cardShadow(HomePalette p) => [
@@ -92,6 +107,7 @@ class _AccountPageState extends State<AccountPage> {
                       for (final account in accounts) ...[
                         _AccountTile(
                           account: account,
+                          balance: _controller.balances[account.id],
                           isCurrent:
                               account.id == _controller.currentAccountId,
                           onSelect: () => _controller.select(account.id),
@@ -463,6 +479,7 @@ class _TokenChannelLine extends StatelessWidget {
 class _AccountTile extends StatelessWidget {
   const _AccountTile({
     required this.account,
+    required this.balance,
     required this.isCurrent,
     required this.onSelect,
     required this.onCopy,
@@ -472,6 +489,7 @@ class _AccountTile extends StatelessWidget {
   });
 
   final Account account;
+  final AccountBalanceSnapshot? balance;
   final bool isCurrent;
   final VoidCallback onSelect;
   final VoidCallback onCopy;
@@ -521,7 +539,7 @@ class _AccountTile extends StatelessWidget {
       child: InkWell(
         onTap: isCurrent ? null : onSelect,
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(14, 14, 14, 8),
+          padding: const EdgeInsets.fromLTRB(14, 12, 14, 4),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -623,7 +641,9 @@ class _AccountTile extends StatelessWidget {
                   ),
                 ],
               ),
-              const SizedBox(height: 6),
+              const SizedBox(height: 10),
+              _buildBalanceStrip(context, p),
+              const SizedBox(height: 4),
               Row(
                 mainAxisAlignment: MainAxisAlignment.end,
                 children: [
@@ -664,6 +684,116 @@ class _AccountTile extends StatelessWidget {
             ],
           ),
         ),
+      ),
+    );
+  }
+
+  /// 账号卡片的余额与积分条。
+  ///
+  /// 两列等宽，窄屏大字号下金额用 [FittedBox] 缩小而不是溢出；积分折合
+  /// 金额与点数同一行，空间不足时由 [Wrap] 换行。加载中在条尾显示小进度，
+  /// 失败或该侧无数据统一显示 `--`。
+  Widget _buildBalanceStrip(BuildContext context, HomePalette p) {
+    final compact = HomePalette.isCompact(context);
+    final wallet = balance?.walletYuan;
+    final score = balance?.score;
+    final loading = balance?.loading ?? false;
+    final labelStyle = TextStyle(
+      fontSize: compact ? 10 : 11,
+      color: p.inkSecondary,
+    );
+    final valueStyle = TextStyle(
+      fontSize: compact ? 14 : 15,
+      fontWeight: FontWeight.w700,
+      color: p.ink,
+    );
+    final moneyStyle = TextStyle(
+      fontSize: compact ? 10 : 11,
+      color: p.inkSecondary,
+    );
+
+    Widget value(String text, {required Key key}) => FittedBox(
+      fit: BoxFit.scaleDown,
+      alignment: Alignment.centerLeft,
+      child: Text(key: key, text, maxLines: 1, style: valueStyle),
+    );
+
+    Widget metric(String label, Widget content) => Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          label,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: labelStyle,
+        ),
+        const SizedBox(height: 1),
+        content,
+      ],
+    );
+
+    final scoreMoney = score == null ? null : formatScoreMoney(score);
+
+    return Container(
+      key: accountBalanceStripKey(account.id),
+      width: double.infinity,
+      padding: EdgeInsets.symmetric(
+        horizontal: compact ? 10 : 12,
+        vertical: compact ? 7 : 8,
+      ),
+      decoration: BoxDecoration(
+        color: p.tint,
+        borderRadius: BorderRadius.circular(HomeT.radiusChip),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: metric(
+              '钱包余额',
+              value(
+                wallet == null ? '--' : '¥${wallet.toStringAsFixed(2)}',
+                key: accountWalletBalanceKey(account.id),
+              ),
+            ),
+          ),
+          Container(
+            width: 1,
+            height: compact ? 24 : 28,
+            margin: EdgeInsets.symmetric(horizontal: compact ? 8 : 12),
+            color: p.hairline,
+          ),
+          Expanded(
+            child: metric(
+              '积分',
+              Wrap(
+                spacing: 4,
+                runSpacing: 0,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  value(
+                    score == null ? '--' : _formatScore(score),
+                    key: accountScoreBalanceKey(account.id),
+                  ),
+                  if (scoreMoney != null)
+                    Text(scoreMoney, maxLines: 1, style: moneyStyle),
+                ],
+              ),
+            ),
+          ),
+          if (loading) ...[
+            const SizedBox(width: 6),
+            SizedBox(
+              key: accountBalanceLoadingKey(account.id),
+              width: 12,
+              height: 12,
+              child: CircularProgressIndicator(
+                strokeWidth: 1.6,
+                color: p.inkSecondary,
+              ),
+            ),
+          ],
+        ],
       ),
     );
   }
