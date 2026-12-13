@@ -1432,8 +1432,9 @@ class HomeController extends GetxController {
 
   /// 开始状态检查
   ///
-  /// 轮询设备状态：设备自动停水变成空闲后收起「接水中」。
-  /// 连续 4 次空闲才收起——启动瞬间设备状态可能仍是空闲。
+  /// 每秒轮询设备状态：机器端停止用水变空闲后尽快收起「接水中」。
+  /// 启动后的前 2 次轮询（约 2 秒）忽略空闲读数，避免开始请求刚成功、
+  /// 设备状态尚未切换时误收起；之后连续 2 次空闲才收起。
   /// 30 分钟上限防止异常情况下定时器长期驻留；轮询中登录过期则终止
   /// 轮询并引导重新登录，但不打断用户正在看的页面。
   void _startStatusCheck() {
@@ -1441,7 +1442,10 @@ class HomeController extends GetxController {
     final deviceId = currentDevice?.id;
     if (deviceId == null) return;
     int idleCount = 0;
-    final startedAt = DateTime.now();
+    int ticks = 0;
+    const startupGraceTicks = 2;
+    const idleConfirmations = 2;
+    const maxPollTicks = 30 * 60;
     final epoch = _sessionEpoch;
     final accountId = _sessionAccountId;
     _statusTimer = Timer.periodic(const Duration(seconds: 1), (timer) async {
@@ -1451,7 +1455,8 @@ class HomeController extends GetxController {
         if (identical(_statusTimer, timer)) _statusTimer = null;
         return;
       }
-      if (DateTime.now().difference(startedAt) > const Duration(minutes: 30)) {
+      ticks++;
+      if (ticks > maxPollTicks) {
         timer.cancel();
         if (identical(_statusTimer, timer)) _statusTimer = null;
         return;
@@ -1467,16 +1472,18 @@ class HomeController extends GetxController {
         if (!result.success || result.status == null) return;
 
         final isAvailable = result.status!.isAvailable;
-        if (isAvailable && idleCount > 3) {
-          // 设备空闲，自动结算
-          isDrinking.value = false;
-          timer.cancel();
-          if (identical(_statusTimer, timer)) _statusTimer = null;
-          // 非本人发起的会话没有会话起点，不做结算上报（见 _startSettlementReport）。
-          _startSettlementReport(deviceId);
-        } else if (isAvailable) {
+        final withinStartupGrace = ticks <= startupGraceTicks;
+        if (isAvailable && !withinStartupGrace) {
           idleCount++;
-        } else {
+          if (idleCount >= idleConfirmations) {
+            // 设备空闲，自动结算
+            isDrinking.value = false;
+            timer.cancel();
+            if (identical(_statusTimer, timer)) _statusTimer = null;
+            // 非本人发起的会话没有会话起点，不做结算上报（见 _startSettlementReport）。
+            _startSettlementReport(deviceId);
+          }
+        } else if (!isAvailable) {
           idleCount = 0;
         }
       } catch (_) {

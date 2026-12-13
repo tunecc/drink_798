@@ -2661,9 +2661,130 @@ void main() {
 
       expect(api.startCalls, 0, reason: '设备使用中不该再发开始请求');
       expect(controller.isDrinking.value, isTrue, reason: '使用中应同步为可结算态');
-      await tester.pump(const Duration(seconds: 6));
-      expect(controller.isDrinking.value, isFalse, reason: '空闲轮询应收起接水态');
+      await tester.pump(const Duration(seconds: 3));
+      expect(controller.isDrinking.value, isTrue, reason: '保护期与首次空闲不提前收起');
+      await tester.pump(const Duration(seconds: 1));
+      expect(controller.isDrinking.value, isFalse, reason: '接管会话同样快速收起');
       await dismissSnack(tester);
+    });
+
+    testWidgets('stopping on the machine clears drinking after two idle polls', (
+      tester,
+    ) async {
+      const running = DeviceStatus(deviceStatus: 1, geneStatus: 1);
+      const idle = DeviceStatus(deviceStatus: 1, geneStatus: 99);
+      final api = await pumpHomePage(
+        tester,
+        api: FakeHomeApiService(
+          // 预检空闲 → 开始成功；随后前两次轮询仍在运行，
+          // 机器端停止后连续两次空闲应收起接水态。
+          statusQueue: [idle, running, running, idle, idle],
+        ),
+      );
+      final controller = Get.find<HomeController>();
+
+      await tester.tap(find.byKey(primaryActionKey));
+      await tester.pump();
+      await tester.pump();
+      expect(controller.isDrinking.value, isTrue);
+
+      final callsAfterStart = api.statusCalls;
+      await tester.pump(const Duration(seconds: 1));
+      expect(api.statusCalls, greaterThan(callsAfterStart), reason: '每秒检测');
+
+      await tester.pump(const Duration(seconds: 2));
+      expect(
+        controller.isDrinking.value,
+        isTrue,
+        reason: '只累计到 1 次空闲，不能提前收起',
+      );
+
+      await tester.pump(const Duration(seconds: 1));
+      expect(
+        controller.isDrinking.value,
+        isFalse,
+        reason: '连续 2 次空闲应在约 2 秒内收起',
+      );
+      expect(find.text('准备就绪'), findsOneWidget);
+
+      // 结算上报窗口约 15 秒，泵过它避免测试结束时 Timer 仍挂起。
+      await tester.pump(const Duration(seconds: 16));
+      await dismissSnack(tester);
+      controller.onClose();
+      await tester.pump();
+    });
+
+    testWidgets('startup idle readings do not clear a fresh session', (
+      tester,
+    ) async {
+      const running = DeviceStatus(deviceStatus: 1, geneStatus: 1);
+      const idle = DeviceStatus(deviceStatus: 1, geneStatus: 99);
+      await pumpHomePage(
+        tester,
+        api: FakeHomeApiService(
+          // 预检空闲；启动后前两次轮询仍读空闲，属于启动保护期。
+          statusQueue: [idle, idle, idle, running, running],
+        ),
+      );
+      final controller = Get.find<HomeController>();
+
+      await tester.tap(find.byKey(primaryActionKey));
+      await tester.pump();
+      await tester.pump();
+
+      await tester.pump(const Duration(seconds: 2));
+      expect(
+        controller.isDrinking.value,
+        isTrue,
+        reason: '启动保护期内的空闲读数不收起接水态',
+      );
+      await tester.pump(const Duration(seconds: 2));
+      expect(controller.isDrinking.value, isTrue, reason: '设备仍在运行');
+      controller.onClose();
+      await tester.pump();
+    });
+
+    testWidgets('a failing poll keeps the session and retries next second', (
+      tester,
+    ) async {
+      final api = await pumpHomePage(
+        tester,
+        api: FakeHomeApiService(
+          pollStatusFailure: const DeviceStatusResult(success: false, code: -1),
+        ),
+      );
+      final controller = Get.find<HomeController>();
+
+      await tester.tap(find.byKey(primaryActionKey));
+      await tester.pump();
+      await tester.pump();
+      expect(controller.isDrinking.value, isTrue);
+
+      await tester.pump(const Duration(seconds: 4));
+      expect(controller.isDrinking.value, isTrue, reason: '轮询失败不收起接水态');
+      expect(api.statusCalls, greaterThan(1), reason: '下一秒继续检测');
+      controller.onClose();
+      await tester.pump();
+    });
+
+    testWidgets('drinking polling stops after 30 minutes', (tester) async {
+      final api = await pumpHomePage(
+        tester,
+        api: FakeHomeApiService(deviceAvailable: false),
+      );
+      final controller = Get.find<HomeController>();
+
+      await tester.tap(find.byKey(primaryActionKey));
+      await tester.pump();
+      await tester.pump();
+
+      await tester.pump(const Duration(minutes: 31));
+      final callsAtCap = api.statusCalls;
+      expect(controller.isDrinking.value, isTrue);
+      await tester.pump(const Duration(seconds: 5));
+      expect(api.statusCalls, callsAtCap, reason: '30 分钟后停止轮询');
+      controller.onClose();
+      await tester.pump();
     });
 
     testWidgets('double-tapping start only fires one round of requests', (
@@ -2685,7 +2806,7 @@ void main() {
       api.releaseStatus();
       await tester.pump();
       expect(api.startCalls, lessThanOrEqualTo(2));
-      // 释放后轮询看到的一直是可用状态，~5s 自动结算并启动结算上报；
+      // 释放后轮询看到的一直是可用状态，~4s 自动结算并启动结算上报；
       // 上报窗口 ~15s 自行关闭，泵过它避免测试结束时 Timer 仍挂起。
       await tester.pump(const Duration(seconds: 16));
       await dismissSnack(tester);
@@ -2992,11 +3113,12 @@ void main() {
       final api = await pumpHomePage(
         tester,
         api: FakeHomeApiService(
-          // 会话一：预检可用 + 5 次空闲轮询后自动结算；会话二：预检遇到
-          // 忙碌（接管他人会话，不发开始请求）+ 5 次空闲轮询后自动结算。
+          // 会话一：预检可用 + 2 次启动保护 + 2 次空闲确认后自动结算；
+          // 会话二：预检遇到忙碌（接管他人会话，不发开始请求）+
+          // 2 次启动保护 + 2 次空闲确认后收起。
           statusQueue: [
-            available, available, available, available, available, available,
-            busy, available, available, available, available, available,
+            available, available, available, available, available,
+            busy, available, available, available, available,
           ],
           billListPages: [
             [settledBill],
