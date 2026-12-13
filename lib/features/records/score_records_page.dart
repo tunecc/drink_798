@@ -30,6 +30,8 @@ Key recordsBillRowKey(String accountId, String billId) =>
     Key('scoreRecordsBill-$accountId-$billId');
 Key recordsAccountRetryKey(String accountId) =>
     Key('scoreRecordsAccountRetry-$accountId');
+Key recordsCollapsedScoreKey(String accountId) =>
+    Key('scoreRecordsCollapsedScore-$accountId');
 Key recordsBillsRetryKey(String accountId) =>
     Key('scoreRecordsBillsRetry-$accountId');
 Key recordsLoadMoreKey(String accountId) =>
@@ -271,6 +273,11 @@ class _AccountRecordsCardState extends State<_AccountRecordsCard> {
                     overflow: TextOverflow.ellipsis,
                   ),
                 ),
+                if (_collapsed) ...[
+                  const SizedBox(width: 8),
+                  _buildCollapsedScore(theme),
+                  const SizedBox(width: 4),
+                ],
                 if (_state.loggedOut)
                   _StatusChip(
                     label: '登录失效',
@@ -329,6 +336,46 @@ class _AccountRecordsCardState extends State<_AccountRecordsCard> {
             ],
           ],
         ),
+      ),
+    );
+  }
+
+  /// 折叠态在标题行右侧保留当前账号的可用积分，省去展开才能比较的步骤。
+  Widget _buildCollapsedScore(ThemeData theme) {
+    final overview = _state.overview;
+    final muted = theme.textTheme.bodySmall?.copyWith(
+      color: theme.colorScheme.onSurfaceVariant,
+    );
+    final Widget content;
+    if (overview != null) {
+      content = Row(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.baseline,
+        textBaseline: TextBaseline.alphabetic,
+        children: [
+          Text('可用积分', style: muted),
+          const SizedBox(width: 6),
+          Text(
+            '${overview.validScore}',
+            style: theme.textTheme.titleSmall?.copyWith(
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ],
+      );
+    } else if (_state.overviewLoading) {
+      content = Text('积分加载中…', style: muted);
+    } else {
+      // 失败、未登录或缺少可用登录信息时不能把未知积分显示成 0。
+      content = Text('积分不可用', style: muted);
+    }
+    return ConstrainedBox(
+      key: recordsCollapsedScoreKey(_accountId),
+      constraints: const BoxConstraints(maxWidth: 140),
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        alignment: Alignment.centerRight,
+        child: content,
       ),
     );
   }

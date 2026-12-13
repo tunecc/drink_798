@@ -1,8 +1,11 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
 import 'package:ionicons/ionicons.dart';
 
+import 'package:drink_water_app/core/services/drink_api_service.dart';
 import 'package:drink_water_app/core/theme/app_theme.dart';
 import 'package:drink_water_app/features/records/score_records_controller.dart';
 import 'package:drink_water_app/features/records/score_records_page.dart';
@@ -25,6 +28,7 @@ void main() {
     Brightness brightness = Brightness.light,
     double textScale = 1.0,
     FakeRecordsApiService? api,
+    bool settle = true,
   }) async {
     final service = api ?? FakeRecordsApiService(
       overviews: {
@@ -97,7 +101,11 @@ void main() {
         ),
       ),
     );
-    await tester.pumpAndSettle();
+    if (settle) {
+      await tester.pumpAndSettle();
+    } else {
+      await tester.pump();
+    }
     return controller;
   }
 
@@ -166,8 +174,11 @@ void main() {
     expect(find.byKey(recordsScoreTabKey('a')), findsNothing);
     expect(
       find.descendant(of: cardA, matching: find.text('2380')),
-      findsNothing,
+      findsOneWidget,
+      reason: '折叠后标题行仍显示可用积分',
     );
+    expect(find.byKey(recordsCollapsedScoreKey('a')), findsOneWidget);
+    expect(find.byKey(recordsCollapsedScoreKey('b')), findsNothing);
     expect(find.byKey(recordsScoreTabKey('b')), findsOneWidget);
     expect(
       find.descendant(of: cardB, matching: find.text('100')),
@@ -179,6 +190,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byKey(recordsScoreTabKey('a')), findsOneWidget);
+    expect(find.byKey(recordsCollapsedScoreKey('a')), findsNothing);
     expect(
       find.descendant(of: cardA, matching: find.text('2380')),
       findsWidgets,
@@ -195,6 +207,153 @@ void main() {
     );
     expect(api.billCalls, billCalls, reason: '折叠与恢复不重新加载账单');
     expect(api.overviewCalls, overviewCalls);
+  });
+
+  testWidgets('collapsed cards keep each account available score', (
+    tester,
+  ) async {
+    final api = FakeRecordsApiService(
+      overviews: {
+        'main-a': {
+          'accScoreRsp': {'validScore': 2380, 'totalScore': 66595},
+        },
+        'main-b': {
+          'accScoreRsp': {'validScore': 100},
+        },
+      },
+    );
+    await pumpPage(tester, api: api);
+
+    await tester.tap(find.byKey(recordsAccountToggleKey('a')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(recordsAccountToggleKey('b')));
+    await tester.pumpAndSettle();
+
+    final summaryA = find.byKey(recordsCollapsedScoreKey('a'));
+    final summaryB = find.byKey(recordsCollapsedScoreKey('b'));
+    expect(summaryA, findsOneWidget);
+    expect(summaryB, findsOneWidget);
+    expect(
+      find.descendant(of: summaryA, matching: find.text('可用积分')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: summaryA, matching: find.text('2380')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: summaryB, matching: find.text('100')),
+      findsOneWidget,
+    );
+    expect(find.text('已获取 2/2 个账号 · 可用积分合计 2480'), findsOneWidget);
+    expect(find.text('累计积分'), findsNothing, reason: '折叠后不展示完整概览');
+
+    final overviewCalls = Map<String, int>.from(api.overviewCalls);
+    await tester.tap(find.byKey(recordsAccountToggleKey('a')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(recordsCollapsedScoreKey('a')), findsNothing);
+    expect(find.text('累计积分'), findsOneWidget);
+
+    await tester.tap(find.byKey(recordsAccountToggleKey('a')));
+    await tester.pumpAndSettle();
+    expect(
+      find.descendant(of: summaryA, matching: find.text('2380')),
+      findsOneWidget,
+    );
+    expect(api.overviewCalls, overviewCalls, reason: '折叠与展开不重新请求积分');
+  });
+
+  testWidgets('collapsed score shows loading then the loaded value', (
+    tester,
+  ) async {
+    final gate = Completer<ApiDataResult>();
+    final api = FakeRecordsApiService(
+      overviews: {
+        'main-b': {
+          'accScoreRsp': {'validScore': 100},
+        },
+      },
+    );
+    api.overviewGate = gate;
+    api.overviewGateToken = 'main-a';
+    await pumpPage(tester, api: api, settle: false);
+    await tester.pump();
+
+    await tester.tap(find.byKey(recordsAccountToggleKey('a')));
+    await tester.pump();
+
+    final summaryA = find.byKey(recordsCollapsedScoreKey('a'));
+    expect(
+      find.descendant(of: summaryA, matching: find.text('积分加载中…')),
+      findsOneWidget,
+    );
+
+    gate.complete(
+      const ApiDataResult(
+        success: true,
+        code: 0,
+        data: {
+          'accScoreRsp': {'validScore': 2380},
+        },
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(
+      find.descendant(of: summaryA, matching: find.text('2380')),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('collapsed score explains unavailable instead of zero', (
+    tester,
+  ) async {
+    final api = FakeRecordsApiService(
+      overviews: {
+        'main-b': {
+          'accScoreRsp': {'validScore': 100},
+        },
+      },
+      overviewFailureFor: {'main-a'},
+    );
+    await pumpPage(tester, api: api);
+
+    await tester.tap(find.byKey(recordsAccountToggleKey('a')));
+    await tester.pumpAndSettle();
+
+    final summaryA = find.byKey(recordsCollapsedScoreKey('a'));
+    expect(summaryA, findsOneWidget);
+    expect(
+      find.descendant(of: summaryA, matching: find.text('积分不可用')),
+      findsOneWidget,
+    );
+    expect(find.text('0'), findsNothing, reason: '不可用不能显示成 0 积分');
+    expect(find.text('登录失效'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('collapsed score fits a 320 wide screen at textScale 1.3', (
+    tester,
+  ) async {
+    await pumpPage(
+      tester,
+      size: const Size(320, 568),
+      textScale: 1.3,
+    );
+
+    await tester.tap(find.byKey(recordsAccountToggleKey('a')));
+    await tester.pumpAndSettle();
+
+    final summaryA = find.byKey(recordsCollapsedScoreKey('a'));
+    final toggleA = find.byKey(recordsAccountToggleKey('a'));
+    expect(summaryA, findsOneWidget);
+    expect(toggleA, findsOneWidget);
+    expect(
+      tester.getRect(summaryA).right,
+      lessThanOrEqualTo(tester.getRect(toggleA).left),
+      reason: '积分摘要不能压住收起/展开按钮',
+    );
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('bills tab shows records, stats and payment breakdown', (
