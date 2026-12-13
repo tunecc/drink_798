@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
+import '../../core/models/account.dart';
 import '../../core/services/account_service.dart';
 import '../../core/services/drink_api_service.dart';
 import '../home/home_page.dart';
@@ -38,11 +39,13 @@ class LoginController extends GetxController {
   final RxBool isSendingSms = false.obs;
   final RxBool isSmsSent = false.obs;
   final RxBool isTokenLogin = false.obs;
+  final Rx<TokenPlatform> loginPlatform = TokenPlatform.app.obs;
   final Rx<Uint8List?> captchaImage = Rx<Uint8List?>(null);
 
   // 随机参数
   String _doubleRandom = "";
   String _timestamp = "";
+  int _captchaRequest = 0;
 
   @override
   void onInit() {
@@ -61,16 +64,22 @@ class LoginController extends GetxController {
 
   /// 刷新图形验证码
   Future<void> refreshCaptcha() async {
+    final request = ++_captchaRequest;
     try {
       _doubleRandom = Random().nextDouble().toString();
       _timestamp = DateTime.now().millisecondsSinceEpoch.toString();
-      
+
       final data = await _apiService.getCaptcha(
         doubleRandom: _doubleRandom,
         timestamp: _timestamp,
+        platform: loginPlatform.value,
       );
+      // 平台切换或连续刷新时，只采用最后一次请求的结果，避免旧图片
+      // 与当前平台的验证码 key 对不上。
+      if (request != _captchaRequest) return;
       captchaImage.value = data;
     } catch (e) {
+      if (request != _captchaRequest) return;
       Get.snackbar(
         '错误',
         '获取验证码失败，请点击重试',
@@ -79,6 +88,17 @@ class LoginController extends GetxController {
         colorText: Colors.white,
       );
     }
+  }
+
+  /// 切换“设备登录 / 积分登录”。旧平台的短信验证码不能复用，因此重置
+  /// 已发送状态并刷新图形验证码。
+  void selectPlatform(TokenPlatform platform) {
+    if (loginPlatform.value == platform) return;
+    loginPlatform.value = platform;
+    isSmsSent.value = false;
+    smsCodeController.clear();
+    captchaController.clear();
+    refreshCaptcha();
   }
 
   /// 发送短信验证码
@@ -93,12 +113,16 @@ class LoginController extends GetxController {
     }
 
     isSendingSms.value = true;
+    final platform = loginPlatform.value;
     try {
       final result = await _apiService.sendSmsCode(
         doubleRandom: _doubleRandom,
         captcha: captchaController.text,
         phone: phoneController.text,
+        platform: platform,
       );
+      // 请求期间切换平台时，这一次验证码属于旧平台，不能推进流程。
+      if (loginPlatform.value != platform) return;
 
       if (result.success) {
         isSmsSent.value = true;
@@ -146,9 +170,11 @@ class LoginController extends GetxController {
 
     isLoading.value = true;
     try {
+      final platform = loginPlatform.value;
       final result = await _apiService.login(
         phone: phoneController.text,
         smsCode: smsCodeController.text,
+        platform: platform,
       );
 
       if (result.success) {
@@ -156,14 +182,24 @@ class LoginController extends GetxController {
         // 仓库，否则下次启动会用仓库里的旧 current 覆盖 legacy token。
         final adopted = await accountService.adoptActiveSession(
           phone: phoneController.text,
+          platform: platform,
         );
         if (adopted) {
+          final account = accountService.current;
+          final missing = platform == TokenPlatform.app
+              ? (account == null || account.token.isEmpty)
+              : (account == null || account.appToken.isEmpty);
           Get.snackbar(
             '成功',
-            '登录成功！',
+            missing
+                ? (platform == TokenPlatform.app
+                      ? '设备登录成功！接水消费、钱包与充值已可用；查看积分请再完成积分登录'
+                      : '积分登录成功！积分记录已可用；接水消费与充值请再完成设备登录')
+                : '登录成功！主 Token 与设备 Token 均已就绪',
             snackPosition: SnackPosition.BOTTOM,
             backgroundColor: Colors.green,
             colorText: Colors.white,
+            duration: Duration(seconds: missing ? 6 : 3),
           );
         } else {
           Get.snackbar(

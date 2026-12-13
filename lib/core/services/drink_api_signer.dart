@@ -104,14 +104,22 @@ class DrinkApiSigner {
   }
 
   /// 登录签名固定串：官方登录请求追加的协议常量。
-  static const String LOGIN_SALT = 'aB3dF6hJ9kL2nP5rT8wY1eG4iM7oQ0v';
+  static const String loginSalt = 'aB3dF6hJ9kL2nP5rT8wY1eG4iM7oQ0v';
+
+  /// 积分登录（ApplicationType=1,5）使用的签名固定串。
+  ///
+  /// 与设备登录的 [loginSalt] 不同；来自 qlife-798 已验证的 1,5 登录请求。
+  static const String pointsLoginSalt = 'K9xP2QnR5T8wY3fA7cE1gJ4mL6oU0sZ';
 
   /// 登录签名，用于 `acc/login`。
   ///
-  /// 序列化参数后追加 [LOGIN_SALT]，按官方编码规则编码再取 MD5。
+  /// 序列化参数后追加 [salt]，按官方编码规则编码再取 MD5。
   /// 对 `authCode`/`un` 这类数字参数，编码步骤不改变输入，但保留以对齐官方流程。
-  static String loginSign(Map<String, dynamic> params) {
-    return md5Hex(objcEncode('${serialize(params)}$LOGIN_SALT'));
+  static String loginSign(
+    Map<String, dynamic> params, {
+    String salt = loginSalt,
+  }) {
+    return md5Hex(objcEncode('${serialize(params)}$salt'));
   }
 
   /// 长签名。当前没有生产调用（设备请求不附加签名），保留以保持与官方算法的可比性。

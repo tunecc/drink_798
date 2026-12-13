@@ -152,4 +152,69 @@ void main() {
       expect(adapter.captured?.headers['Authorization'], isNot('session-token'));
     });
   });
+
+  group('DrinkApiService.detectTokenPlatform', () {
+    test('detects a main token from stype 5', () async {
+      final adapter = _ProbeAdapter(
+        '{"code":0,"data":{"missions":[{"stype":[5]},{"stype":[5]}]}}',
+      );
+      final api = DrinkApiService()..setHttpClientAdapter(adapter);
+
+      expect(
+        await api.detectTokenPlatform('main-token'),
+        TokenPlatform.main,
+      );
+      expect(
+        adapter.captured?.path,
+        contains('/acc/score/mission-lst'),
+      );
+      expect(adapter.captured?.headers['Authorization'], 'main-token');
+    });
+
+    test('detects an app token from stype 1', () async {
+      final api = DrinkApiService()
+        ..setHttpClientAdapter(
+          _ProbeAdapter(
+            '{"code":0,"data":{"missions":[{"stype":[1]},{"stype":[1]}]}}',
+          ),
+        );
+
+      expect(
+        await api.detectTokenPlatform('app-token'),
+        TokenPlatform.app,
+      );
+    });
+
+    test('returns unknown when the stype intersection conflicts', () async {
+      final api = DrinkApiService()
+        ..setHttpClientAdapter(
+          _ProbeAdapter(
+            '{"code":0,"data":{"missions":[{"stype":[1]},{"stype":[5]}]}}',
+          ),
+        );
+
+      expect(
+        await api.detectTokenPlatform('mixed-token'),
+        TokenPlatform.unknown,
+      );
+    });
+
+    test('returns unknown for rejected or unreachable responses', () async {
+      final rejected = DrinkApiService()
+        ..setHttpClientAdapter(
+          _ProbeAdapter('{"code":-99,"msg":"登录已过期"}'),
+        );
+      expect(
+        await rejected.detectTokenPlatform('expired-token'),
+        TokenPlatform.unknown,
+      );
+
+      final offline = DrinkApiService()
+        ..setHttpClientAdapter(_ProbeThrowingAdapter());
+      expect(
+        await offline.detectTokenPlatform('any-token'),
+        TokenPlatform.unknown,
+      );
+    });
+  });
 }

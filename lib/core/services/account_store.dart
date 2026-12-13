@@ -198,6 +198,30 @@ class AccountStore {
     });
   }
 
+  Future<bool> updateTokens(
+    String id, {
+    String? token,
+    String? appToken,
+  }) {
+    return _enqueue(() async {
+      final index = _accounts.indexWhere((account) => account.id == id);
+      if (index < 0) return false;
+      final current = _accounts[index];
+      final next = List<Account>.from(_accounts);
+      next[index] = current.copyWith(
+        // Empty strings clear a slot; null keeps the existing value.
+        token: token,
+        appToken: appToken,
+        updatedAt: DateTime.now(),
+      );
+      final prefs = await SharedPreferences.getInstance();
+      if (!await _persist(next, _currentAccountId)) return false;
+      _accounts = next;
+      await _mirrorCurrent(prefs);
+      return true;
+    });
+  }
+
   Future<bool> updateProfile(
     String id, {
     String? uid,
@@ -261,11 +285,13 @@ class AccountStore {
       if (token is! String || token.trim().isEmpty) return;
 
       final now = DateTime.now();
+      final isApp = decoded['isApp'] == true;
       final account = Account(
         id: newAccountId(),
         uid: _string(decoded['uid']),
         eid: _string(decoded['eid']),
-        token: token,
+        token: isApp ? '' : token,
+        appToken: isApp ? token : '',
         createdAt: now,
         updatedAt: now,
       );
@@ -337,12 +363,14 @@ class AccountStore {
       await prefs.remove(legacyTokenKey);
       return;
     }
+    final useApp = current.token.isEmpty && current.appToken.isNotEmpty;
     await prefs.setString(
       legacyTokenKey,
       jsonEncode({
         'uid': current.uid,
         'eid': current.eid,
-        'token': current.token,
+        'token': useApp ? current.appToken : current.token,
+        'isApp': useApp,
       }),
     );
     await prefs.setBool(legacyLoginKey, true);

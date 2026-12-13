@@ -28,6 +28,21 @@ void main() {
       expect(candidate.appToken, 'app-token');
     });
 
+    test('ignores a # header line before a qlife data line', () {
+      final parsed = TokenImportParser.parse(
+        '# 13800138000#你的主token#你的appToken\n'
+        '13900000000#main-token#app-token',
+      );
+
+      expect(parsed.errors, isEmpty);
+      expect(parsed.candidates, hasLength(1));
+      final candidate = parsed.candidates.single;
+      expect(candidate.lineNumber, 2);
+      expect(candidate.phone, '13900000000');
+      expect(candidate.mainToken, 'main-token');
+      expect(candidate.appToken, 'app-token');
+    });
+
     test('treats an empty third segment as no app token', () {
       final parsed = TokenImportParser.parse('13800138000#main-token#');
 

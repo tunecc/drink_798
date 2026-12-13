@@ -80,7 +80,7 @@ void main() {
       expect(resolved.accounts.single.token, 'new-token');
       expect(resolved.accounts.single.name, 'New');
       expect(resolved.currentId, 'a1');
-      expect(resolved.notices.join(' '), contains('merged'));
+      expect(resolved.notices.join(' '), contains('已合并'));
     });
 
     test('matches by phone when the stored account has no uid', () {
@@ -221,7 +221,7 @@ void main() {
 
       expect(resolved.savedCount, 0);
       expect(resolved.accounts, hasLength(1));
-      expect(resolved.notices.join(' '), contains('already'));
+      expect(resolved.notices.join(' '), contains('已存在'));
     });
 
     test('drops an invalid app token from a valid main-token line', () {
@@ -250,7 +250,7 @@ void main() {
       expect(resolved.accounts, hasLength(1));
       expect(resolved.accounts.single.token, 'main-token');
       expect(resolved.accounts.single.appToken, isEmpty);
-      expect(resolved.notices.join(' '), contains('app token'));
+      expect(resolved.notices.join(' '), contains('设备 Token'));
     });
 
     test('keeps an app token that belongs to the same uid', () {
@@ -280,8 +280,148 @@ void main() {
       );
 
       expect(resolved.accounts.single.appToken, 'app-token');
-      expect(resolved.notices.join(' '), isNot(contains('another account')));
+      expect(resolved.notices.join(' '), isNot(contains('不属于同一账号')));
     });
+
+    test('reorders swapped tokens by detected platform', () {
+      final candidate = _candidate(
+        mainToken: 'device-token',
+        appToken: 'points-token',
+      );
+
+      final resolved = TokenImportResolver.resolve(
+        parsed: _parsed([candidate]),
+        existing: const [],
+        probed: [
+          ProbedToken(
+            candidate: candidate,
+            main: const TokenProbeResult.valid(
+              uid: 'u1',
+              platform: TokenPlatform.app,
+            ),
+            app: const TokenProbeResult.valid(
+              uid: 'u1',
+              platform: TokenPlatform.main,
+            ),
+          ),
+        ],
+        currentId: null,
+        now: DateTime.utc(2026, 2, 1),
+      );
+
+      expect(resolved.accounts.single.token, 'points-token');
+      expect(resolved.accounts.single.appToken, 'device-token');
+      expect(resolved.notices.join(' '), contains('自动调整'));
+    });
+
+    test('places a single detected app token in appToken', () {
+      final candidate = _candidate(mainToken: 'device-token');
+
+      final resolved = TokenImportResolver.resolve(
+        parsed: _parsed([candidate]),
+        existing: const [],
+        probed: [
+          ProbedToken(
+            candidate: candidate,
+            main: const TokenProbeResult.valid(
+              uid: 'u1',
+              platform: TokenPlatform.app,
+            ),
+          ),
+        ],
+        currentId: null,
+        now: DateTime.utc(2026, 2, 1),
+      );
+
+      expect(resolved.accounts.single.token, isEmpty);
+      expect(resolved.accounts.single.appToken, 'device-token');
+    });
+
+    test('keeps the entered slot for an undetected single token with a notice', () {
+      final candidate = _candidate(mainToken: 'unknown-token');
+
+      final resolved = TokenImportResolver.resolve(
+        parsed: _parsed([candidate]),
+        existing: const [],
+        probed: [
+          ProbedToken(
+            candidate: candidate,
+            main: const TokenProbeResult.valid(uid: 'u1'),
+          ),
+        ],
+        currentId: null,
+        now: DateTime.utc(2026, 2, 1),
+      );
+
+      expect(resolved.accounts.single.token, 'unknown-token');
+      expect(resolved.notices.join(' '), contains('无法确认'));
+    });
+
+    test('saves the valid app token when the main token is invalid', () {
+      final candidate = _candidate(
+        mainToken: 'bad-main-token',
+        appToken: 'app-token',
+      );
+
+      final resolved = TokenImportResolver.resolve(
+        parsed: _parsed([candidate]),
+        existing: const [],
+        probed: [
+          ProbedToken(
+            candidate: candidate,
+            main: const TokenProbeResult.failure(
+              TokenProbeFailure.rejected,
+              message: 'main rejected',
+            ),
+            app: const TokenProbeResult.valid(
+              uid: 'u1',
+              platform: TokenPlatform.app,
+            ),
+          ),
+        ],
+        currentId: null,
+        now: DateTime.utc(2026, 2, 1),
+      );
+
+      expect(resolved.savedCount, 1);
+      expect(resolved.accounts.single.token, isEmpty);
+      expect(resolved.accounts.single.appToken, 'app-token');
+      expect(resolved.notices.join(' '), contains('主 Token'));
+    });
+
+    test('rejects a line whose tokens are stored in different accounts', () {
+      final first = _account(id: 'a1', uid: 'u1', token: 'main-token');
+      final second = _account(id: 'b1', uid: 'u2', appToken: 'app-token');
+      final candidate = _candidate(
+        mainToken: 'main-token',
+        appToken: 'app-token',
+      );
+
+      final resolved = TokenImportResolver.resolve(
+        parsed: _parsed([candidate]),
+        existing: [first, second],
+        probed: [
+          ProbedToken(
+            candidate: candidate,
+            main: const TokenProbeResult.valid(
+              uid: 'u1',
+              platform: TokenPlatform.main,
+            ),
+            app: const TokenProbeResult.valid(
+              uid: 'u2',
+              platform: TokenPlatform.app,
+            ),
+          ),
+        ],
+        currentId: 'a1',
+        now: DateTime.utc(2026, 2, 1),
+      );
+
+      expect(resolved.savedCount, 0);
+      expect(resolved.accounts, hasLength(2));
+      expect(resolved.errors.join(' '), contains('不属于同一账号'));
+    });
+
 
     test('matches app token by phone when uid is absent', () {
       final candidate = _candidate(
@@ -306,7 +446,7 @@ void main() {
       expect(resolved.accounts.single.appToken, 'app-token');
     });
 
-    test('drops an app token that resolves to another account', () {
+    test('rejects a line whose tokens resolve to another account', () {
       final candidate = _candidate(
         mainToken: 'main-token',
         appToken: 'other-app-token',
@@ -326,11 +466,12 @@ void main() {
         now: DateTime.utc(2026, 2, 1),
       );
 
-      expect(resolved.accounts.single.appToken, isEmpty);
-      expect(resolved.notices.join(' '), contains('another account'));
+      expect(resolved.accounts, isEmpty);
+      expect(resolved.savedCount, 0);
+      expect(resolved.errors.join(' '), contains('不属于同一账号'));
     });
 
-    test('drops an app token when identity cannot be verified', () {
+    test('keeps one token when both tokens cannot be verified as one account', () {
       final candidate = _candidate(
         mainToken: 'main-token',
         appToken: 'unverifiable-app-token',
@@ -350,8 +491,9 @@ void main() {
         now: DateTime.utc(2026, 2, 1),
       );
 
+      expect(resolved.accounts.single.token, 'main-token');
       expect(resolved.accounts.single.appToken, isEmpty);
-      expect(resolved.notices.join(' '), contains('another account'));
+      expect(resolved.notices.join(' '), contains('无法确认两个'));
     });
 
     test('excludes a line whose main probe is invalid and reports its message', () {

@@ -81,6 +81,44 @@ void main() {
     expect(api.billCalls['app-b'], 1);
   });
 
+  test('falls back to appToken for scores when the main token is missing', () async {
+    final api = FakeRecordsApiService(
+      overviews: {
+        'app-a': {
+          'accScoreRsp': {'validScore': 88},
+        },
+      },
+      scoreLogs: {
+        'app-a': [
+          {
+            'id': 'log-a',
+            'type': 107,
+            'ctime': now.millisecondsSinceEpoch ~/ 1000,
+            'data': {'spend': 100, 'sn': 'bill-a1'},
+          },
+        ],
+      },
+      billPages: {
+        'app-a': {
+          0: [recordsBill(id: 'bill-a1', at: DateTime(2026, 12, 13, 9))],
+        },
+      },
+    );
+    final accountService = FakeRecordsAccountService(
+      accounts: [recordsAccount(id: 'a', token: '', appToken: 'app-a')],
+    );
+
+    final controller = controllerFor(api, accountService);
+    await controller.load();
+
+    final state = controller.states.single;
+    expect(state.overview?.validScore, 88);
+    expect(state.logs.single.points, -100);
+    expect(state.bills.single.billId, 'bill-a1');
+    expect(api.overviewCalls['app-a'], 1);
+    expect(api.billCalls['app-a'], 1);
+  });
+
   test('no local accounts sends no requests', () async {
     final api = FakeRecordsApiService();
     final controller = controllerFor(

@@ -12,6 +12,9 @@ class TokenImportParser {
     for (var index = 0; index < lines.length; index++) {
       final line = lines[index].trim();
       if (line.isEmpty) continue;
+      // Exported credential blocks often carry a header such as
+      // `# 13800138000#主token#appToken`; it is documentation, not data.
+      if (line.startsWith('#')) continue;
 
       final parts = line.split('#').map((part) => part.trim()).toList();
       if (parts.length == 1) {

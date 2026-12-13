@@ -409,8 +409,8 @@ void main() {
     final masked = tester
         .widget<Text>(
           find.descendant(
-            of: find.byKey(accountTileKey('a1')),
-            matching: find.text('****'),
+            of: find.byKey(accountMainTokenKey('a1')),
+            matching: find.byType(Text),
           ),
         )
         .style!

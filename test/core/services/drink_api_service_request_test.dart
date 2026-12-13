@@ -2,6 +2,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'package:drink_water_app/core/models/account.dart';
 import 'package:drink_water_app/core/services/drink_api_service.dart';
 import 'package:drink_water_app/core/services/drink_api_signer.dart';
 
@@ -283,6 +284,68 @@ void main() {
       expect(options.headers['VersionCode'], '3.1.9');
       expect(options.headers.containsKey('ApplicationType'), isFalse);
       expect((options.data as Map).keys.toSet(), {'authCode', 'un'});
+    });
+
+    test('points login uses the 1,5 identity and points salt', () async {
+      final api = DrinkApiService();
+      await api.isLoggedIn();
+      await api.login(
+        phone: '22644212509',
+        smsCode: '123456',
+        platform: TokenPlatform.main,
+      );
+
+      final options = adapter.captured!;
+      expect(
+        options.uri.queryParameters['sign'],
+        DrinkApiSigner.loginSign(
+          {'authCode': '123456', 'un': '22644212509'},
+          salt: DrinkApiSigner.pointsLoginSalt,
+        ),
+      );
+      expect(options.headers['ApplicationType'], '1,5');
+      expect(options.headers['VersionCode'], '2.0.178');
+      expect(options.headers['User-Agent'], 'WaterWidget/5.4.4 (Android)');
+    });
+
+    test('points SMS and captcha requests carry the 1,5 identity', () async {
+      final api = DrinkApiService();
+      await api.isLoggedIn();
+
+      await api.sendSmsCode(
+        doubleRandom: 'rand',
+        captcha: 'abcd',
+        phone: '22644212509',
+        platform: TokenPlatform.main,
+      );
+      expect(adapter.captured?.headers['ApplicationType'], '1,5');
+      expect(adapter.captured?.headers['VersionCode'], '2.0.178');
+      expect(adapter.captured?.headers['User-Agent'], 'WaterWidget/5.4.4 (Android)');
+
+      await api.getCaptcha(
+        doubleRandom: 'rand',
+        timestamp: '1700000000000',
+        platform: TokenPlatform.main,
+      );
+      expect(adapter.captured?.headers['ApplicationType'], '1,5');
+      expect(adapter.captured?.headers['VersionCode'], '2.0.178');
+    });
+
+    test('device SMS and captcha keep the Android 3.1.9 identity', () async {
+      final api = DrinkApiService();
+      await api.isLoggedIn();
+
+      await api.sendSmsCode(
+        doubleRandom: 'rand',
+        captcha: 'abcd',
+        phone: '22644212509',
+      );
+      expect(adapter.captured?.headers['ApplicationType'], '1,1');
+      expect(adapter.captured?.headers['VersionCode'], '3.1.9');
+      expect(
+        adapter.captured?.headers['User-Agent'],
+        'Android_ilife798_3.1.9',
+      );
     });
 
     test('login 带签名而 sendSmsCode 不带签名', () async {

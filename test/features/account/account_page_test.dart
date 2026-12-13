@@ -41,6 +41,7 @@ class _FakeProbeApi extends DrinkApiService {
 Account _account({
   required String id,
   required String token,
+  String appToken = '',
   String name = '',
   AccountStatus status = AccountStatus.active,
 }) {
@@ -52,6 +53,7 @@ Account _account({
     phone: '1380000000$id',
     name: name,
     token: token,
+    appToken: appToken,
     status: status,
     createdAt: time,
     updatedAt: time,
@@ -163,7 +165,8 @@ void main() {
 
     await _pumpAccountPage(tester, service: service);
 
-    expect(find.text('abcd****ijkl'), findsOneWidget);
+    expect(find.text('主 Token：abcd****ijkl'), findsOneWidget);
+    expect(find.text('设备 Token：未添加'), findsOneWidget);
     expect(find.text('abcdefghijkl'), findsNothing);
 
     await tester.tap(find.byKey(accountCopyKey('a1')));
@@ -172,6 +175,24 @@ void main() {
     expect(copied, 'abcdefghijkl');
     await tester.pump(const Duration(seconds: 5));
     await tester.pumpAndSettle();
+  });
+
+  testWidgets('shows main and device token states on the account card', (
+    tester,
+  ) async {
+    final service = await _serviceWith([
+      _account(
+        id: 'a1',
+        token: 'main-token-1234',
+        appToken: 'app-token-5678',
+        name: 'Alice',
+      ),
+    ], 'a1');
+
+    await _pumpAccountPage(tester, service: service);
+
+    expect(find.text('主 Token：main****1234'), findsOneWidget);
+    expect(find.text('设备 Token：app-****5678'), findsOneWidget);
   });
 
   testWidgets('renames an account', (tester) async {

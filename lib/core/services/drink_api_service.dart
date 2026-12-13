@@ -122,7 +122,8 @@ class DrinkApiService {
   /// 生产也只是拿到一个未登录的服务，不会像预完成 Future 那样带着空
   /// Authorization 请求、被设备列表判定过期并清掉已保存的 Token。
   @visibleForTesting
-  DrinkApiService.test() {
+  DrinkApiService.test({bool platformProbeEnabled = false}) {
+    _platformProbeEnabled = platformProbeEnabled;
     _tokenInitialized = _initToken();
   }
 
@@ -144,6 +145,13 @@ class DrinkApiService {
   final Map<String, dynamic> _token = {"uid": "", "eid": "", "token": ""};
   late final Future<void> _tokenInitialized;
 
+  /// 当前注入的登录凭据来自设备通道（appToken）时为 true。
+  /// 设备接口需要 ApplicationType=1,1 与 3.1.9 身份。
+  bool _activeTokenIsApp = false;
+
+  /// 平台探测会额外发一次积分任务请求；测试替身默认关闭，避免真实网络。
+  bool _platformProbeEnabled = true;
+
   /// 当前账号的 Token 失效时通知上层，不在 API 层直接删除账号。
   void Function(String token)? onSessionExpired;
 
@@ -153,21 +161,26 @@ class DrinkApiService {
 
   String get activeEid => (_token["eid"] as String?) ?? "";
 
+  bool get activeTokenIsApp => _activeTokenIsApp;
+
   /// 由 AccountService 在切换或恢复账号时注入。
   void applyCredentials({
     required String uid,
     required String eid,
     required String token,
+    bool appToken = false,
   }) {
     _token["uid"] = uid;
     _token["eid"] = eid;
     _token["token"] = token;
+    _activeTokenIsApp = appToken;
   }
 
   void clearCredentials() {
     _token["uid"] = "";
     _token["eid"] = "";
     _token["token"] = "";
+    _activeTokenIsApp = false;
   }
 
   /// 替换底层 HTTP adapter，仅供测试注入。
@@ -189,16 +202,45 @@ class DrinkApiService {
   /// 对照 life-798 `requestApp`：ApplicationType=1,1、VersionCode=3.1.9。
   static const String _appClientVersion = "3.1.9";
 
-  /// 登录请求使用的官方 iOS 客户端身份与 API 版本。
+  /// 登录请求使用的官方 iOS 客户端身份与 API 版本（设备登录 / 1,1）。
   static const String _loginUserAgent =
       "iLife798/3.1.9 (iPhone; iOS 17.0; Scale/3.00) iOS_ilife798_3.1.9";
   static const String _loginVersionCode = "3.1.9";
+
+  /// 积分登录（1,5）使用的官方 Android 身份与 API 版本。
+  static const String _pointsLoginUserAgent = "WaterWidget/5.4.4 (Android)";
+  static const String _pointsLoginVersionCode = "2.0.178";
   static const String _tokenKey = "drink_water_app_token";
   static const String _loginKey = "drink_water_app_is_login";
 
   Future<Options> _authOptions() async {
     await _tokenInitialized;
-    return Options(headers: {'Authorization': _token['token']});
+    return Options(
+      headers: {
+        'Authorization': _token['token'],
+        if (_activeTokenIsApp) ...{
+          'ApplicationType': '1,1',
+          'VersionCode': _appClientVersion,
+          'User-Agent': 'Android_ilife798_$_appClientVersion',
+        },
+      },
+    );
+  }
+
+  /// 验证码/短信/登录按平台区分的请求档案。
+  Map<String, String> _channelHeaders(TokenPlatform platform) {
+    if (platform == TokenPlatform.main) {
+      return {
+        'ApplicationType': '1,5',
+        'VersionCode': _pointsLoginVersionCode,
+        'User-Agent': _pointsLoginUserAgent,
+      };
+    }
+    return {
+      'ApplicationType': '1,1',
+      'VersionCode': _loginVersionCode,
+      'User-Agent': 'Android_ilife798_$_loginVersionCode',
+    };
   }
 
   /// 初始化Token
@@ -219,6 +261,7 @@ class DrinkApiService {
         map.forEach((key, value) {
           _token[key] = value;
         });
+        _activeTokenIsApp = map['isApp'] == true;
       }
     } catch (_) {
       // jsonDecode 失败等异常按未登录处理，坏数据会在下次登录时被覆盖
@@ -237,8 +280,12 @@ class DrinkApiService {
   Future<Uint8List> getCaptcha({
     required String doubleRandom,
     required String timestamp,
+    TokenPlatform platform = TokenPlatform.app,
   }) async {
-    Options options = Options(responseType: ResponseType.bytes);
+    Options options = Options(
+      responseType: ResponseType.bytes,
+      headers: _channelHeaders(platform),
+    );
     String url = "$_baseUrl/captcha/";
     Map<String, dynamic> params = {"s": doubleRandom, "r": timestamp};
     Response response = await _dio.get(
@@ -252,11 +299,12 @@ class DrinkApiService {
   /// 发送短信验证码
   ///
   /// 与 [login] 一样区分「服务端拒绝」和「请求未完成」，避免把网络异常
-  /// 说成「图形验证码错误」。
+  /// 说成「图形验证码错误」。验证码下发必须与随后登录的平台一致。
   Future<DrinkResult> sendSmsCode({
     required String doubleRandom,
     required String captcha,
     required String phone,
+    TokenPlatform platform = TokenPlatform.app,
   }) async {
     Map<String, dynamic> data = {
       "s": doubleRandom,
@@ -267,7 +315,11 @@ class DrinkApiService {
     const url = "$_baseUrl/acc/login/code";
 
     try {
-      final response = await _dio.post(url, data: data);
+      final response = await _dio.post(
+        url,
+        data: data,
+        options: Options(headers: _channelHeaders(platform)),
+      );
       final result = response.data;
       if (result is! Map) {
         return const DrinkResult(success: false, message: '服务端返回格式异常');
@@ -298,6 +350,7 @@ class DrinkApiService {
   Future<DrinkResult> login({
     required String phone,
     required String smsCode,
+    TokenPlatform platform = TokenPlatform.app,
   }) async {
     // 参数集与官方一致：只发 un、authCode；这两个参数同时参与登录签名。
     // 曾多传 cid/openCode，它们会改变签名覆盖的参数集，服务端返回「验签失败」。
@@ -306,14 +359,22 @@ class DrinkApiService {
       "un": phone,
     };
 
-    // 服务端对 acc/login 强制验签：签名缺失或错误返回「请升级最新版应用」。
-    // 登录请求单独使用官方 iOS 身份；其余请求仍用全局 Android 3.1.8 身份。
-    final sign = DrinkApiSigner.loginSign(data);
+    // 两个平台使用不同的签名固定串。设备登录沿用官方 iOS 3.1.9 身份；
+    // 积分登录使用 ApplicationType=1,5 / 2.0.178 / WaterWidget 身份。
+    final isApp = platform != TokenPlatform.main;
+    final sign = DrinkApiSigner.loginSign(
+      data,
+      salt: isApp
+          ? DrinkApiSigner.loginSalt
+          : DrinkApiSigner.pointsLoginSalt,
+    );
     final url = "$_baseUrl/acc/login?sign=$sign";
-    final options = Options(headers: {
-      "User-Agent": _loginUserAgent,
-      "VersionCode": _loginVersionCode,
-    });
+    final options = isApp
+        ? Options(headers: {
+            "User-Agent": _loginUserAgent,
+            "VersionCode": _loginVersionCode,
+          })
+        : Options(headers: _channelHeaders(TokenPlatform.main));
 
     try {
       final response = await _dio.post(url, data: data, options: options);
@@ -351,7 +412,7 @@ class DrinkApiService {
         "uid": account['uid'] ?? "",
         "eid": account['eid'] ?? "",
         "token": account['token'] ?? "",
-      });
+      }, appToken: isApp);
       return const DrinkResult(success: true, code: 0);
     } on DioException catch (e) {
       return DrinkResult(success: false, message: '网络错误：${e.message}');
@@ -388,6 +449,57 @@ class DrinkApiService {
         TokenProbeFailure.unreachable,
         message: '解析响应失败：$e',
       );
+    }
+  }
+
+  /// 推断一条 token 属于设备通道还是积分通道。
+  ///
+  /// 使用积分任务列表的 `stype` 交集：只剩 `{1}` 为设备 token，只剩 `{5}`
+  /// 为积分 token。接口失败、字段缺失或交集冲突返回 unknown，调用方保留
+  /// 用户填写的位置，不擅自改写。
+  Future<TokenPlatform> detectTokenPlatform(String token) async {
+    if (!_platformProbeEnabled) return TokenPlatform.unknown;
+    final normalizedToken = token.trim();
+    if (normalizedToken.isEmpty) return TokenPlatform.unknown;
+
+    try {
+      final response = await _dio.get(
+        "$_baseUrl/acc/score/mission-lst",
+        options: _tokenOptions(normalizedToken, appToken: false),
+      );
+      final body = response.data;
+      if (body is! Map) return TokenPlatform.unknown;
+      final code = body['code'];
+      final codeValue = code is int ? code : int.tryParse('$code');
+      if (codeValue != 0) return TokenPlatform.unknown;
+
+      final payload = body['data'];
+      final missions = payload is Map ? payload['missions'] : null;
+      if (missions is! List || missions.isEmpty) return TokenPlatform.unknown;
+
+      var applicable = <int>{1, 5};
+      for (final item in missions) {
+        if (item is! Map) return TokenPlatform.unknown;
+        final stype = item['stype'];
+        if (stype is! List || stype.isEmpty) return TokenPlatform.unknown;
+        final types = <int>{};
+        for (final raw in stype) {
+          final value = raw is int ? raw : int.tryParse('$raw');
+          if (value == null || (value != 1 && value != 5)) {
+            return TokenPlatform.unknown;
+          }
+          types.add(value);
+        }
+        applicable = applicable.intersection(types);
+        if (applicable.isEmpty) return TokenPlatform.unknown;
+      }
+
+      if (applicable.length != 1) return TokenPlatform.unknown;
+      return applicable.single == 1
+          ? TokenPlatform.app
+          : TokenPlatform.main;
+    } catch (_) {
+      return TokenPlatform.unknown;
     }
   }
 
@@ -453,12 +565,17 @@ class DrinkApiService {
     return '';
   }
 
-  Future<void> _saveLoginToken(Map<String, dynamic> tokenData) async {
+  Future<void> _saveLoginToken(
+    Map<String, dynamic> tokenData, {
+    required bool appToken,
+  }) async {
     // 防止启动时尚未读完旧 Token，随后覆盖刚保存的新 Token。
     await _tokenInitialized;
     _token["uid"] = tokenData["uid"] ?? "";
     _token["eid"] = tokenData["eid"] ?? "";
     _token["token"] = tokenData["token"] ?? "";
+    _activeTokenIsApp = appToken;
+    _token["isApp"] = appToken;
 
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(_tokenKey, jsonEncode(_token));

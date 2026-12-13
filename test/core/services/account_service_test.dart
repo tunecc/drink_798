@@ -7,9 +7,10 @@ import 'package:drink_water_app/core/services/account_store.dart';
 import 'package:drink_water_app/core/services/drink_api_service.dart';
 
 class _FakeProbeApi extends DrinkApiService {
-  _FakeProbeApi(this.results) : super.test();
+  _FakeProbeApi(this.results, {this.platforms = const {}}) : super.test();
 
   final Map<String, TokenProbeResult> results;
+  final Map<String, TokenPlatform> platforms;
   final List<String> probed = [];
 
   @override
@@ -21,6 +22,10 @@ class _FakeProbeApi extends DrinkApiService {
           message: 'unknown token',
         );
   }
+
+  @override
+  Future<TokenPlatform> detectTokenPlatform(String token) async =>
+      platforms[token] ?? TokenPlatform.unknown;
 }
 
 Account _account({
@@ -29,6 +34,7 @@ Account _account({
   String phone = '',
   String name = '',
   required String token,
+  String appToken = '',
   AccountStatus status = AccountStatus.active,
 }) {
   final time = DateTime.utc(2026, 1, 1);
@@ -38,6 +44,7 @@ Account _account({
     phone: phone,
     name: name,
     token: token,
+    appToken: appToken,
     status: status,
     createdAt: time,
     updatedAt: time,
@@ -123,9 +130,65 @@ void main() {
       final outcome = await service.importInput('existing-token');
 
       expect(outcome.savedCount, 0);
-      expect(outcome.notices.join(' '), contains('already'));
+      expect(outcome.notices.join(' '), contains('已存在'));
       expect(api.probed, isEmpty);
       expect(service.accounts, hasLength(1));
+    });
+
+    test('a duplicate line does not move tokens or probe again', () async {
+      final existing = _account(
+        id: 'a1',
+        uid: 'u1',
+        phone: '13800000000',
+        token: 'app-token',
+        appToken: 'main-token',
+      );
+      final store = await _seededStore([existing], 'a1');
+      final api = _FakeProbeApi({});
+      final service = AccountService(store: store, apiService: api);
+      await service.initialize();
+
+      final outcome = await service.importInput(
+        '13800000000#main-token#app-token',
+      );
+
+      expect(outcome.savedCount, 0);
+      expect(outcome.notices.join(' '), contains('已存在'));
+      expect(api.probed, isEmpty);
+      expect(service.accounts.single.token, 'app-token');
+      expect(service.accounts.single.appToken, 'main-token');
+    });
+
+    test('import assigns slots by detected platform despite swapped positions', () async {
+      final store = await _seededStore([], null);
+      final api = _FakeProbeApi(
+        {
+          'device-token': const TokenProbeResult.valid(
+            uid: 'u1',
+            phone: '13800000000',
+          ),
+          'points-token': const TokenProbeResult.valid(
+            uid: 'u1',
+            phone: '13800000000',
+          ),
+        },
+        platforms: const {
+          'device-token': TokenPlatform.app,
+          'points-token': TokenPlatform.main,
+        },
+      );
+      final service = AccountService(store: store, apiService: api);
+      await service.initialize();
+
+      final outcome = await service.importInput(
+        '13800000000#device-token#points-token',
+      );
+
+      expect(outcome.savedCount, 1);
+      expect(outcome.notices.join(' '), contains('自动调整'));
+      expect(service.current!.token, 'points-token');
+      expect(service.current!.appToken, 'device-token');
+      expect(api.probed.toSet(), {'device-token', 'points-token'});
     });
 
     test('switching updates the current id, credentials, and session epoch', () async {
@@ -155,6 +218,18 @@ void main() {
       expect(service.current!.status, AccountStatus.active);
 
       await service.markExpiredIfCurrent('current-token');
+      expect(service.current!.status, AccountStatus.expired);
+    });
+
+    test('marks a device-only account expired by its appToken', () async {
+      final current = _account(id: 'a1', token: '', appToken: 'app-token');
+      final store = await _seededStore([current], 'a1');
+      final api = _FakeProbeApi({});
+      final service = AccountService(store: store, apiService: api);
+      await service.initialize();
+
+      await service.markExpiredIfCurrent('app-token');
+
       expect(service.current!.status, AccountStatus.expired);
     });
 
@@ -313,6 +388,167 @@ void main() {
       expect(service.current!.id, 'a1');
       expect(service.current!.token, 'fresh-token');
       expect(service.current!.eid, 'e-sms');
+    });
+
+    test('device SMS login stores the token in appToken', () async {
+      final store = await _seededStore([], null);
+      final api = _FakeProbeApi({});
+      final service = AccountService(store: store, apiService: api);
+      await service.initialize();
+      api.applyCredentials(uid: 'u-sms', eid: 'e-sms', token: 'device-token');
+
+      expect(
+        await service.adoptActiveSession(
+          phone: '13800001111',
+          platform: TokenPlatform.app,
+        ),
+        isTrue,
+      );
+
+      expect(service.accounts, hasLength(1));
+      expect(service.current!.token, isEmpty);
+      expect(service.current!.appToken, 'device-token');
+      expect(api.activeToken, 'device-token');
+      expect(api.activeTokenIsApp, isTrue);
+    });
+
+    test('device SMS login clears the same token from the main slot', () async {
+      final existing = _account(id: 'a1', token: 'device-token');
+      final store = await _seededStore([existing], 'a1');
+      final api = _FakeProbeApi({});
+      final service = AccountService(store: store, apiService: api);
+      await service.initialize();
+      api.applyCredentials(uid: 'u-sms', eid: 'e-sms', token: 'device-token');
+
+      expect(
+        await service.adoptActiveSession(platform: TokenPlatform.app),
+        isTrue,
+      );
+
+      expect(service.accounts, hasLength(1));
+      expect(service.current!.token, isEmpty);
+      expect(service.current!.appToken, 'device-token');
+      expect(api.activeTokenIsApp, isTrue);
+    });
+
+    test('points login merges and keeps the existing appToken', () async {
+      final existing = _account(
+        id: 'a1',
+        uid: 'u1',
+        phone: '13800001111',
+        token: '',
+        appToken: 'device-token',
+      );
+      final store = await _seededStore([existing], 'a1');
+      final api = _FakeProbeApi({});
+      final service = AccountService(store: store, apiService: api);
+      await service.initialize();
+      api.applyCredentials(uid: 'u1', eid: 'e1', token: 'points-token');
+
+      expect(
+        await service.adoptActiveSession(
+          phone: '13800001111',
+          platform: TokenPlatform.main,
+        ),
+        isTrue,
+      );
+
+      expect(service.accounts, hasLength(1));
+      expect(service.current!.id, 'a1');
+      expect(service.current!.token, 'points-token');
+      expect(service.current!.appToken, 'device-token');
+    });
+
+    test('recheck repairs a token stored in the wrong slot', () async {
+      final misplaced = _account(id: 'a1', token: 'device-token');
+      final store = await _seededStore([misplaced], 'a1');
+      final api = _FakeProbeApi(
+        {
+          'device-token': const TokenProbeResult.valid(uid: 'u1'),
+        },
+        platforms: const {'device-token': TokenPlatform.app},
+      );
+      final service = AccountService(store: store, apiService: api);
+      await service.initialize();
+
+      final result = await service.recheck('a1');
+
+      expect(result.valid, isTrue);
+      expect(service.current!.token, isEmpty);
+      expect(service.current!.appToken, 'device-token');
+      expect(result.message, contains('已修正'));
+    });
+
+    test('recheck clears a duplicated device token from the main slot', () async {
+      final duplicated = _account(
+        id: 'a1',
+        token: 'device-token',
+        appToken: 'device-token',
+      );
+      final store = await _seededStore([duplicated], 'a1');
+      final api = _FakeProbeApi(
+        {
+          'device-token': const TokenProbeResult.valid(uid: 'u1'),
+        },
+        platforms: const {'device-token': TokenPlatform.app},
+      );
+      final service = AccountService(store: store, apiService: api);
+      await service.initialize();
+
+      final result = await service.recheck('a1');
+
+      expect(result.valid, isTrue);
+      expect(service.current!.token, isEmpty);
+      expect(service.current!.appToken, 'device-token');
+      expect(result.message, contains('已修正'));
+    });
+
+    test('recheck clears a duplicated main token from the app slot', () async {
+      final duplicated = _account(
+        id: 'a1',
+        token: 'points-token',
+        appToken: 'points-token',
+      );
+      final store = await _seededStore([duplicated], 'a1');
+      final api = _FakeProbeApi(
+        {
+          'points-token': const TokenProbeResult.valid(uid: 'u1'),
+        },
+        platforms: const {'points-token': TokenPlatform.main},
+      );
+      final service = AccountService(store: store, apiService: api);
+      await service.initialize();
+
+      final result = await service.recheck('a1');
+
+      expect(result.valid, isTrue);
+      expect(service.current!.token, 'points-token');
+      expect(service.current!.appToken, isEmpty);
+      expect(result.message, contains('已修正'));
+    });
+
+    test('recheck does not overwrite an occupied target slot', () async {
+      final account = _account(
+        id: 'a1',
+        token: 'device-token',
+        appToken: 'existing-app',
+      );
+      final store = await _seededStore([account], 'a1');
+      final api = _FakeProbeApi(
+        {
+          'device-token': const TokenProbeResult.valid(uid: 'u1'),
+          'existing-app': const TokenProbeResult.valid(uid: 'u1'),
+        },
+        platforms: const {'device-token': TokenPlatform.app},
+      );
+      final service = AccountService(store: store, apiService: api);
+      await service.initialize();
+
+      final result = await service.recheck('a1');
+
+      expect(service.current!.token, 'device-token');
+      expect(service.current!.appToken, 'existing-app');
+      expect(result.message, contains('占用'));
     });
 
     test('deleting the last account clears the session and legacy mirror', () async {

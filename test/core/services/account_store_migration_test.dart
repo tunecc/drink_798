@@ -36,6 +36,47 @@ void main() {
       expect(store.currentAccount!.status, AccountStatus.active);
     });
 
+    test('migrates a device legacy token into appToken', () async {
+      SharedPreferences.setMockInitialValues({
+        AccountStore.legacyTokenKey: jsonEncode({
+          'uid': 'legacy-uid',
+          'token': 'device-token',
+          'isApp': true,
+        }),
+        AccountStore.legacyLoginKey: true,
+      });
+
+      final store = AccountStore();
+      await store.load();
+
+      expect(store.accounts, hasLength(1));
+      expect(store.currentAccount!.token, isEmpty);
+      expect(store.currentAccount!.appToken, 'device-token');
+    });
+
+    test('mirrors a device-only current account with isApp', () async {
+      SharedPreferences.setMockInitialValues({});
+      final store = AccountStore();
+      await store.load();
+      await store.replaceAll([
+        Account(
+          id: 'a1',
+          uid: 'u1',
+          token: '',
+          appToken: 'device-token',
+          createdAt: DateTime.utc(2026),
+          updatedAt: DateTime.utc(2026),
+        ),
+      ], currentId: 'a1');
+
+      final prefs = await SharedPreferences.getInstance();
+      final mirrored = jsonDecode(
+        prefs.getString(AccountStore.legacyTokenKey)!,
+      );
+      expect(mirrored['token'], 'device-token');
+      expect(mirrored['isApp'], isTrue);
+    });
+
     test('does not create a second account when the store already exists', () async {
       SharedPreferences.setMockInitialValues({
         AccountStore.legacyTokenKey: jsonEncode({'token': 'legacy-token'}),

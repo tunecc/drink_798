@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'package:drink_water_app/core/models/account.dart';
 import 'package:drink_water_app/core/services/account_service.dart';
 import 'package:drink_water_app/core/services/drink_api_service.dart';
 import 'package:drink_water_app/core/theme/app_theme.dart';
@@ -446,6 +447,7 @@ void main() {
       expect(api.sendSmsCodeCalls, 1);
       expect(api.lastPhone, '13800001111');
       expect(api.lastCaptcha, '1234');
+      expect(api.lastPlatform, TokenPlatform.app, reason: '默认设备登录');
       expect(find.text('输入验证码'), findsOneWidget);
       await dismissSnack(tester);
       final smsField = tester.widget<TextField>(
@@ -455,6 +457,59 @@ void main() {
         ),
       );
       expect(smsField.autofocus, isTrue);
+    });
+
+    testWidgets('switching to points login resets SMS state and captcha', (
+      tester,
+    ) async {
+      final api = await pumpLoginPage(tester);
+      await tester.enterText(find.byKey(const Key('phoneField')), '13800001111');
+      await tester.enterText(find.byKey(captchaFieldKey), '1234');
+      await tester.tap(find.text('获取验证码'));
+      await tester.pumpAndSettle();
+      await dismissSnack(tester);
+      final before = api.captchaCalls;
+
+      await tester.tap(find.byKey(const Key('platformMain')));
+      await tester.pumpAndSettle();
+
+      expect(find.text('输入验证码'), findsNothing, reason: '旧平台验证码作废');
+      expect(api.captchaCalls, greaterThan(before));
+      expect(api.lastPlatform, TokenPlatform.main);
+      expect(find.text('积分登录：积分概览与积分明细'), findsOneWidget);
+
+      await tester.enterText(find.byKey(const Key('phoneField')), '13800001111');
+      await tester.enterText(find.byKey(captchaFieldKey), '5678');
+      await tester.tap(find.text('获取验证码'));
+      await tester.pumpAndSettle();
+
+      expect(api.lastPlatform, TokenPlatform.main);
+      await dismissSnack(tester);
+    });
+
+    testWidgets('points login adopts the session with its platform', (
+      tester,
+    ) async {
+      final api = FakeDrinkApiService();
+      final accounts = FakeAccountService(riskAccepted: true);
+      Get.put(HomeController(apiService: api));
+      await pumpLoginPage(tester, api: api, accounts: accounts);
+
+      await tester.tap(find.byKey(const Key('platformMain')));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byKey(const Key('phoneField')), '13800001111');
+      await tester.enterText(find.byKey(captchaFieldKey), '1234');
+      await tester.tap(find.text('获取验证码'));
+      await dismissSnack(tester);
+      await tester.enterText(find.byKey(const Key('smsField')), '246813');
+      await tester.tap(find.text('登录'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 600));
+
+      expect(api.lastPlatform, TokenPlatform.main);
+      expect(accounts.adoptCalls, 1);
+      expect(accounts.lastAdoptPlatform, TokenPlatform.main);
+      await dismissSnack(tester);
     });
 
     testWidgets('going back from the SMS step refetches the captcha', (
@@ -552,6 +607,7 @@ void main() {
       expect(api.loginCalls, 1);
       expect(accounts.adoptCalls, 1, reason: '短信登录的凭据必须登记为账号');
       expect(accounts.lastAdoptPhone, '13800001111');
+      expect(accounts.lastAdoptPlatform, TokenPlatform.app);
       expect(find.byType(HomePage), findsOneWidget);
       expect(tester.takeException(), isNull);
       await dismissSnack(tester);

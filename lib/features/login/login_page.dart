@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 
+import '../../core/models/account.dart';
 import '../../core/widgets/app_form_fields.dart';
 import 'login_controller.dart';
 
@@ -208,12 +209,14 @@ class _PhoneForm extends StatelessWidget {
         ),
         const SizedBox(height: 6),
         Text(
-          '请输入手机号和图形验证码',
+          '先选择登录平台，再获取短信验证码',
           style: theme.textTheme.bodyMedium?.copyWith(
             color: theme.colorScheme.onSurfaceVariant,
           ),
         ),
-        const SizedBox(height: 24),
+        const SizedBox(height: 16),
+        _PlatformSelector(controller: controller),
+        const SizedBox(height: 20),
         AppTextField(
           key: const Key('phoneField'),
           controller: controller.phoneController,
@@ -364,6 +367,8 @@ class _SmsCodeForm extends StatelessWidget {
           onPressed: controller.resetToFirstStep,
         ),
         const SizedBox(height: 16),
+        _PlatformSelector(controller: controller),
+        const SizedBox(height: 20),
         Text(
           '输入验证码',
           style: theme.textTheme.headlineSmall?.copyWith(
@@ -448,7 +453,7 @@ class _TokenForm extends StatelessWidget {
         ),
         const SizedBox(height: 6),
         Text(
-          '粘贴 Token，每行一个账号；也支持 手机号#主Token#应用Token。',
+          '粘贴 Token，每行一个账号；也支持 手机号#主Token#应用Token，会自动识别平台。',
           style: theme.textTheme.bodyMedium?.copyWith(
             color: theme.colorScheme.onSurfaceVariant,
           ),
@@ -480,6 +485,60 @@ class _TokenForm extends StatelessWidget {
         ),
       ],
     );
+  }
+}
+
+/// 设备登录与积分登录使用不同的请求头、签名和 token 槽位，必须先选定。
+class _PlatformSelector extends StatelessWidget {
+  const _PlatformSelector({required this.controller});
+
+  final LoginController controller;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Obx(() {
+      final platform = controller.loginPlatform.value;
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const AppFieldLabel('登录平台'),
+          const SizedBox(height: AppTextField.labelGap),
+          Row(
+            children: [
+              Expanded(
+                child: ChoiceChip(
+                  key: const Key('platformApp'),
+                  label: const Text('设备登录'),
+                  selected: platform == TokenPlatform.app,
+                  onSelected: (_) =>
+                      controller.selectPlatform(TokenPlatform.app),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: ChoiceChip(
+                  key: const Key('platformMain'),
+                  label: const Text('积分登录'),
+                  selected: platform == TokenPlatform.main,
+                  onSelected: (_) =>
+                      controller.selectPlatform(TokenPlatform.main),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Text(
+            platform == TokenPlatform.app
+                ? '设备登录：接水消费、钱包、充值、兑换'
+                : '积分登录：积分概览与积分明细',
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          ),
+        ],
+      );
+    });
   }
 }
 

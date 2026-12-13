@@ -1,3 +1,4 @@
+import 'package:drink_water_app/core/models/account.dart';
 import 'package:drink_water_app/core/services/account_service.dart';
 
 /// Login widget tests use this instead of probing the network.
@@ -19,6 +20,7 @@ class FakeAccountService extends AccountService {
   int adoptCalls = 0;
   String? lastRaw;
   String? lastAdoptPhone;
+  TokenPlatform? lastAdoptPlatform;
 
   @override
   Future<AccountImportOutcome> importInput(String raw) async {
@@ -28,9 +30,13 @@ class FakeAccountService extends AccountService {
   }
 
   @override
-  Future<bool> adoptActiveSession({String phone = ''}) async {
+  Future<bool> adoptActiveSession({
+    String phone = '',
+    TokenPlatform platform = TokenPlatform.unknown,
+  }) async {
     adoptCalls++;
     lastAdoptPhone = phone;
+    lastAdoptPlatform = platform;
     return adoptResult;
   }
 

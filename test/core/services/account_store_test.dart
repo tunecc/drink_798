@@ -54,6 +54,33 @@ void main() {
       },
     );
 
+    test('persists an account that only has a device token', () async {
+      final store = AccountStore();
+      await store.load();
+      final account = Account(
+        id: 'a1',
+        uid: 'u1',
+        phone: '13800000000',
+        token: '',
+        appToken: 'app-a',
+        createdAt: DateTime.utc(2026, 1, 1),
+        updatedAt: DateTime.utc(2026, 1, 1),
+      );
+
+      expect(
+        await store.replaceAll([account], currentId: 'a1'),
+        isTrue,
+      );
+
+      final reloaded = AccountStore();
+      await reloaded.load();
+
+      expect(reloaded.accounts, hasLength(1));
+      expect(reloaded.currentAccountId, 'a1');
+      expect(reloaded.accounts.single.token, isEmpty);
+      expect(reloaded.accounts.single.appToken, 'app-a');
+    });
+
     test('falls back to an empty store when the stored document is corrupt', () async {
       SharedPreferences.setMockInitialValues({
         AccountStore.storeKey: 'not-a-json-object',

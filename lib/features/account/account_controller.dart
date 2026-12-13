@@ -80,10 +80,21 @@ class AccountController extends GetxController {
   }
 
   void copyToken(Account account) {
-    Clipboard.setData(ClipboardData(text: account.token));
+    final hasMain = account.token.trim().isNotEmpty;
+    final token = hasMain ? account.token : account.appToken;
+    if (token.trim().isEmpty) {
+      Get.snackbar(
+        '提示',
+        '该账号还没有可复制的 Token',
+        snackPosition: SnackPosition.BOTTOM,
+        duration: const Duration(seconds: 2),
+      );
+      return;
+    }
+    Clipboard.setData(ClipboardData(text: token));
     Get.snackbar(
       '已复制',
-      'Token 已复制到剪贴板',
+      '${hasMain ? '主 Token' : '设备 Token'}已复制到剪贴板',
       snackPosition: SnackPosition.BOTTOM,
       duration: const Duration(seconds: 2),
     );

@@ -26,6 +26,8 @@ Key accountTileKey(String id) => Key('accountTile-$id');
 Key accountAvatarKey(String id) => Key('accountAvatar-$id');
 Key accountCurrentBadgeKey(String id) => Key('accountCurrentBadge-$id');
 Key accountStatusKey(String id) => Key('accountStatus-$id');
+Key accountMainTokenKey(String id) => Key('accountMainToken-$id');
+Key accountAppTokenKey(String id) => Key('accountAppToken-$id');
 Key accountCopyKey(String id) => Key('accountCopy-$id');
 Key accountRenameKey(String id) => Key('accountRename-$id');
 Key accountRecheckKey(String id) => Key('accountRecheck-$id');
@@ -386,14 +388,19 @@ class _AccountPageState extends State<AccountPage> {
     if (outcome == null) return;
 
     if (outcome.savedCount > 0) {
+      final notices = outcome.notices.isEmpty
+          ? ''
+          : '\n${outcome.notices.join('\n')}';
       final errors = outcome.errors.isEmpty
           ? ''
           : '\n部分行未导入：\n${outcome.errors.join('\n')}';
       Get.snackbar(
         '成功',
-        '已导入 ${outcome.savedCount} 个账号$errors',
+        '已导入 ${outcome.savedCount} 个账号$notices$errors',
         snackPosition: SnackPosition.BOTTOM,
-        duration: Duration(seconds: outcome.errors.isEmpty ? 3 : 8),
+        duration: Duration(
+          seconds: outcome.errors.isEmpty && outcome.notices.isEmpty ? 3 : 8,
+        ),
       );
     } else if (outcome.duplicateOnly) {
       // 已存在的 Token 不是无效 Token：不能提示"无效或已过期"。
@@ -413,6 +420,43 @@ class _AccountPageState extends State<AccountPage> {
         duration: const Duration(seconds: 8),
       );
     }
+  }
+}
+
+class _TokenChannelLine extends StatelessWidget {
+  const _TokenChannelLine({
+    super.key,
+    required this.label,
+    required this.token,
+    required this.color,
+  });
+
+  final String label;
+  final String token;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final present = token.trim().isNotEmpty;
+    return Row(
+      children: [
+        Icon(
+          present ? Icons.check_circle_rounded : Icons.remove_circle_outline,
+          size: 13,
+          color: present ? theme.colorScheme.primary : color,
+        ),
+        const SizedBox(width: 4),
+        Text(
+          '$label：${present ? maskToken(token) : '未添加'}',
+          style: TextStyle(
+            fontSize: 12,
+            color: color,
+            fontFamily: present ? 'monospace' : null,
+          ),
+        ),
+      ],
+    );
   }
 }
 
@@ -561,13 +605,18 @@ class _AccountTile extends StatelessWidget {
                           ],
                         ),
                         const SizedBox(height: 4),
-                        Text(
-                          maskToken(account.token),
-                          style: TextStyle(
-                            fontSize: 13,
-                            color: p.inkSecondary,
-                            fontFamily: 'monospace',
-                          ),
+                        _TokenChannelLine(
+                          key: accountMainTokenKey(account.id),
+                          label: '主 Token',
+                          token: account.token,
+                          color: p.inkSecondary,
+                        ),
+                        const SizedBox(height: 2),
+                        _TokenChannelLine(
+                          key: accountAppTokenKey(account.id),
+                          label: '设备 Token',
+                          token: account.appToken,
+                          color: p.inkSecondary,
                         ),
                       ],
                     ),

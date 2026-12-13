@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:typed_data';
 
+import 'package:drink_water_app/core/models/account.dart';
 import 'package:drink_water_app/core/models/account_balance.dart';
 import 'package:drink_water_app/core/services/drink_api_service.dart';
 
@@ -34,13 +35,16 @@ class FakeDrinkApiService extends DrinkApiService {
   String? lastCaptcha;
   String? lastPhone;
   String? lastSmsCode;
+  TokenPlatform? lastPlatform;
 
   @override
   Future<Uint8List> getCaptcha({
     required String doubleRandom,
     required String timestamp,
+    TokenPlatform platform = TokenPlatform.app,
   }) async {
     captchaCalls++;
+    lastPlatform = platform;
     return kTestPngBytes;
   }
 
@@ -49,10 +53,12 @@ class FakeDrinkApiService extends DrinkApiService {
     required String doubleRandom,
     required String captcha,
     required String phone,
+    TokenPlatform platform = TokenPlatform.app,
   }) async {
     sendSmsCodeCalls++;
     lastCaptcha = captcha;
     lastPhone = phone;
+    lastPlatform = platform;
     return smsCodeResult;
   }
 
@@ -60,10 +66,12 @@ class FakeDrinkApiService extends DrinkApiService {
   Future<DrinkResult> login({
     required String phone,
     required String smsCode,
+    TokenPlatform platform = TokenPlatform.app,
   }) async {
     loginCalls++;
     lastPhone = phone;
     lastSmsCode = smsCode;
+    lastPlatform = platform;
     return loginResult;
   }
 
@@ -85,5 +93,6 @@ class HangingCaptchaApiService extends FakeDrinkApiService {
   Future<Uint8List> getCaptcha({
     required String doubleRandom,
     required String timestamp,
+    TokenPlatform platform = TokenPlatform.app,
   }) => _gate.future;
 }

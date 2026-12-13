@@ -4,6 +4,13 @@
 /// an account keeps its identity while tokens are replaced.
 enum AccountStatus { active, expired }
 
+/// Which login channel a token belongs to.
+///
+/// `app` is the device channel stored in [Account.appToken]; `main` is the
+/// points channel stored in [Account.token]. `unknown` means the probe could
+/// not determine the channel and callers must fall back to the submitted slot.
+enum TokenPlatform { unknown, app, main }
+
 class Account {
   const Account({
     required this.id,
@@ -79,7 +86,14 @@ class Account {
   factory Account.fromJson(Map<String, dynamic> json) {
     final id = json['id'];
     final token = json['token'];
-    if (id is! String || id.isEmpty || token is! String || token.isEmpty) {
+    final appToken = json['appToken'];
+    final mainToken = token is String ? token : '';
+    final deviceToken = appToken is String ? appToken : '';
+    // Device-only accounts legitimately have an empty main token as long as
+    // the app token is present.
+    if (id is! String ||
+        id.isEmpty ||
+        (mainToken.isEmpty && deviceToken.isEmpty)) {
       throw const FormatException('Invalid account entry');
     }
     return Account(
@@ -88,8 +102,8 @@ class Account {
       eid: _string(json['eid']),
       phone: _string(json['phone']),
       name: _string(json['name']),
-      token: token,
-      appToken: _string(json['appToken']),
+      token: mainToken,
+      appToken: deviceToken,
       status: json['status'] == 'expired'
           ? AccountStatus.expired
           : AccountStatus.active,
@@ -152,6 +166,7 @@ class TokenProbeResult {
     this.eid = '',
     this.phone = '',
     this.name = '',
+    this.platform = TokenPlatform.unknown,
   }) : valid = true,
        failure = null,
        message = null,
@@ -165,13 +180,15 @@ class TokenProbeResult {
        uid = '',
        eid = '',
        phone = '',
-       name = '';
+       name = '',
+       platform = TokenPlatform.unknown;
 
   final bool valid;
   final String uid;
   final String eid;
   final String phone;
   final String name;
+  final TokenPlatform platform;
   final TokenProbeFailure? failure;
   final String? message;
   final int? code;
@@ -180,12 +197,12 @@ class TokenProbeResult {
 class ProbedToken {
   const ProbedToken({
     required this.candidate,
-    required this.main,
+    this.main,
     this.app,
   });
 
   final TokenCandidate candidate;
-  final TokenProbeResult main;
+  final TokenProbeResult? main;
   final TokenProbeResult? app;
 }
 
