@@ -15,4 +15,29 @@ void main() {
       expect(maskToken(''), '****');
     });
   });
+
+  group('tokenFingerprint', () {
+    test('keeps the length and the masked token', () {
+      expect(
+        tokenFingerprint('abcdefghijklmnopqrstuvwxyz123456'),
+        'len=32 abcd****3456',
+      );
+    });
+
+    test('marks an empty token explicitly', () {
+      expect(tokenFingerprint(''), 'empty');
+    });
+  });
+
+  group('maskIdentifier', () {
+    test('keeps only the last four characters', () {
+      expect(maskIdentifier('123456789'), '****6789');
+      expect(maskIdentifier('uid-abcdef'), '****cdef');
+    });
+
+    test('fully masks short or empty identifiers', () {
+      expect(maskIdentifier('1234'), '****');
+      expect(maskIdentifier('  '), '-');
+    });
+  });
 }

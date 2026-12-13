@@ -2,18 +2,23 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:ionicons/ionicons.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'package:drink_water_app/core/app_info.dart';
 import 'package:drink_water_app/core/models/account_balance.dart';
+import 'package:drink_water_app/core/models/account.dart';
 import 'package:drink_water_app/core/models/device_model.dart';
 import 'package:drink_water_app/core/models/device_status.dart';
+import 'package:drink_water_app/core/services/account_service.dart';
 import 'package:drink_water_app/core/services/drink_api_service.dart';
 import 'package:drink_water_app/core/theme/app_theme.dart';
 import 'package:drink_water_app/features/account/account_page.dart';
 import 'package:drink_water_app/features/home/device_detail_sheet.dart';
+import 'package:drink_water_app/features/home/device_failure_dialog.dart';
 import 'package:drink_water_app/features/home/home_controller.dart';
 import 'package:drink_water_app/features/home/home_page.dart';
 import 'package:drink_water_app/features/home/home_palette.dart';
@@ -43,6 +48,7 @@ Future<FakeHomeApiService> pumpHomePage(
   Size size = const Size(400, 900),
   double textScale = 1.0,
   FakeHomeApiService? api,
+  AccountService? accountService,
 }) async {
   // 只套一层 MediaQuery 不会改变真实绘制尺寸（测试窗口仍是 800x600），
   // 列表因此只排得下一项，断言会摸到被裁掉的第二个设备项。
@@ -50,6 +56,7 @@ Future<FakeHomeApiService> pumpHomePage(
   addTearDown(() => tester.binding.setSurfaceSize(null));
 
   final service = api ?? FakeHomeApiService(devices: devices);
+  if (accountService != null) Get.put(accountService);
   Get.put(HomeController(apiService: service));
   final theme = brightness == Brightness.dark
       ? AppTheme.darkTheme
@@ -80,6 +87,57 @@ Future<void> dismissSnack(WidgetTester tester) async {
     await tester.pump(const Duration(milliseconds: 900));
   }
   expect(find.byType(GetSnackBar), findsNothing);
+}
+
+/// 只暴露当前账号的 [AccountService] 替身；首页只读这几项身份信息。
+class _StubAccountService extends AccountService {
+  _StubAccountService(this.account);
+
+  final Account? account;
+
+  @override
+  Account? get current => account;
+
+  @override
+  String? get currentAccountId => account?.id;
+
+  @override
+  int get sessionEpoch => 0;
+}
+
+Account _accountFor({
+  String uid = 'u-1001',
+  String phone = '13800001234',
+  String token = 'main-token-abcdef123456',
+  String appToken = 'app-token-ghijkl789012',
+}) {
+  final at = DateTime(2026, 12, 13);
+  return Account(
+    id: 'a1',
+    uid: uid,
+    phone: phone,
+    token: token,
+    appToken: appToken,
+    createdAt: at,
+    updatedAt: at,
+  );
+}
+
+/// 装一个只记录文本的剪贴板替身，返回读取最近一次复制内容的闭包。
+String? Function() _installClipboard() {
+  String? copied;
+  TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+      .setMockMethodCallHandler(SystemChannels.platform, (call) async {
+        if (call.method == 'Clipboard.setData') {
+          copied = (call.arguments as Map)['text'] as String?;
+        }
+        return null;
+      });
+  addTearDown(
+    () => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(SystemChannels.platform, null),
+  );
+  return () => copied;
 }
 
 // ---- 对比度装置：与 design.md 记录的 WCAG 公式同源，断言关系而不是字面 hex ----
@@ -1746,13 +1804,288 @@ void main() {
       final controller = Get.find<HomeController>();
 
       await tester.tap(find.byKey(primaryActionKey));
-      await tester.pump();
-      await tester.pump();
+      await tester.pumpAndSettle();
 
       expect(api.startCalls, 1, reason: '钱包被拒后不得改用支付宝再发请求');
       expect(api.startPtypes, [91], reason: '只允许钱包支付类型');
       expect(controller.isDrinking.value, isFalse, reason: '被拒后不进入接水态');
+      expect(
+        find.byKey(deviceFailureDialogKey),
+        findsOneWidget,
+        reason: '未知失败要弹出带诊断信息的说明，不能只闪一条提示',
+      );
+      expect(find.textContaining('余额不足'), findsWidgets);
+      await tester.tap(find.byKey(deviceFailureCloseKey));
+      await tester.pumpAndSettle();
+      expect(find.byKey(deviceFailureDialogKey), findsNothing);
+    });
+
+    testWidgets(
+      '-21 retries once with the app token only after identity verification',
+      (tester) async {
+        final api = FakeHomeApiService(
+          startResult: const DrinkResult(
+            success: false,
+            code: -21,
+            message: '扫码或应用市场下载慧生活798APP',
+          ),
+          appProbeResult: const TokenProbeResult.valid(uid: 'u-1001'),
+        );
+        await pumpHomePage(
+          tester,
+          api: api,
+          accountService: _StubAccountService(_accountFor()),
+        );
+        final controller = Get.find<HomeController>();
+
+        await tester.tap(find.byKey(primaryActionKey));
+        await tester.pump();
+        await tester.pump();
+        await tester.pump();
+
+        expect(api.probeCalls, 1, reason: '重试前必须重新探测应用 Token 的身份');
+        expect(api.appTokenStartCalls, 1);
+        expect(api.startCalls, 2, reason: '同一身份只允许重试一次');
+        expect(api.lastStartAuthToken, 'app-token-ghijkl789012');
+        expect(controller.isDrinking.value, isTrue);
+        expect(find.byKey(deviceFailureDialogKey), findsNothing);
+
+        // 成功路径开了状态轮询，收尾先把接水结算掉。
+        await tester.tap(find.byKey(primaryActionKey));
+        await tester.pump();
+        await dismissSnack(tester);
+      },
+    );
+
+    testWidgets(
+      '-21 with another account app token stays a failure and copies redacted diagnostics',
+      (tester) async {
+        final copy = _installClipboard();
+        final api = FakeHomeApiService(
+          startResult: const DrinkResult(
+            success: false,
+            code: -21,
+            message: '扫码或应用市场下载慧生活798APP',
+            httpStatus: 200,
+            endpoint: '/dev/start',
+          ),
+          appProbeResult: const TokenProbeResult.valid(uid: 'u-OTHER'),
+        );
+        await pumpHomePage(
+          tester,
+          api: api,
+          accountService: _StubAccountService(_accountFor()),
+        );
+        final controller = Get.find<HomeController>();
+
+        await tester.tap(find.byKey(primaryActionKey));
+        await tester.pumpAndSettle();
+
+        expect(api.probeCalls, 1);
+        expect(api.appTokenStartCalls, 0, reason: '属于其他账号的 Token 不能重试');
+        expect(controller.isDrinking.value, isFalse);
+        expect(find.byKey(deviceFailureDialogKey), findsOneWidget);
+        expect(find.text('设备登录未被接受'), findsOneWidget);
+
+        await tester.tap(find.byKey(deviceFailureCopyKey));
+        await tester.pump();
+        expect(find.text('已复制'), findsOneWidget);
+
+        final text = copy();
+        expect(text, isNotNull);
+        expect(text, contains('操作: start (/dev/start)'));
+        expect(text, contains('App: ${AppInfo.fullVersion}'));
+        expect(text, contains('应用 Token: present · identity=mismatched'));
+        expect(text, contains('主 Token'));
+        expect(text, contains('业务码 -21'));
+        expect(text, contains('服务端信息 扫码或应用市场下载慧生活798APP'));
+        // 复制内容只能是脱敏指纹，绝不能带出完整 Token 或手机号。
+        expect(text, isNot(contains('main-token-abcdef123456')));
+        expect(text, isNot(contains('app-token-ghijkl789012')));
+        expect(text, isNot(contains('13800001234')));
+        expect(text, contains('1234'));
+
+        await tester.tap(find.byKey(deviceFailureCloseKey));
+        await tester.pumpAndSettle();
+        expect(find.byKey(deviceFailureDialogKey), findsNothing);
+      },
+    );
+
+    testWidgets(
+      '-21 records both attempts when the verified app token is rejected too',
+      (tester) async {
+        final copy = _installClipboard();
+        final api = FakeHomeApiService(
+          startResult: const DrinkResult(
+            success: false,
+            code: -21,
+            message: '扫码或应用市场下载慧生活798APP',
+          ),
+          appTokenStartResult: const DrinkResult(
+            success: false,
+            code: -21,
+            message: '设备登录仍被拒绝',
+          ),
+          appProbeResult: const TokenProbeResult.valid(uid: 'u-1001'),
+        );
+        await pumpHomePage(
+          tester,
+          api: api,
+          accountService: _StubAccountService(_accountFor()),
+        );
+
+        await tester.tap(find.byKey(primaryActionKey));
+        await tester.pumpAndSettle();
+
+        expect(api.startCalls, 2);
+        expect(api.appTokenStartCalls, 1);
+        expect(find.byKey(deviceFailureDialogKey), findsOneWidget);
+        expect(find.text('设备登录未被接受'), findsOneWidget);
+
+        await tester.tap(find.byKey(deviceFailureCopyKey));
+        await tester.pump();
+
+        final text = copy();
+        expect(text, contains('应用 Token: present · identity=matched'));
+        expect(text, contains('回退: failed'));
+        expect(text, contains('尝试 1: 主 Token'));
+        expect(text, contains('尝试 2: 应用 Token'));
+        expect(text, contains('设备登录仍被拒绝'));
+        expect(text, isNot(contains('app-token-ghijkl789012')));
+
+        await tester.tap(find.byKey(deviceFailureCloseKey));
+        await tester.pumpAndSettle();
+      },
+    );
+
+    testWidgets('-21 without a stored app token explains the failure directly', (
+      tester,
+    ) async {
+      final api = FakeHomeApiService(
+        startResult: const DrinkResult(
+          success: false,
+          code: -21,
+          message: '扫码或应用市场下载慧生活798APP',
+        ),
+      );
+      await pumpHomePage(
+        tester,
+        api: api,
+        accountService: _StubAccountService(_accountFor(appToken: '')),
+      );
+
+      await tester.tap(find.byKey(primaryActionKey));
+      await tester.pumpAndSettle();
+
+      expect(api.probeCalls, 0, reason: '没有应用 Token 就没得探测');
+      expect(api.appTokenStartCalls, 0);
+      expect(find.byKey(deviceFailureDialogKey), findsOneWidget);
+      expect(find.text('设备登录未被接受'), findsOneWidget);
+      expect(find.textContaining('是否填反'), findsOneWidget);
+
+      await tester.tap(find.byKey(deviceFailureCloseKey));
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets('a network failure opens the diagnostics dialog', (
+      tester,
+    ) async {
+      final copy = _installClipboard();
+      final api = FakeHomeApiService(
+        startResult: const DrinkResult(
+          success: false,
+          endpoint: '/dev/start',
+          transportError: 'connectionError · 连接超时',
+        ),
+      );
+      await pumpHomePage(tester, api: api);
+      final controller = Get.find<HomeController>();
+
+      await tester.tap(find.byKey(primaryActionKey));
+      await tester.pumpAndSettle();
+
+      expect(controller.isDrinking.value, isFalse);
+      expect(find.byKey(deviceFailureDialogKey), findsOneWidget);
+      expect(find.text('设备无响应，请检查设备状态'), findsOneWidget);
+
+      await tester.tap(find.byKey(deviceFailureCopyKey));
+      await tester.pump();
+      final text = copy();
+      expect(text, contains('操作: start (/dev/start)'));
+      expect(text, contains('网络错误 connectionError · 连接超时'));
+      expect(text, isNot(contains('业务码')));
+
+      await tester.tap(find.byKey(deviceFailureCloseKey));
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets('settings diagnostics shows, copies and clears stored failures', (
+      tester,
+    ) async {
+      final copy = _installClipboard();
+      final api = await pumpHomePage(
+        tester,
+        api: FakeHomeApiService(
+          startResult: const DrinkResult(
+            success: false,
+            code: -100,
+            message: '余额不足',
+          ),
+        ),
+      );
+
+      await tester.tap(find.byKey(primaryActionKey));
+      await tester.pumpAndSettle();
+      expect(find.byKey(deviceFailureDialogKey), findsOneWidget);
+      await tester.tap(find.byKey(deviceFailureCloseKey));
+      await tester.pumpAndSettle();
+      expect(api.startCalls, 1);
+
+      await tester.tap(find.byTooltip('设置'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 700));
+      await tester.tap(find.byKey(settingsDiagnosticsKey));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+
+      expect(find.byKey(diagnosticsHistoryDialogKey), findsOneWidget);
+      expect(find.textContaining('drink_798 诊断信息 v1'), findsOneWidget);
+      expect(find.textContaining('操作: start (/dev/start)'), findsOneWidget);
+
+      await tester.tap(find.byKey(diagnosticsHistoryCopyKey));
+      await tester.pump();
+      expect(copy(), contains('drink_798 诊断信息 v1'));
       await dismissSnack(tester);
+
+      await tester.tap(find.byKey(diagnosticsHistoryClearKey));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 200));
+      expect(find.text('暂无设备操作失败记录'), findsOneWidget);
+
+      await tester.tap(find.byKey(diagnosticsHistoryCloseKey));
+      await tester.pumpAndSettle();
+      expect(find.byKey(diagnosticsHistoryDialogKey), findsNothing);
+    });
+
+    testWidgets('settings diagnostics starts empty on a fresh install', (
+      tester,
+    ) async {
+      await pumpHomePage(tester);
+      await tester.tap(find.byTooltip('设置'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 700));
+      await tester.tap(find.byKey(settingsDiagnosticsKey));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+
+      expect(find.text('暂无设备操作失败记录'), findsOneWidget);
+      expect(
+        tester.widget<TextButton>(find.byKey(diagnosticsHistoryCopyKey)).onPressed,
+        isNull,
+      );
+
+      await tester.tap(find.byKey(diagnosticsHistoryCloseKey));
+      await tester.pumpAndSettle();
     });
 
     testWidgets('a wallet start syncs the score switch first', (tester) async {
@@ -3344,7 +3677,7 @@ void main() {
         );
         await dismissSnack(tester);
 
-        // 2. 开始接水被服务端拒绝 → 错误色
+        // 2. 开始接水被服务端拒绝（已知可操作错误）→ 错误色
         Get.reset();
         await pumpHomePage(
           tester,
@@ -3352,8 +3685,8 @@ void main() {
           api: FakeHomeApiService(
             startResult: const DrinkResult(
               success: false,
-              code: -100,
-              message: '系统错误',
+              code: -52,
+              message: '余额不足',
             ),
           ),
         );
@@ -3361,7 +3694,7 @@ void main() {
         await tester.pump();
         kinds['error'] = (
           bg: snack(tester).backgroundColor,
-          fg: snackLabel(tester, '系统错误'),
+          fg: snackLabel(tester, '账户欠费，请充值后再使用'),
         );
         await dismissSnack(tester);
 

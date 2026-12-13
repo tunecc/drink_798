@@ -127,6 +127,29 @@ void main() {
       expect(headers.containsKey('Accept-Encoding'), isFalse);
       expect(headers.containsKey('Connection'), isFalse);
     });
+
+    test('结果携带端点与 HTTP 状态供诊断使用', () async {
+      final api = DrinkApiService();
+      await api.isLoggedIn();
+      final result = await api.startDrinking(deviceId: 'device123');
+
+      expect(result.endpoint, '/dev/start');
+      expect(result.httpStatus, 200);
+    });
+
+    test('authToken 只覆盖本次 Authorization，不改当前登录态', () async {
+      final api = DrinkApiService();
+      await api.isLoggedIn();
+      final before = api.activeToken;
+
+      await api.startDrinking(
+        deviceId: 'device123',
+        authToken: 'app-token-1234',
+      );
+
+      expect(adapter.captured?.headers['Authorization'], 'app-token-1234');
+      expect(api.activeToken, before);
+    });
   });
 
   group('DrinkApiService.setUseScore 请求形状', () {
@@ -541,6 +564,21 @@ void main() {
       expect(result.success, isFalse);
       expect(result.code, -100);
       expect(result.message, '系统错误');
+      expect(result.endpoint, '/dev/end');
+      expect(result.httpStatus, 200);
+    });
+
+    test('网络异常保留端点与可诊断的传输错误', () async {
+      final api = DrinkApiService();
+      await api.isLoggedIn();
+      api.setHttpClientAdapter(_ThrowingAdapter());
+
+      final result = await api.startDrinking(deviceId: 'device123');
+
+      expect(result.success, isFalse);
+      expect(result.code, isNull);
+      expect(result.endpoint, '/dev/start');
+      expect(result.transportError, contains('connectionError'));
     });
 
     test('login 不使用本地残留 token', () async {

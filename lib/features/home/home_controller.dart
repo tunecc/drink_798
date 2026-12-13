@@ -4,15 +4,19 @@ import 'package:get/get.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../core/app_controller.dart';
+import '../../core/app_info.dart';
 import '../../core/models/account.dart';
 import '../../core/models/device_model.dart';
 import '../../core/models/settlement_bill.dart';
 import '../../core/models/water_usage.dart';
 import '../../core/services/account_service.dart';
+import '../../core/services/diagnostic_log.dart';
 import '../../core/services/drink_api_service.dart';
+import '../../core/utils/account_display.dart';
 import '../../core/utils/account_prefs_keys.dart';
 import '../../core/utils/device_order.dart';
 import '../scanner/scanner_page.dart';
+import 'device_failure_dialog.dart';
 import 'home_prompt_colors.dart';
 
 /// 失败提示的呈现内容。
@@ -21,6 +25,7 @@ class DrinkFailurePrompt {
     required this.title,
     required this.message,
     required this.isSessionExpired,
+    this.isKnownActionable = false,
   });
 
   final String title;
@@ -28,6 +33,10 @@ class DrinkFailurePrompt {
 
   /// 是否为登录态过期。用于选择提示配色。
   final bool isSessionExpired;
+
+  /// 是否为已知、用户可自行处理的业务拒绝（欠费、需支付、签约等）。
+  /// 这类提示继续用 snackbar；其余设备失败弹出带诊断信息的对话框。
+  final bool isKnownActionable;
 }
 
 /// 钱包支付被拒时按服务端返回码给出可操作的提示。
@@ -43,7 +52,8 @@ const _paymentRejectionPrompts = <int, String>{
 
 /// 把服务端返回转换为用户可读的失败提示。
 ///
-/// 登录态过期（code -99）单独引导重新登录；钱包支付被拒的已知码
+/// 登录态过期（code -99）单独引导重新登录；设备登录被拒（code -21）
+/// 解释原因并给出检查 Token / 重新登录的指引；钱包支付被拒的已知码
 /// （-52/-82/-88/-87）给出可操作提示；其他业务错误透出服务端信息；
 /// 都没有时退回 [fallback]。
 DrinkFailurePrompt drinkFailurePrompt(
@@ -58,6 +68,19 @@ DrinkFailurePrompt drinkFailurePrompt(
     );
   }
 
+  // 服务端文案是“扫码或应用市场下载慧生活798APP”，容易被误解成第三方
+  // 客户端不能用；真实语义是设备登录信息未被接受。
+  if (result.code == -21) {
+    return const DrinkFailurePrompt(
+      title: '设备登录未被接受',
+      message:
+          '当前账号的登录信息不能用于设备控制。'
+          '请检查导入的 Token 是否填反，或在官方 App 重新登录后重新导入设备 Token；'
+          '也可以改用短信登录。',
+      isSessionExpired: false,
+    );
+  }
+
   final rejection =
       result.code == null ? null : _paymentRejectionPrompts[result.code];
   if (rejection != null) {
@@ -65,6 +88,7 @@ DrinkFailurePrompt drinkFailurePrompt(
       title: '失败',
       message: rejection,
       isSessionExpired: false,
+      isKnownActionable: true,
     );
   }
 
@@ -84,6 +108,7 @@ class HomeController extends GetxController {
   HomeController({
     DrinkApiService? apiService,
     AccountService? accountService,
+    DiagnosticLog? diagnosticLog,
     Future<bool> Function(String key)? removePreference,
     Future<bool> Function(String key, String value)? setPreference,
     DateTime Function()? clock,
@@ -93,12 +118,14 @@ class HomeController extends GetxController {
            (Get.isRegistered<AccountService>()
                ? Get.find<AccountService>()
                : null),
+       _diagnostics = diagnosticLog ?? DiagnosticLog(),
        _removePreference = removePreference,
        _setPreference = setPreference,
        _clock = clock ?? DateTime.now;
 
   final DrinkApiService _apiService;
   final AccountService? _accountService;
+  final DiagnosticLog _diagnostics;
   final Future<bool> Function(String key)? _removePreference;
   final Future<bool> Function(String key, String value)? _setPreference;
   final DateTime Function() _clock;
@@ -867,9 +894,61 @@ class HomeController extends GetxController {
         _sessionStartedAt = startedAt;
         _startStatusCheck();
         _ok('开始接水');
-      } else {
-        _fail(result, fallback: '设备无响应，请检查设备状态');
+        return;
       }
+
+      // 服务端 -21 表示设备登录信息未被接受。导入的 qlife 账号可能把设备
+      // Token 放在了 appToken 槽位；只有在重新探测确认它与主 Token 属于
+      // 同一账号时，才用它对本次 dev/start 重试一次，避免用错账号启动。
+      final account = _accountService?.current;
+      final attempts = <DiagnosticAttempt>[
+        _attempt('main', result, account?.token ?? _apiService.activeToken),
+      ];
+      var finalResult = result;
+      var appTokenIdentity = account?.appToken.isNotEmpty == true
+          ? 'not-checked'
+          : 'absent';
+      var fallbackOutcome = 'not-attempted';
+
+      if (result.code == -21 &&
+          account != null &&
+          account.appToken.isNotEmpty &&
+          account.appToken != account.token) {
+        final probe = await _apiService.probeToken(account.appToken);
+        appTokenIdentity = probe.valid
+            ? (_sameAccount(account, probe) ? 'matched' : 'mismatched')
+            : (probe.failure == TokenProbeFailure.rateLimited
+                  ? 'unverifiable'
+                  : 'invalid');
+        if (appTokenIdentity == 'matched') {
+          final retry = await _apiService.startDrinking(
+            deviceId: deviceId,
+            ptype: DrinkApiService.walletPaymentType,
+            authToken: account.appToken,
+          );
+          attempts.add(_attempt('app', retry, account.appToken));
+          fallbackOutcome = retry.success ? 'succeeded' : 'failed';
+          finalResult = retry;
+          if (retry.success) {
+            isDrinking.value = true;
+            _sessionStartedAt = startedAt;
+            _startStatusCheck();
+            _ok('开始接水');
+            return;
+          }
+        }
+      }
+
+      await _fail(
+        finalResult,
+        fallback: '设备无响应，请检查设备状态',
+        operation: 'start',
+        endpoint: finalResult.endpoint ?? '/dev/start',
+        deviceId: deviceId,
+        attempts: attempts,
+        appTokenIdentity: appTokenIdentity,
+        fallbackOutcome: fallbackOutcome,
+      );
     } catch (e) {
       _err('操作失败');
     } finally {
@@ -895,7 +974,20 @@ class HomeController extends GetxController {
         unawaited(_loadUsageSummary());
         _startSettlementReport(deviceId);
       } else {
-        _fail(result, fallback: '结算可能未成功，请检查');
+        await _fail(
+          result,
+          fallback: '结算可能未成功，请检查',
+          operation: 'stop',
+          endpoint: result.endpoint ?? '/dev/end',
+          deviceId: deviceId,
+          attempts: [
+            _attempt(
+              'main',
+              result,
+              _accountService?.current?.token ?? _apiService.activeToken,
+            ),
+          ],
+        );
       }
     } catch (e) {
       isDrinking.value = false;
@@ -986,28 +1078,108 @@ class HomeController extends GetxController {
 
   /// 按服务端返回码呈现失败原因。
   ///
-  /// 登录态过期时引导重新登录，其他错误透出服务端信息；
-  /// 都没有时退回 [fallback]，不再一律提示设备无响应。
-  void _fail(DrinkResult result, {required String fallback}) {
+  /// 登录态过期和已知可操作的支付拒绝继续用 snackbar；其他设备失败弹出
+  /// 带脱敏诊断信息的对话框，便于用户把实际原因反馈回来。
+  Future<void> _fail(
+    DrinkResult result, {
+    required String fallback,
+    required String operation,
+    required String endpoint,
+    required String deviceId,
+    List<DiagnosticAttempt>? attempts,
+    String appTokenIdentity = 'not-checked',
+    String fallbackOutcome = 'not-attempted',
+  }) async {
     final prompt = drinkFailurePrompt(result, fallback: fallback);
-    if (prompt.isSessionExpired) {
+    if (prompt.isSessionExpired || prompt.isKnownActionable) {
       Get.snackbar(
         prompt.title,
         prompt.message,
         snackPosition: SnackPosition.BOTTOM,
-        backgroundColor: HomePromptColors.warning,
+        backgroundColor: prompt.isSessionExpired
+            ? HomePromptColors.warning
+            : HomePromptColors.error,
         colorText: HomePromptColors.label,
       );
       return;
     }
 
-    Get.snackbar(
-      prompt.title,
-      prompt.message,
-      snackPosition: SnackPosition.BOTTOM,
-      backgroundColor: HomePromptColors.error,
-      colorText: HomePromptColors.label,
+    final account = _accountService?.current;
+    final entry = DeviceFailureDiagnostic(
+      time: _clock(),
+      operation: operation,
+      endpoint: endpoint,
+      accountUidMasked: maskIdentifier(account?.uid ?? ''),
+      accountEidMasked: maskIdentifier(account?.eid ?? ''),
+      accountPhoneMasked: maskIdentifier(account?.phone ?? ''),
+      deviceIdMasked: maskIdentifier(deviceId),
+      appVersion: AppInfo.fullVersion,
+      platform: AppInfo.platform,
+      appTokenState: (account?.appToken.isNotEmpty ?? false)
+          ? 'present'
+          : 'absent',
+      appTokenIdentity: appTokenIdentity,
+      fallbackOutcome: fallbackOutcome,
+      attempts:
+          attempts ??
+          [
+            _attempt(
+              'main',
+              result,
+              account?.token ?? _apiService.activeToken,
+            ),
+          ],
     );
+
+    try {
+      await _diagnostics.record(entry);
+    } catch (_) {
+      // 诊断写入失败不应掩盖原始业务错误或阻止用户看到提示。
+    }
+
+    await showDeviceFailureDialog(
+      title: prompt.title,
+      message: prompt.message,
+      diagnosticText: entry.toText(),
+    );
+  }
+
+  DiagnosticAttempt _attempt(
+    String credential,
+    DrinkResult result,
+    String token,
+  ) {
+    return DiagnosticAttempt(
+      credential: credential,
+      tokenFingerprint: tokenFingerprint(token),
+      httpStatus: result.httpStatus,
+      code: result.code,
+      message: _sanitizeMessage(result.message),
+      transportError: _sanitizeMessage(result.transportError),
+    );
+  }
+
+  /// Keeps copied diagnostics short and single-line.
+  static String? _sanitizeMessage(String? value) {
+    if (value == null) return null;
+    final trimmed = value.replaceAll(RegExp(r'\s+'), ' ').trim();
+    if (trimmed.isEmpty) return null;
+    return trimmed.length <= 160
+        ? trimmed
+        : '${trimmed.substring(0, 160)}…';
+  }
+
+  /// uid 优先；uid 缺失时用手机号判断 appToken 是否属于当前账号。
+  static bool _sameAccount(Account account, TokenProbeResult probe) {
+    if (account.uid.isNotEmpty && probe.uid.isNotEmpty) {
+      return account.uid == probe.uid;
+    }
+    final accountPhone = account.phone.replaceAll(RegExp(r'[^0-9]'), '');
+    final probePhone = probe.phone.replaceAll(RegExp(r'[^0-9]'), '');
+    if (accountPhone.isNotEmpty && probePhone.isNotEmpty) {
+      return accountPhone == probePhone;
+    }
+    return false;
   }
 
   /// 开始状态检查

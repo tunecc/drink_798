@@ -49,12 +49,20 @@ class TokenImportResolver {
           : candidate.phone;
       final appValid =
           appToken.isNotEmpty && result.app != null && result.app!.valid;
+      // A device-capable app token is only usable for the same account. Keep
+      // it only when both probes agree on uid (or on phone when uid is absent).
+      final appSameIdentity = appValid && _sameIdentity(result.main, result.app!);
 
       if (appToken.isNotEmpty && !appValid) {
         final reason = result.app?.failure == TokenProbeFailure.rateLimited
             ? 'app token not verified; only the main token was saved'
             : 'app token rejected; only the main token was saved';
         notices.add('Line $line: $reason');
+      } else if (appToken.isNotEmpty && appValid && !appSameIdentity) {
+        notices.add(
+          'Line $line: app token belongs to another account; '
+          'only the main token was saved',
+        );
       }
 
       var index = -1;
@@ -77,7 +85,7 @@ class TokenImportResolver {
               ? result.main.name.trim()
               : current.name,
           token: mainToken,
-          appToken: appValid ? appToken : current.appToken,
+          appToken: appSameIdentity ? appToken : current.appToken,
           status: AccountStatus.active,
           updatedAt: now,
         );
@@ -91,7 +99,7 @@ class TokenImportResolver {
             phone: phone,
             name: result.main.name.trim(),
             token: mainToken,
-            appToken: appValid ? appToken : '',
+            appToken: appSameIdentity ? appToken : '',
             createdAt: now,
             updatedAt: now,
           ),
@@ -114,4 +122,21 @@ class TokenImportResolver {
       notices: notices,
     );
   }
+
+  /// Whether two probes resolve to the same account. uid is authoritative when
+  /// both sides provide it; otherwise a non-empty phone number is required.
+  static bool _sameIdentity(TokenProbeResult main, TokenProbeResult app) {
+    if (main.uid.isNotEmpty && app.uid.isNotEmpty) {
+      return main.uid == app.uid;
+    }
+    final mainPhone = _digits(main.phone);
+    final appPhone = _digits(app.phone);
+    if (mainPhone.isNotEmpty && appPhone.isNotEmpty) {
+      return mainPhone == appPhone;
+    }
+    return false;
+  }
+
+  static String _digits(String value) =>
+      value.replaceAll(RegExp(r'[^0-9]'), '');
 }

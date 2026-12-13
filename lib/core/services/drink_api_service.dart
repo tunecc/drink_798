@@ -19,6 +19,9 @@ class DrinkResult {
     required this.success,
     this.code,
     this.message,
+    this.httpStatus,
+    this.endpoint,
+    this.transportError,
   });
 
   /// 服务端返回码为 0 时为真。
@@ -29,6 +32,17 @@ class DrinkResult {
 
   /// 服务端返回的错误信息；成功时为 null。
   final String? message;
+
+  /// HTTP 状态码；请求未完成或未取得响应时为 null。
+  ///
+  /// 仅用于用户可复制的故障诊断，不参与业务判断。
+  final int? httpStatus;
+
+  /// 请求端点（如 `/dev/start`）；仅用于故障诊断。
+  final String? endpoint;
+
+  /// 网络层错误的简短描述（类型与 Dio 消息）；业务错误时为 null。
+  final String? transportError;
 
   /// 登录态过期。服务端以 -99 表示。
   bool get isSessionExpired => code == -99;
@@ -579,12 +593,19 @@ class DrinkApiService {
   ///
   /// [ptype] 缺省为钱包支付（91），它是唯一的开始请求类型；被拒时
   /// 调用方按错误码如实提示，不存在改用其他支付方式的重试。
+  ///
+  /// [authToken] 仅供设备登录被拒后的同账号回退使用；传入时只覆盖本次
+  /// 请求的 Authorization，不改变服务当前保存的登录态。
   Future<DrinkResult> startDrinking({
     required String deviceId,
     int ptype = walletPaymentType,
+    String? authToken,
   }) async {
-    String url = "$_baseUrl/dev/start";
-    Options options = await _authOptions();
+    const endpoint = '/dev/start';
+    String url = "$_baseUrl$endpoint";
+    final options = authToken == null
+        ? await _authOptions()
+        : Options(headers: {'Authorization': authToken});
 
     // 业务参数对齐官方：did、upgrade、ptype、args、rcp、cnt。
     // args 对饮水设备为空串（官方仅在洗衣机、吹风机、触碰开锁三类设备填 JSON）。
@@ -604,9 +625,23 @@ class DrinkApiService {
         queryParameters: params,
         options: options,
       );
-      return _toResult(response.data);
+      return _toResult(
+        response.data,
+        endpoint: endpoint,
+        httpStatus: response.statusCode,
+      );
+    } on DioException catch (e) {
+      return DrinkResult(
+        success: false,
+        endpoint: endpoint,
+        transportError: _transportDescription(e),
+      );
     } catch (e) {
-      return const DrinkResult(success: false);
+      return DrinkResult(
+        success: false,
+        endpoint: endpoint,
+        transportError: e.runtimeType.toString(),
+      );
     }
   }
 
@@ -618,7 +653,8 @@ class DrinkApiService {
   /// {"useScore":1}` 同步。与所有非登录请求一致：不签名、不带
   /// ApplicationType（官方 iOS 客户端不发送该头）。
   Future<DrinkResult> setUseScore({int value = 1}) async {
-    String url = "$_baseUrl/acc/upt";
+    const endpoint = '/acc/upt';
+    String url = "$_baseUrl$endpoint";
     Options options = await _authOptions();
 
     try {
@@ -627,9 +663,23 @@ class DrinkApiService {
         data: {"useScore": value},
         options: options,
       );
-      return _toResult(response.data);
+      return _toResult(
+        response.data,
+        endpoint: endpoint,
+        httpStatus: response.statusCode,
+      );
+    } on DioException catch (e) {
+      return DrinkResult(
+        success: false,
+        endpoint: endpoint,
+        transportError: _transportDescription(e),
+      );
     } catch (e) {
-      return const DrinkResult(success: false);
+      return DrinkResult(
+        success: false,
+        endpoint: endpoint,
+        transportError: e.runtimeType.toString(),
+      );
     }
   }
 
@@ -637,7 +687,8 @@ class DrinkApiService {
   ///
   /// `rcp=false` 与官方客户端一致（上游实测形状）。
   Future<DrinkResult> stopDrinking({required String deviceId}) async {
-    String url = "$_baseUrl/dev/end";
+    const endpoint = '/dev/end';
+    String url = "$_baseUrl$endpoint";
     Options options = await _authOptions();
 
     Map<String, dynamic> params = {"did": deviceId, "rcp": false};
@@ -648,18 +699,40 @@ class DrinkApiService {
         queryParameters: params,
         options: options,
       );
-      return _toResult(response.data);
+      return _toResult(
+        response.data,
+        endpoint: endpoint,
+        httpStatus: response.statusCode,
+      );
+    } on DioException catch (e) {
+      return DrinkResult(
+        success: false,
+        endpoint: endpoint,
+        transportError: _transportDescription(e),
+      );
     } catch (e) {
-      return const DrinkResult(success: false);
+      return DrinkResult(
+        success: false,
+        endpoint: endpoint,
+        transportError: e.runtimeType.toString(),
+      );
     }
   }
 
   /// 把服务端响应转为 [DrinkResult]。
   ///
   /// 响应形状为 `{"code": <int>, "msg": <string>}`。
-  DrinkResult _toResult(dynamic data) {
+  DrinkResult _toResult(
+    dynamic data, {
+    String? endpoint,
+    int? httpStatus,
+  }) {
     if (data is! Map) {
-      return const DrinkResult(success: false);
+      return DrinkResult(
+        success: false,
+        endpoint: endpoint,
+        httpStatus: httpStatus,
+      );
     }
     final code = data['code'];
     final message = data['msg'];
@@ -667,7 +740,18 @@ class DrinkApiService {
       success: code == 0,
       code: code is int ? code : null,
       message: message is String && message.isNotEmpty ? message : null,
+      endpoint: endpoint,
+      httpStatus: httpStatus,
     );
+  }
+
+  static String _transportDescription(DioException error) {
+    final parts = <String>[error.type.name];
+    final status = error.response?.statusCode;
+    if (status != null) parts.add('HTTP $status');
+    final message = error.message;
+    if (message != null && message.isNotEmpty) parts.add(message);
+    return parts.join(' · ');
   }
 
   /// 检查设备状态

@@ -23,9 +23,28 @@ void main() {
       );
 
       expect(prompt.isSessionExpired, isFalse);
+      expect(prompt.isKnownActionable, isFalse);
       expect(prompt.title, '失败');
       expect(prompt.message, '系统错误');
       expect(prompt.message, isNot(contains('设备无响应')));
+    });
+
+    test('设备登录被拒（-21）给出可操作的本地提示', () {
+      final prompt = drinkFailurePrompt(
+        const DrinkResult(
+          success: false,
+          code: -21,
+          message: '扫码或应用市场下载慧生活798APP',
+        ),
+        fallback: '设备无响应，请检查设备状态',
+      );
+
+      expect(prompt.isSessionExpired, isFalse);
+      expect(prompt.isKnownActionable, isFalse);
+      expect(prompt.title, '设备登录未被接受');
+      expect(prompt.message, contains('Token'));
+      expect(prompt.message, contains('短信登录'));
+      expect(prompt.message, isNot(contains('扫码或应用市场下载')));
     });
 
     test('无服务端信息时退回 fallback', () {
@@ -45,6 +64,7 @@ void main() {
       );
 
       expect(prompt.isSessionExpired, isFalse);
+      expect(prompt.isKnownActionable, isTrue);
       expect(prompt.message, contains('充值'));
     });
 

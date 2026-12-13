@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:drink_water_app/core/models/account.dart';
 import 'package:drink_water_app/core/models/account_balance.dart';
 import 'package:drink_water_app/core/models/device_status.dart';
 import 'package:drink_water_app/core/services/drink_api_service.dart';
@@ -37,6 +38,8 @@ class FakeHomeApiService extends DrinkApiService {
     this.loggedIn = true,
     this.statusQueue = const [],
     this.setUseScoreResult = const DrinkResult(success: true, code: 0),
+    this.appTokenStartResult = const DrinkResult(success: true, code: 0),
+    this.appProbeResult,
   }) : super.test();
 
   final List<Map<String, dynamic>> devices;
@@ -89,8 +92,17 @@ class FakeHomeApiService extends DrinkApiService {
   /// setUseScore 的替身返回；默认成功，供同步失败用例覆写。
   final DrinkResult setUseScoreResult;
 
+  /// 用 appToken 重试 dev/start 时的替身返回。
+  final DrinkResult appTokenStartResult;
+
+  /// probeToken 的替身返回；null 表示按不可达处理。
+  final TokenProbeResult? appProbeResult;
+
   int deviceListCalls = 0;
   int startCalls = 0;
+  int appTokenStartCalls = 0;
+  int probeCalls = 0;
+  String? lastStartAuthToken;
   int stopCalls = 0;
   int statusCalls = 0;
   int availableCalls = 0;
@@ -148,11 +160,28 @@ class FakeHomeApiService extends DrinkApiService {
   Future<DrinkResult> startDrinking({
     required String deviceId,
     int ptype = DrinkApiService.walletPaymentType,
+    String? authToken,
   }) async {
     startCalls++;
     startPtypes.add(ptype);
+    lastStartAuthToken = authToken;
+    if (authToken != null) {
+      appTokenStartCalls++;
+      callLog.add('startDrinkingWithAppToken');
+      return appTokenStartResult;
+    }
     callLog.add('startDrinking');
     return startResult;
+  }
+
+  @override
+  Future<TokenProbeResult> probeToken(String token) async {
+    probeCalls++;
+    return appProbeResult ??
+        const TokenProbeResult.failure(
+          TokenProbeFailure.unreachable,
+          message: 'no fake probe configured',
+        );
   }
 
   @override

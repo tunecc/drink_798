@@ -1,0 +1,455 @@
+# comet-execution: managed-run
+schema: comet.native.v4
+name: device-start-rejected-diagnostics
+language: zh-CN
+phase: archive
+status: done
+state_version: 8
+brief: brief.md
+document_constraints_version: 3
+spec_changes: []
+workspace:
+  isolation: current
+  change_branch: main
+  target_branch: main
+  finish: null
+loop:
+  stage: done
+  goal_cycle: 1
+  iteration: 1
+  attempt: 1
+  retry_epoch: 0
+  failed_iteration_count: 0
+  no_progress_count: 0
+  execution_failure_count: 0
+  previous_unresolved_ids: []
+  next_action: null
+acceptance:
+  - id: A1
+    source: brief.md
+    text: 开始接水返回服务端码 `-21` 时，界面显示标题为「设备登录未被接受」的对话框，正文给出检查 Token 是否填反、在官方 App
+      重新登录后重新导入或改用短信登录的可操作指引；原始服务端文案出现在诊断文本中。
+    result: passed
+    reason:
+      text: drinkFailurePrompt 对 code -21 返回标题「设备登录未被接受」和检查 Token 填反/官方 App
+        重登/短信登录指引；原始服务端文案作为 attempt.message 进入诊断文本。组件测试同时断言弹窗、指引与复制内容。
+      truncated: false
+  - id: A2
+    source: brief.md
+    text: 开始或结算发生未知服务端码或网络异常时，界面提供带「复制诊断信息」的失败对话框；已知支付拒绝码和登录过期仍沿用现有提示。
+    result: passed
+    reason:
+      text: 未知码 -100 与网络异常（transportError、code 为空）均弹出带「复制诊断信息」的对话框；-52 仍走
+        snackbar（round 5 测试）；-99 登录过期分支保持原有 warning snackbar。
+      truncated: false
+  - id: A3
+    source: brief.md
+    text: 复制出的诊断文本包含时间、操作、端点、服务端码、HTTP 状态（若取得）、App 版本、平台、账号/设备标识后 4 位、Token 长度与首尾各 4
+      位、是否存在 `appToken`；不包含完整 Token。
+    result: passed
+    reason:
+      text: toText 包含时间、操作+端点、App 版本+平台、账号/设备后 4 位、appToken
+        present/absent+identity、回退结果，以及每次尝试的 Token 指纹（len + 首尾 4 位）、HTTP
+        状态、业务码、服务端信息、网络错误；测试断言复制文本不含完整主 Token、appToken、手机号。
+      truncated: false
+  - id: A4
+    source: brief.md
+    text: 诊断记录在本机保留最近 5 次设备失败，重启后仍可读取；成功操作不会覆盖最近的失败记录；设置页可查看、复制和清空。
+    result: passed
+    reason:
+      text: DiagnosticLog 上限 5、新实例可读、可清空、坏数据降级为空的测试通过；代码检查确认 record 只在 _fail
+        失败路径调用，成功操作不会覆盖；设置页入口支持查看/复制全部/清空，空状态有提示。
+      truncated: false
+  - id: A5
+    source: brief.md
+    text: "`-21` 且存在 `appToken` 时，先探测 `appToken`：有效且 uid（uid 缺失时用手机号）与主 Token
+      一致才用它重试一次 `dev/start`；身份不一致、无法核验或探测失败时不重试。"
+    result: passed
+    reason:
+      text: 仅 code == -21、account 存在、appToken 非空且不同于主 Token 时调用 probeToken；uid 双方非空按
+        uid，否则按数字归一化手机号；matched 才用 authToken 重试一次。mismatched（其他
+        uid）测试确认不重试且不出第二请求；rateLimited 记 unverifiable、其他失败记 invalid，代码路径均不进入重试。
+      truncated: false
+  - id: A6
+    source: brief.md
+    text: 回退成功时进入正常接水流程；回退失败时展示同一可操作提示，诊断文本记录两次尝试及其结果。
+    result: passed
+    reason:
+      text: "matched 且重试成功时 isDrinking 为 true 并提示「开始接水」，测试通过；重试失败时复用 -21 提示弹窗，复制文本含「尝试
+        1 主 Token」「尝试 2 应用 Token」「回退: failed」及第二次服务端信息。"
+      truncated: false
+  - id: A7
+    source: brief.md
+    text: 导入 qlife 三字段输入时，`appToken` 与主 Token 身份不一致则丢弃并提示，不会在后续设备操作中被使用。
+    result: passed
+    reason:
+      text: TokenImportResolver 以 uid 优先、手机号兜底核验 main/app 身份；不一致或无法核验时丢弃 appToken 并给出
+        notice，测试覆盖同 uid 保留、手机号兜底保留、错账号丢弃、无法核验丢弃。
+      truncated: false
+builder_handoff:
+  candidate_id: device-start-rejected-diagnostics:3
+  identity_provider: skill-coordinated
+  builder_execution_ref: claude-drink798-20261213
+  iteration: 1
+  summary:
+    text: 已按已确认的 Shape 完成实现：1) 将服务端 -21 映射为「设备登录未被接受」的可操作提示；2)
+      设备开始/结算的未知业务码与网络异常改为带「复制诊断信息」的对话框，已知支付拒绝码（-52/-82/-88/-87）与登录过期（-99）保持原有
+      snackbar；3) 新增脱敏诊断记录（最近 5 次失败、重启保留、成功操作不写入），复制文本包含时间、端点、服务端码、HTTP 状态、App
+      版本、平台、账号/设备标识后 4 位、Token 长度与首尾 4 位及 appToken 状态，不含完整 Token；4)
+      设置页新增「故障诊断」入口，可查看、复制全部、清空；5) 服务端明确返回 -21 且账号存有 appToken 时，先 probeToken 核验
+      uid（uid 缺失时用手机号）与主 Token 一致，再以该 appToken 对本次 dev/start
+      重试最多一次，成功进入正常接水流程，失败则在同一条诊断里记录两次尝试；6) 导入 qlife 三字段时丢弃身份不一致或无法核验的 appToken
+      并提示。
+    truncated: false
+  addressed_acceptance_ids:
+    - A1
+    - A2
+    - A3
+    - A4
+    - A5
+    - A6
+    - A7
+  acceptance_review:
+    - id: A1
+      status: implemented-with-evidence
+      evidence:
+        - test/features/home/home_page_ui_test.dart：-21 弹窗、无
+          appToken、复制文本含原始服务端文案；test/features/home/drink_failure_prompt_test.dart：-21
+          提示映射。
+      note: 标题为「设备登录未被接受」，正文提示检查 Token 是否填反、官方 App 重新登录后重新导入或改用短信登录。
+    - id: A2
+      status: implemented-with-evidence
+      evidence:
+        - test/features/home/home_page_ui_test.dart：未知码 -100 与网络异常弹窗、-52 仍走
+          snackbar；test/core/services/drink_api_service_request_test.dart：网络错误上下文。
+      note: 已知支付拒绝码与 -99 登录过期保持 snackbar；其余开始/结算失败弹出带复制按钮的对话框。
+    - id: A3
+      status: implemented-with-evidence
+      evidence:
+        - test/core/services/diagnostic_log_test.dart；test/core/utils/account_display_test.dart；test/features/home/home_page_ui_test.dart
+          复制内容断言。
+      note: 复制文本包含全部要求字段，且明确断言不含完整 Token、appToken、手机号。
+    - id: A4
+      status: implemented-with-evidence
+      evidence:
+        - test/core/services/diagnostic_log_test.dart：5
+          条上限、新实例读取、清空；test/features/home/home_page_ui_test.dart：设置入口查看/复制/清空/空状态。
+      note: 仅失败路径调用 record，成功操作不会写入诊断记录。
+    - id: A5
+      status: implemented-with-evidence
+      evidence:
+        - test/features/home/home_page_ui_test.dart：同 uid 才重试、其他 uid 不重试、无
+          appToken
+          不探测；test/core/services/token_import_resolver_test.dart：uid/手机号身份规则。
+      note: 重试前 probeToken；uid 双方非空以 uid 为准，否则用数字归一化手机号；rateLimited 记为
+        unverifiable，其余失败记为 invalid，均不重试。
+    - id: A6
+      status: implemented-with-evidence
+      evidence:
+        - "test/features/home/home_page_ui_test.dart：重试成功进入 isDrinking
+          并显示「开始接水」；重试失败弹同一提示且复制文本包含「尝试 1 主 Token」「尝试 2 应用 Token」「回退: failed」。"
+      note: 两次尝试与回退结果均写入同一条诊断记录。
+    - id: A7
+      status: implemented-with-evidence
+      evidence:
+        - lib/core/services/token_import_resolver.dart 的
+          _sameIdentity；test/core/services/token_import_resolver_test.dart
+          四个身份场景。
+      note: 身份不一致或无法核验时丢弃 appToken（合并场景保留原值）并给出 notices 提示，后续设备操作不会使用该 Token。
+  checks:
+    - name:
+        text: fvm flutter analyze
+        truncated: false
+      result: passed
+      note:
+        text: 在 /Users/tune/Develop/GitHub/drink_798 执行：fvm flutter analyze → 1 issue
+          found，仅有改动前已存在的 constant_identifier_names
+          info（lib/core/services/drink_api_signer.dart:107 LOGIN_SALT）；本次改动相关文件无
+          warning/error。
+        truncated: false
+      acceptance_ids:
+        - A1
+        - A2
+        - A3
+        - A4
+        - A5
+        - A6
+        - A7
+    - name:
+        text: fvm flutter test（全量）
+        truncated: false
+      result: passed
+      note:
+        text: "在 /Users/tune/Develop/GitHub/drink_798 执行：fvm flutter test → 00:14 +417:
+          All tests passed!"
+        truncated: false
+      acceptance_ids:
+        - A1
+        - A2
+        - A3
+        - A4
+        - A5
+        - A6
+        - A7
+    - name:
+        text: 首页失败弹窗与诊断入口组件测试
+        truncated: false
+      result: passed
+      note:
+        text: test/features/home/home_page_ui_test.dart：120 个测试通过。新增/更新覆盖：-21
+          弹窗标题与操作指引、复制后按钮变为「已复制」且文本含服务端原文、无 appToken
+          时直接解释、身份不一致不重试、同身份重试成功进入接水、重试失败记录两次尝试、未知码与网络异常弹窗、设置「故障诊断」查看/复制/清空及空状态。复制文本断言不含完整主
+          Token、appToken 与手机号。
+        truncated: false
+      acceptance_ids:
+        - A1
+        - A2
+        - A3
+        - A4
+        - A5
+        - A6
+    - name:
+        text: 诊断日志单元测试
+        truncated: false
+      result: passed
+      note:
+        text: test/core/services/diagnostic_log_test.dart：文本字段完整、JSON 往返、最近 5
+          条保留、实例重建后仍可读取、清空、损坏存储安全降级、复制文本按新到旧排序；断言文本不含完整 Token。
+        truncated: false
+      acceptance_ids:
+        - A3
+        - A4
+    - name:
+        text: Token 导入身份校验测试
+        truncated: false
+      result: passed
+      note:
+        text: test/core/services/token_import_resolver_test.dart：同 uid 保留 appToken、uid
+          缺失时按手机号一致保留、身份不一致丢弃并提示、无法核验丢弃。
+        truncated: false
+      acceptance_ids:
+        - A7
+    - name:
+        text: 脱敏指纹单元测试
+        truncated: false
+      result: passed
+      note:
+        text: test/core/utils/account_display_test.dart：tokenFingerprint 输出长度与首尾 4 位，空
+          Token 为 empty；maskIdentifier 仅保留后 4 位，短值与空值全遮蔽。
+        truncated: false
+      acceptance_ids:
+        - A3
+    - name:
+        text: 设备请求结果上下文测试
+        truncated: false
+      result: passed
+      note:
+        text: test/core/services/drink_api_service_request_test.dart：start/stop/setUseScore
+          结果携带端点与 HTTP 状态；authToken 仅覆盖本次请求且不改变当前登录态；网络异常保留端点并给出连接错误描述。
+        truncated: false
+      acceptance_ids:
+        - A2
+        - A3
+        - A5
+    - name:
+        text: App 版本常量测试
+        truncated: false
+      result: passed
+      note:
+        text: test/core/app_info_test.dart：AppInfo.version/build 与 pubspec.yaml
+          一致，保证诊断文本中的版本可对应当前构建。
+        truncated: false
+      acceptance_ids:
+        - A3
+  checks_truncated: false
+  known_limits:
+    - text: 未在真实受影响用户环境或真实 -21 响应上复现；触发路径与文案由单元/组件测试覆盖，真实服务端接受 appToken 回退与否仍以线上返回为准。
+      truncated: false
+    - text: brief 的范围表把 appToken 探测列在 account_service.dart，实际实现放在 HomeController
+        的一次性回退流程中，以便与本次 dev/start 重试保持原子；行为与验收 A5/A6 一致。
+      truncated: false
+    - text: 诊断只保存在本机 SharedPreferences，不自动上报；需要用户主动复制反馈。
+      truncated: false
+  known_limits_truncated: false
+  review: null
+  submitted_at: 2026-12-13T03:05:41.903Z
+blockers: []
+verification:
+  candidate_id: device-start-rejected-diagnostics:3
+  identity_provider: skill-coordinated
+  verifier_execution_ref: claude-drink798-20261213
+  iteration: 1
+  attempt: 1
+  assurance: self-reviewed
+  verdict: pass
+  checks: []
+  reported_checks:
+    - name:
+        text: fvm flutter analyze
+        truncated: false
+      result: passed
+      note:
+        text: 在 /Users/tune/Develop/GitHub/drink_798 执行：fvm flutter analyze → 1 issue
+          found，仅有改动前已存在的 constant_identifier_names
+          info（lib/core/services/drink_api_signer.dart:107 LOGIN_SALT）；本次改动相关文件无
+          warning/error。
+        truncated: false
+      acceptance_ids:
+        - A1
+        - A2
+        - A3
+        - A4
+        - A5
+        - A6
+        - A7
+      reason:
+        text: 验收时重跑，确认候选实现与测试仍无新增静态问题。
+        truncated: false
+    - name:
+        text: fvm flutter test（全量）
+        truncated: false
+      result: passed
+      note:
+        text: "在 /Users/tune/Develop/GitHub/drink_798 执行：fvm flutter test → 00:14 +417:
+          All tests passed!"
+        truncated: false
+      acceptance_ids:
+        - A1
+        - A2
+        - A3
+        - A4
+        - A5
+        - A6
+        - A7
+      reason:
+        text: 验收时重跑全量测试，基于当前候选工作树而非复用 Build 阶段日志。
+        truncated: false
+    - name:
+        text: 首页失败弹窗与诊断入口组件测试
+        truncated: false
+      result: passed
+      note:
+        text: test/features/home/home_page_ui_test.dart：120 个测试通过。覆盖 -21
+          弹窗与操作指引、复制后「已复制」、无 appToken
+          直接解释、身份不一致不重试、同身份重试成功进入接水、重试失败记录两次尝试、未知码与网络异常弹窗、设置「故障诊断」查看/复制/清空及空状态；复制文本断言不含完整
+          Token/appToken/手机号。
+        truncated: false
+      acceptance_ids:
+        - A1
+        - A2
+        - A3
+        - A4
+        - A5
+        - A6
+    - name:
+        text: 诊断日志单元测试
+        truncated: false
+      result: passed
+      note:
+        text: test/core/services/diagnostic_log_test.dart：文本字段完整、JSON 往返、最近 5
+          条保留、实例重建后仍可读取、清空、损坏存储安全降级、复制文本按新到旧排序；断言文本不含完整 Token。
+        truncated: false
+      acceptance_ids:
+        - A3
+        - A4
+    - name:
+        text: Token 导入身份校验测试
+        truncated: false
+      result: passed
+      note:
+        text: test/core/services/token_import_resolver_test.dart：同 uid 保留 appToken、uid
+          缺失时按手机号一致保留、身份不一致丢弃并提示、无法核验丢弃。
+        truncated: false
+      acceptance_ids:
+        - A7
+    - name:
+        text: 脱敏指纹单元测试
+        truncated: false
+      result: passed
+      note:
+        text: test/core/utils/account_display_test.dart：tokenFingerprint 输出长度与首尾 4 位，空
+          Token 为 empty；maskIdentifier 仅保留后 4 位，短值与空值全遮蔽。
+        truncated: false
+      acceptance_ids:
+        - A3
+    - name:
+        text: 设备请求结果上下文测试
+        truncated: false
+      result: passed
+      note:
+        text: test/core/services/drink_api_service_request_test.dart：start/stop/setUseScore
+          结果携带端点与 HTTP 状态；authToken 仅覆盖本次请求且不改变当前登录态；网络异常保留端点并给出连接错误描述。
+        truncated: false
+      acceptance_ids:
+        - A2
+        - A3
+        - A5
+    - name:
+        text: App 版本常量测试
+        truncated: false
+      result: passed
+      note:
+        text: test/core/app_info_test.dart：AppInfo.version/build 与 pubspec.yaml
+          一致，保证诊断文本中的版本可对应当前构建。
+        truncated: false
+      acceptance_ids:
+        - A3
+    - name:
+        text: 实现核对：仅失败路径写入诊断
+        truncated: false
+      result: passed
+      note:
+        text: 在 /Users/tune/Develop/GitHub/drink_798 检查 lib/features/home/ 下所有
+          _diagnostics.record/.record( 调用：仅 home_controller.dart:1135 的 _fail
+          内一处；成功开始/结算不会写入或覆盖失败记录。
+        truncated: false
+      acceptance_ids:
+        - A4
+  summary:
+    text: 全部 7 项验收通过：-21 可操作提示、未知/网络失败诊断弹窗、脱敏复制文本、最近 5 条本机记录与设置入口、同账号 appToken
+      一次性回退、回退失败记录两次尝试、导入身份校验均已实现并有测试证据。全量 417 个测试通过，静态检查无新增问题。
+    truncated: false
+  risks:
+    - text: 没有真实受影响用户环境或真实 -21 响应，「appToken 回退在线上是否被服务端接受」只能由后续用户反馈验证；失败时会保留两次尝试的诊断信息。
+      truncated: false
+    - text: brief 的范围表把 appToken 探测列在 account_service.dart，实际探测与一次性重试放在
+        HomeController；两者行为与约束一致，没有改变用户可见结果，但文件落点与计划不同。
+      truncated: false
+    - text: rateLimited / invalid 的 appToken 分支由代码路径保证不重试，暂无专门的组件测试（现有组件测试覆盖 matched 与
+        mismatched），不影响验收结论。
+      truncated: false
+  risks_truncated: false
+  completed_at: 2026-12-13T03:06:48.447Z
+history:
+  - goal_cycle: 1
+    iteration: 1
+    attempt: 1
+    outcome: pass
+    unresolved_ids: []
+    summary:
+      text: 全部 7 项验收通过：-21 可操作提示、未知/网络失败诊断弹窗、脱敏复制文本、最近 5 条本机记录与设置入口、同账号 appToken
+        一次性回退、回退失败记录两次尝试、导入身份校验均已实现并有测试证据。全量 417 个测试通过，静态检查无新增问题。
+      truncated: false
+    completed_at: 2026-12-13T03:06:48.447Z
+history_overflow:
+  dropped_entries: 0
+  first_dropped_at: null
+  last_dropped_at: null
+  outcome_counts:
+    pass: 0
+    fail: 0
+    blocked: 0
+    execution-error: 0
+    recovery: 0
+verification_result: pass
+verification_report: verification.md
+archived: true
+created_at: 2026-12-13T02:48:17.964Z
+archive_receipt:
+  runId: device-start-rejected-diagnostics
+  change: device-start-rejected-diagnostics
+  archiveRef: 2026-12-13-device-start-rejected-diagnostics
+  transactionId: c31b83ae-d1b0-44a9-bdba-b0aa6dd47e4b
+  stateVersion: 8
+  specs: []
+run_checkpoint: {"schema":"comet.workflow-run-checkpoint.v2","hash":"7eff6dc437973ef5616c4421e6bc2e049dab2408c7f2c5fd940e139eb8074d10","run":{"protocolVersion":1,"schemaVersion":1,"runId":"device-start-rejected-diagnostics","revision":1,"workflow":{"id":"comet-native","version":"4","hash":"a4e64ffbd76a550331a69bca1a149bcae73b6fabe8117152be4bfc1abf28d8eb"},"definitionHashes":{"[\"comet-native\",\"4\"]":"a4e64ffbd76a550331a69bca1a149bcae73b6fabe8117152be4bfc1abf28d8eb"},"initialStateHash":"93ed97ad53c6fe9fd5c075eb37a34d7960b3ffc23d26eff174f0b62bf6f8c0be","input":{"artifactRootRef":"docs","name":"device-start-rejected-diagnostics","task":"有一些用户在使用我们的这个的时候,会遇到我们的报错「失败,扫描或应用市场下载慧生活798app」。这个问题要如何处理？我们没有环境可以复现，是加一个失败后复制日志呢，还是你能直接浮现原因"},"state":{"acceptance":[{"id":"A1","reason":{"text":"drinkFailurePrompt 对 code -21 返回标题「设备登录未被接受」和检查 Token 填反/官方 App 重登/短信登录指引；原始服务端文案作为 attempt.message 进入诊断文本。组件测试同时断言弹窗、指引与复制内容。","truncated":false},"result":"passed","source":"brief.md","text":"开始接水返回服务端码 `-21` 时，界面显示标题为「设备登录未被接受」的对话框，正文给出检查 Token 是否填反、在官方 App 重新登录后重新导入或改用短信登录的可操作指引；原始服务端文案出现在诊断文本中。"},{"id":"A2","reason":{"text":"未知码 -100 与网络异常（transportError、code 为空）均弹出带「复制诊断信息」的对话框；-52 仍走 snackbar（round 5 测试）；-99 登录过期分支保持原有 warning snackbar。","truncated":false},"result":"passed","source":"brief.md","text":"开始或结算发生未知服务端码或网络异常时，界面提供带「复制诊断信息」的失败对话框；已知支付拒绝码和登录过期仍沿用现有提示。"},{"id":"A3","reason":{"text":"toText 包含时间、操作+端点、App 版本+平台、账号/设备后 4 位、appToken present/absent+identity、回退结果，以及每次尝试的 Token 指纹（len + 首尾 4 位）、HTTP 状态、业务码、服务端信息、网络错误；测试断言复制文本不含完整主 Token、appToken、手机号。","truncated":false},"result":"passed","source":"brief.md","text":"复制出的诊断文本包含时间、操作、端点、服务端码、HTTP 状态（若取得）、App 版本、平台、账号/设备标识后 4 位、Token 长度与首尾各 4 位、是否存在 `appToken`；不包含完整 Token。"},{"id":"A4","reason":{"text":"DiagnosticLog 上限 5、新实例可读、可清空、坏数据降级为空的测试通过；代码检查确认 record 只在 _fail 失败路径调用，成功操作不会覆盖；设置页入口支持查看/复制全部/清空，空状态有提示。","truncated":false},"result":"passed","source":"brief.md","text":"诊断记录在本机保留最近 5 次设备失败，重启后仍可读取；成功操作不会覆盖最近的失败记录；设置页可查看、复制和清空。"},{"id":"A5","reason":{"text":"仅 code == -21、account 存在、appToken 非空且不同于主 Token 时调用 probeToken；uid 双方非空按 uid，否则按数字归一化手机号；matched 才用 authToken 重试一次。mismatched（其他 uid）测试确认不重试且不出第二请求；rateLimited 记 unverifiable、其他失败记 invalid，代码路径均不进入重试。","truncated":false},"result":"passed","source":"brief.md","text":"`-21` 且存在 `appToken` 时，先探测 `appToken`：有效且 uid（uid 缺失时用手机号）与主 Token 一致才用它重试一次 `dev/start`；身份不一致、无法核验或探测失败时不重试。"},{"id":"A6","reason":{"text":"matched 且重试成功时 isDrinking 为 true 并提示「开始接水」，测试通过；重试失败时复用 -21 提示弹窗，复制文本含「尝试 1 主 Token」「尝试 2 应用 Token」「回退: failed」及第二次服务端信息。","truncated":false},"result":"passed","source":"brief.md","text":"回退成功时进入正常接水流程；回退失败时展示同一可操作提示，诊断文本记录两次尝试及其结果。"},{"id":"A7","reason":{"text":"TokenImportResolver 以 uid 优先、手机号兜底核验 main/app 身份；不一致或无法核验时丢弃 appToken 并给出 notice，测试覆盖同 uid 保留、手机号兜底保留、错账号丢弃、无法核验丢弃。","truncated":false},"result":"passed","source":"brief.md","text":"导入 qlife 三字段输入时，`appToken` 与主 Token 身份不一致则丢弃并提示，不会在后续设备操作中被使用。"}],"archived":true,"blockers":[],"brief":"brief.md","builder_handoff":{"acceptance_review":[{"evidence":["test/features/home/home_page_ui_test.dart：-21 弹窗、无 appToken、复制文本含原始服务端文案；test/features/home/drink_failure_prompt_test.dart：-21 提示映射。"],"id":"A1","note":"标题为「设备登录未被接受」，正文提示检查 Token 是否填反、官方 App 重新登录后重新导入或改用短信登录。","status":"implemented-with-evidence"},{"evidence":["test/features/home/home_page_ui_test.dart：未知码 -100 与网络异常弹窗、-52 仍走 snackbar；test/core/services/drink_api_service_request_test.dart：网络错误上下文。"],"id":"A2","note":"已知支付拒绝码与 -99 登录过期保持 snackbar；其余开始/结算失败弹出带复制按钮的对话框。","status":"implemented-with-evidence"},{"evidence":["test/core/services/diagnostic_log_test.dart；test/core/utils/account_display_test.dart；test/features/home/home_page_ui_test.dart 复制内容断言。"],"id":"A3","note":"复制文本包含全部要求字段，且明确断言不含完整 Token、appToken、手机号。","status":"implemented-with-evidence"},{"evidence":["test/core/services/diagnostic_log_test.dart：5 条上限、新实例读取、清空；test/features/home/home_page_ui_test.dart：设置入口查看/复制/清空/空状态。"],"id":"A4","note":"仅失败路径调用 record，成功操作不会写入诊断记录。","status":"implemented-with-evidence"},{"evidence":["test/features/home/home_page_ui_test.dart：同 uid 才重试、其他 uid 不重试、无 appToken 不探测；test/core/services/token_import_resolver_test.dart：uid/手机号身份规则。"],"id":"A5","note":"重试前 probeToken；uid 双方非空以 uid 为准，否则用数字归一化手机号；rateLimited 记为 unverifiable，其余失败记为 invalid，均不重试。","status":"implemented-with-evidence"},{"evidence":["test/features/home/home_page_ui_test.dart：重试成功进入 isDrinking 并显示「开始接水」；重试失败弹同一提示且复制文本包含「尝试 1 主 Token」「尝试 2 应用 Token」「回退: failed」。"],"id":"A6","note":"两次尝试与回退结果均写入同一条诊断记录。","status":"implemented-with-evidence"},{"evidence":["lib/core/services/token_import_resolver.dart 的 _sameIdentity；test/core/services/token_import_resolver_test.dart 四个身份场景。"],"id":"A7","note":"身份不一致或无法核验时丢弃 appToken（合并场景保留原值）并给出 notices 提示，后续设备操作不会使用该 Token。","status":"implemented-with-evidence"}],"addressed_acceptance_ids":["A1","A2","A3","A4","A5","A6","A7"],"builder_execution_ref":"claude-drink798-20261213","candidate_id":"device-start-rejected-diagnostics:3","checks":[{"acceptance_ids":["A1","A2","A3","A4","A5","A6","A7"],"name":{"text":"fvm flutter analyze","truncated":false},"note":{"text":"在 /Users/tune/Develop/GitHub/drink_798 执行：fvm flutter analyze → 1 issue found，仅有改动前已存在的 constant_identifier_names info（lib/core/services/drink_api_signer.dart:107 LOGIN_SALT）；本次改动相关文件无 warning/error。","truncated":false},"result":"passed"},{"acceptance_ids":["A1","A2","A3","A4","A5","A6","A7"],"name":{"text":"fvm flutter test（全量）","truncated":false},"note":{"text":"在 /Users/tune/Develop/GitHub/drink_798 执行：fvm flutter test → 00:14 +417: All tests passed!","truncated":false},"result":"passed"},{"acceptance_ids":["A1","A2","A3","A4","A5","A6"],"name":{"text":"首页失败弹窗与诊断入口组件测试","truncated":false},"note":{"text":"test/features/home/home_page_ui_test.dart：120 个测试通过。新增/更新覆盖：-21 弹窗标题与操作指引、复制后按钮变为「已复制」且文本含服务端原文、无 appToken 时直接解释、身份不一致不重试、同身份重试成功进入接水、重试失败记录两次尝试、未知码与网络异常弹窗、设置「故障诊断」查看/复制/清空及空状态。复制文本断言不含完整主 Token、appToken 与手机号。","truncated":false},"result":"passed"},{"acceptance_ids":["A3","A4"],"name":{"text":"诊断日志单元测试","truncated":false},"note":{"text":"test/core/services/diagnostic_log_test.dart：文本字段完整、JSON 往返、最近 5 条保留、实例重建后仍可读取、清空、损坏存储安全降级、复制文本按新到旧排序；断言文本不含完整 Token。","truncated":false},"result":"passed"},{"acceptance_ids":["A7"],"name":{"text":"Token 导入身份校验测试","truncated":false},"note":{"text":"test/core/services/token_import_resolver_test.dart：同 uid 保留 appToken、uid 缺失时按手机号一致保留、身份不一致丢弃并提示、无法核验丢弃。","truncated":false},"result":"passed"},{"acceptance_ids":["A3"],"name":{"text":"脱敏指纹单元测试","truncated":false},"note":{"text":"test/core/utils/account_display_test.dart：tokenFingerprint 输出长度与首尾 4 位，空 Token 为 empty；maskIdentifier 仅保留后 4 位，短值与空值全遮蔽。","truncated":false},"result":"passed"},{"acceptance_ids":["A2","A3","A5"],"name":{"text":"设备请求结果上下文测试","truncated":false},"note":{"text":"test/core/services/drink_api_service_request_test.dart：start/stop/setUseScore 结果携带端点与 HTTP 状态；authToken 仅覆盖本次请求且不改变当前登录态；网络异常保留端点并给出连接错误描述。","truncated":false},"result":"passed"},{"acceptance_ids":["A3"],"name":{"text":"App 版本常量测试","truncated":false},"note":{"text":"test/core/app_info_test.dart：AppInfo.version/build 与 pubspec.yaml 一致，保证诊断文本中的版本可对应当前构建。","truncated":false},"result":"passed"}],"checks_truncated":false,"identity_provider":"skill-coordinated","iteration":1,"known_limits":[{"text":"未在真实受影响用户环境或真实 -21 响应上复现；触发路径与文案由单元/组件测试覆盖，真实服务端接受 appToken 回退与否仍以线上返回为准。","truncated":false},{"text":"brief 的范围表把 appToken 探测列在 account_service.dart，实际实现放在 HomeController 的一次性回退流程中，以便与本次 dev/start 重试保持原子；行为与验收 A5/A6 一致。","truncated":false},{"text":"诊断只保存在本机 SharedPreferences，不自动上报；需要用户主动复制反馈。","truncated":false}],"known_limits_truncated":false,"review":null,"submitted_at":"2026-12-13T03:05:41.903Z","summary":{"text":"已按已确认的 Shape 完成实现：1) 将服务端 -21 映射为「设备登录未被接受」的可操作提示；2) 设备开始/结算的未知业务码与网络异常改为带「复制诊断信息」的对话框，已知支付拒绝码（-52/-82/-88/-87）与登录过期（-99）保持原有 snackbar；3) 新增脱敏诊断记录（最近 5 次失败、重启保留、成功操作不写入），复制文本包含时间、端点、服务端码、HTTP 状态、App 版本、平台、账号/设备标识后 4 位、Token 长度与首尾 4 位及 appToken 状态，不含完整 Token；4) 设置页新增「故障诊断」入口，可查看、复制全部、清空；5) 服务端明确返回 -21 且账号存有 appToken 时，先 probeToken 核验 uid（uid 缺失时用手机号）与主 Token 一致，再以该 appToken 对本次 dev/start 重试最多一次，成功进入正常接水流程，失败则在同一条诊断里记录两次尝试；6) 导入 qlife 三字段时丢弃身份不一致或无法核验的 appToken 并提示。","truncated":false}},"created_at":"2026-12-13T02:48:17.964Z","document_constraints_version":3,"history":[{"attempt":1,"completed_at":"2026-12-13T03:06:48.447Z","goal_cycle":1,"iteration":1,"outcome":"pass","summary":{"text":"全部 7 项验收通过：-21 可操作提示、未知/网络失败诊断弹窗、脱敏复制文本、最近 5 条本机记录与设置入口、同账号 appToken 一次性回退、回退失败记录两次尝试、导入身份校验均已实现并有测试证据。全量 417 个测试通过，静态检查无新增问题。","truncated":false},"unresolved_ids":[]}],"history_overflow":{"dropped_entries":0,"first_dropped_at":null,"last_dropped_at":null,"outcome_counts":{"blocked":0,"execution-error":0,"fail":0,"pass":0,"recovery":0}},"language":"zh-CN","loop":{"attempt":1,"execution_failure_count":0,"failed_iteration_count":0,"goal_cycle":1,"iteration":1,"next_action":null,"no_progress_count":0,"previous_unresolved_ids":[],"retry_epoch":0,"stage":"done"},"name":"device-start-rejected-diagnostics","phase":"archive","schema":"comet.native.v4","spec_changes":[],"state_version":8,"status":"done","verification":{"assurance":"self-reviewed","attempt":1,"candidate_id":"device-start-rejected-diagnostics:3","checks":[],"completed_at":"2026-12-13T03:06:48.447Z","identity_provider":"skill-coordinated","iteration":1,"reported_checks":[{"acceptance_ids":["A1","A2","A3","A4","A5","A6","A7"],"name":{"text":"fvm flutter analyze","truncated":false},"note":{"text":"在 /Users/tune/Develop/GitHub/drink_798 执行：fvm flutter analyze → 1 issue found，仅有改动前已存在的 constant_identifier_names info（lib/core/services/drink_api_signer.dart:107 LOGIN_SALT）；本次改动相关文件无 warning/error。","truncated":false},"reason":{"text":"验收时重跑，确认候选实现与测试仍无新增静态问题。","truncated":false},"result":"passed"},{"acceptance_ids":["A1","A2","A3","A4","A5","A6","A7"],"name":{"text":"fvm flutter test（全量）","truncated":false},"note":{"text":"在 /Users/tune/Develop/GitHub/drink_798 执行：fvm flutter test → 00:14 +417: All tests passed!","truncated":false},"reason":{"text":"验收时重跑全量测试，基于当前候选工作树而非复用 Build 阶段日志。","truncated":false},"result":"passed"},{"acceptance_ids":["A1","A2","A3","A4","A5","A6"],"name":{"text":"首页失败弹窗与诊断入口组件测试","truncated":false},"note":{"text":"test/features/home/home_page_ui_test.dart：120 个测试通过。覆盖 -21 弹窗与操作指引、复制后「已复制」、无 appToken 直接解释、身份不一致不重试、同身份重试成功进入接水、重试失败记录两次尝试、未知码与网络异常弹窗、设置「故障诊断」查看/复制/清空及空状态；复制文本断言不含完整 Token/appToken/手机号。","truncated":false},"result":"passed"},{"acceptance_ids":["A3","A4"],"name":{"text":"诊断日志单元测试","truncated":false},"note":{"text":"test/core/services/diagnostic_log_test.dart：文本字段完整、JSON 往返、最近 5 条保留、实例重建后仍可读取、清空、损坏存储安全降级、复制文本按新到旧排序；断言文本不含完整 Token。","truncated":false},"result":"passed"},{"acceptance_ids":["A7"],"name":{"text":"Token 导入身份校验测试","truncated":false},"note":{"text":"test/core/services/token_import_resolver_test.dart：同 uid 保留 appToken、uid 缺失时按手机号一致保留、身份不一致丢弃并提示、无法核验丢弃。","truncated":false},"result":"passed"},{"acceptance_ids":["A3"],"name":{"text":"脱敏指纹单元测试","truncated":false},"note":{"text":"test/core/utils/account_display_test.dart：tokenFingerprint 输出长度与首尾 4 位，空 Token 为 empty；maskIdentifier 仅保留后 4 位，短值与空值全遮蔽。","truncated":false},"result":"passed"},{"acceptance_ids":["A2","A3","A5"],"name":{"text":"设备请求结果上下文测试","truncated":false},"note":{"text":"test/core/services/drink_api_service_request_test.dart：start/stop/setUseScore 结果携带端点与 HTTP 状态；authToken 仅覆盖本次请求且不改变当前登录态；网络异常保留端点并给出连接错误描述。","truncated":false},"result":"passed"},{"acceptance_ids":["A3"],"name":{"text":"App 版本常量测试","truncated":false},"note":{"text":"test/core/app_info_test.dart：AppInfo.version/build 与 pubspec.yaml 一致，保证诊断文本中的版本可对应当前构建。","truncated":false},"result":"passed"},{"acceptance_ids":["A4"],"name":{"text":"实现核对：仅失败路径写入诊断","truncated":false},"note":{"text":"在 /Users/tune/Develop/GitHub/drink_798 检查 lib/features/home/ 下所有 _diagnostics.record/.record( 调用：仅 home_controller.dart:1135 的 _fail 内一处；成功开始/结算不会写入或覆盖失败记录。","truncated":false},"result":"passed"}],"risks":[{"text":"没有真实受影响用户环境或真实 -21 响应，「appToken 回退在线上是否被服务端接受」只能由后续用户反馈验证；失败时会保留两次尝试的诊断信息。","truncated":false},{"text":"brief 的范围表把 appToken 探测列在 account_service.dart，实际探测与一次性重试放在 HomeController；两者行为与约束一致，没有改变用户可见结果，但文件落点与计划不同。","truncated":false},{"text":"rateLimited / invalid 的 appToken 分支由代码路径保证不重试，暂无专门的组件测试（现有组件测试覆盖 matched 与 mismatched），不影响验收结论。","truncated":false}],"risks_truncated":false,"summary":{"text":"全部 7 项验收通过：-21 可操作提示、未知/网络失败诊断弹窗、脱敏复制文本、最近 5 条本机记录与设置入口、同账号 appToken 一次性回退、回退失败记录两次尝试、导入身份校验均已实现并有测试证据。全量 417 个测试通过，静态检查无新增问题。","truncated":false},"verdict":"pass","verifier_execution_ref":"claude-drink798-20261213"},"verification_report":"verification.md","verification_result":"pass","workspace":{"change_branch":"main","finish":null,"isolation":"current","target_branch":"main"}},"status":"completed","sequence":8,"actions":[{"attempt":1,"claim":{"executorId":"comet-native-cli","token":"portable-25c4d7f8629e5b0a68f2e579d4dd0be372ea7b332fa41e29044fff4139aab10b"},"executionOrigin":{"workflow":{"hash":"a4e64ffbd76a550331a69bca1a149bcae73b6fabe8117152be4bfc1abf28d8eb","id":"comet-native","version":"4"}},"id":"device-start-rejected-diagnostics:1","input":{"input":{"artifactRootRef":"docs","name":"device-start-rejected-diagnostics","task":"有一些用户在使用我们的这个的时候,会遇到我们的报错「失败,扫描或应用市场下载慧生活798app」。这个问题要如何处理？我们没有环境可以复现，是加一个失败后复制日志呢，还是你能直接浮现原因"},"outputs":{}},"inputHash":"cf5929daa6913e6fba20e9e43ae2730bbf78b0f9d79b0133d65a3f41cc688a25","outcome":{"actionId":"device-start-rejected-diagnostics:1","attempt":1,"claimToken":"portable-25c4d7f8629e5b0a68f2e579d4dd0be372ea7b332fa41e29044fff4139aab10b","inputHash":"cf5929daa6913e6fba20e9e43ae2730bbf78b0f9d79b0133d65a3f41cc688a25","outcomeId":"c6214753-da8e-4359-a5be-f6563d90df78","output":{"acceptance":[{"id":"A1","source":"brief.md","text":"开始接水返回服务端码 `-21` 时，界面显示标题为「设备登录未被接受」的对话框，正文给出检查 Token 是否填反、在官方 App 重新登录后重新导入或改用短信登录的可操作指引；原始服务端文案出现在诊断文本中。"},{"id":"A2","source":"brief.md","text":"开始或结算发生未知服务端码或网络异常时，界面提供带「复制诊断信息」的失败对话框；已知支付拒绝码和登录过期仍沿用现有提示。"},{"id":"A3","source":"brief.md","text":"复制出的诊断文本包含时间、操作、端点、服务端码、HTTP 状态（若取得）、App 版本、平台、账号/设备标识后 4 位、Token 长度与首尾各 4 位、是否存在 `appToken`；不包含完整 Token。"},{"id":"A4","source":"brief.md","text":"诊断记录在本机保留最近 5 次设备失败，重启后仍可读取；成功操作不会覆盖最近的失败记录；设置页可查看、复制和清空。"},{"id":"A5","source":"brief.md","text":"`-21` 且存在 `appToken` 时，先探测 `appToken`：有效且 uid（uid 缺失时用手机号）与主 Token 一致才用它重试一次 `dev/start`；身份不一致、无法核验或探测失败时不重试。"},{"id":"A6","source":"brief.md","text":"回退成功时进入正常接水流程；回退失败时展示同一可操作提示，诊断文本记录两次尝试及其结果。"},{"id":"A7","source":"brief.md","text":"导入 qlife 三字段输入时，`appToken` 与主 Token 身份不一致则丢弃并提示，不会在后续设备操作中被使用。"}],"children":null,"specChanges":[]},"status":"succeeded"},"protocolVersion":1,"receipts":[{"hash":"d6059f9528e422acc87236487d8c5c35099e455248446bf5e1c7f99ca2483e08","outcomeId":"c6214753-da8e-4359-a5be-f6563d90df78"}],"reconciliations":[],"ref":"native-shape-prepare","requiredCapabilities":[],"retry":"manual","runId":"device-start-rejected-diagnostics","status":"succeeded","stepId":"shape.prepare","type":"call_tool"},{"attempt":1,"claim":{"executorId":"native-host","sessionId":"claude-drink798-20261213","token":"portable-70ef01d1af1cca875cc0f26ad32a22fdd667e15c72ed1522f2c8e11ef23cce08"},"executionOrigin":{"workflow":{"hash":"a4e64ffbd76a550331a69bca1a149bcae73b6fabe8117152be4bfc1abf28d8eb","id":"comet-native","version":"4"}},"id":"device-start-rejected-diagnostics:3","input":{"input":{"artifactRootRef":"docs","name":"device-start-rejected-diagnostics","task":"有一些用户在使用我们的这个的时候,会遇到我们的报错「失败,扫描或应用市场下载慧生活798app」。这个问题要如何处理？我们没有环境可以复现，是加一个失败后复制日志呢，还是你能直接浮现原因"},"outputs":{}},"inputHash":"184faea3191c0585a2106e7c4e9a45c544113e564ff0bb015394cd157062600e","outcome":{"actionId":"device-start-rejected-diagnostics:3","attempt":1,"claimToken":"portable-70ef01d1af1cca875cc0f26ad32a22fdd667e15c72ed1522f2c8e11ef23cce08","inputHash":"184faea3191c0585a2106e7c4e9a45c544113e564ff0bb015394cd157062600e","outcomeId":"native-result-174753250cd1933703b03ed4afc59b55dc5f04f38e652c39068512a0ef1e5375","output":{"acceptanceReview":[{"evidence":["test/features/home/home_page_ui_test.dart：-21 弹窗、无 appToken、复制文本含原始服务端文案；test/features/home/drink_failure_prompt_test.dart：-21 提示映射。"],"id":"A1","note":"标题为「设备登录未被接受」，正文提示检查 Token 是否填反、官方 App 重新登录后重新导入或改用短信登录。","status":"implemented-with-evidence"},{"evidence":["test/features/home/home_page_ui_test.dart：未知码 -100 与网络异常弹窗、-52 仍走 snackbar；test/core/services/drink_api_service_request_test.dart：网络错误上下文。"],"id":"A2","note":"已知支付拒绝码与 -99 登录过期保持 snackbar；其余开始/结算失败弹出带复制按钮的对话框。","status":"implemented-with-evidence"},{"evidence":["test/core/services/diagnostic_log_test.dart；test/core/utils/account_display_test.dart；test/features/home/home_page_ui_test.dart 复制内容断言。"],"id":"A3","note":"复制文本包含全部要求字段，且明确断言不含完整 Token、appToken、手机号。","status":"implemented-with-evidence"},{"evidence":["test/core/services/diagnostic_log_test.dart：5 条上限、新实例读取、清空；test/features/home/home_page_ui_test.dart：设置入口查看/复制/清空/空状态。"],"id":"A4","note":"仅失败路径调用 record，成功操作不会写入诊断记录。","status":"implemented-with-evidence"},{"evidence":["test/features/home/home_page_ui_test.dart：同 uid 才重试、其他 uid 不重试、无 appToken 不探测；test/core/services/token_import_resolver_test.dart：uid/手机号身份规则。"],"id":"A5","note":"重试前 probeToken；uid 双方非空以 uid 为准，否则用数字归一化手机号；rateLimited 记为 unverifiable，其余失败记为 invalid，均不重试。","status":"implemented-with-evidence"},{"evidence":["test/features/home/home_page_ui_test.dart：重试成功进入 isDrinking 并显示「开始接水」；重试失败弹同一提示且复制文本包含「尝试 1 主 Token」「尝试 2 应用 Token」「回退: failed」。"],"id":"A6","note":"两次尝试与回退结果均写入同一条诊断记录。","status":"implemented-with-evidence"},{"evidence":["lib/core/services/token_import_resolver.dart 的 _sameIdentity；test/core/services/token_import_resolver_test.dart 四个身份场景。"],"id":"A7","note":"身份不一致或无法核验时丢弃 appToken（合并场景保留原值）并给出 notices 提示，后续设备操作不会使用该 Token。","status":"implemented-with-evidence"}],"addressedAcceptanceIds":["A1","A2","A3","A4","A5","A6","A7"],"checks":[{"acceptanceIds":["A1","A2","A3","A4","A5","A6","A7"],"name":"fvm flutter analyze","note":"在 /Users/tune/Develop/GitHub/drink_798 执行：fvm flutter analyze → 1 issue found，仅有改动前已存在的 constant_identifier_names info（lib/core/services/drink_api_signer.dart:107 LOGIN_SALT）；本次改动相关文件无 warning/error。","result":"passed"},{"acceptanceIds":["A1","A2","A3","A4","A5","A6","A7"],"name":"fvm flutter test（全量）","note":"在 /Users/tune/Develop/GitHub/drink_798 执行：fvm flutter test → 00:14 +417: All tests passed!","result":"passed"},{"acceptanceIds":["A1","A2","A3","A4","A5","A6"],"name":"首页失败弹窗与诊断入口组件测试","note":"test/features/home/home_page_ui_test.dart：120 个测试通过。新增/更新覆盖：-21 弹窗标题与操作指引、复制后按钮变为「已复制」且文本含服务端原文、无 appToken 时直接解释、身份不一致不重试、同身份重试成功进入接水、重试失败记录两次尝试、未知码与网络异常弹窗、设置「故障诊断」查看/复制/清空及空状态。复制文本断言不含完整主 Token、appToken 与手机号。","result":"passed"},{"acceptanceIds":["A3","A4"],"name":"诊断日志单元测试","note":"test/core/services/diagnostic_log_test.dart：文本字段完整、JSON 往返、最近 5 条保留、实例重建后仍可读取、清空、损坏存储安全降级、复制文本按新到旧排序；断言文本不含完整 Token。","result":"passed"},{"acceptanceIds":["A7"],"name":"Token 导入身份校验测试","note":"test/core/services/token_import_resolver_test.dart：同 uid 保留 appToken、uid 缺失时按手机号一致保留、身份不一致丢弃并提示、无法核验丢弃。","result":"passed"},{"acceptanceIds":["A3"],"name":"脱敏指纹单元测试","note":"test/core/utils/account_display_test.dart：tokenFingerprint 输出长度与首尾 4 位，空 Token 为 empty；maskIdentifier 仅保留后 4 位，短值与空值全遮蔽。","result":"passed"},{"acceptanceIds":["A2","A3","A5"],"name":"设备请求结果上下文测试","note":"test/core/services/drink_api_service_request_test.dart：start/stop/setUseScore 结果携带端点与 HTTP 状态；authToken 仅覆盖本次请求且不改变当前登录态；网络异常保留端点并给出连接错误描述。","result":"passed"},{"acceptanceIds":["A3"],"name":"App 版本常量测试","note":"test/core/app_info_test.dart：AppInfo.version/build 与 pubspec.yaml 一致，保证诊断文本中的版本可对应当前构建。","result":"passed"}],"knownLimits":["未在真实受影响用户环境或真实 -21 响应上复现；触发路径与文案由单元/组件测试覆盖，真实服务端接受 appToken 回退与否仍以线上返回为准。","brief 的范围表把 appToken 探测列在 account_service.dart，实际实现放在 HomeController 的一次性回退流程中，以便与本次 dev/start 重试保持原子；行为与验收 A5/A6 一致。","诊断只保存在本机 SharedPreferences，不自动上报；需要用户主动复制反馈。"],"requireIndependentReview":false,"summary":"已按已确认的 Shape 完成实现：1) 将服务端 -21 映射为「设备登录未被接受」的可操作提示；2) 设备开始/结算的未知业务码与网络异常改为带「复制诊断信息」的对话框，已知支付拒绝码（-52/-82/-88/-87）与登录过期（-99）保持原有 snackbar；3) 新增脱敏诊断记录（最近 5 次失败、重启保留、成功操作不写入），复制文本包含时间、端点、服务端码、HTTP 状态、App 版本、平台、账号/设备标识后 4 位、Token 长度与首尾 4 位及 appToken 状态，不含完整 Token；4) 设置页新增「故障诊断」入口，可查看、复制全部、清空；5) 服务端明确返回 -21 且账号存有 appToken 时，先 probeToken 核验 uid（uid 缺失时用手机号）与主 Token 一致，再以该 appToken 对本次 dev/start 重试最多一次，成功进入正常接水流程，失败则在同一条诊断里记录两次尝试；6) 导入 qlife 三字段时丢弃身份不一致或无法核验的 appToken 并提示。"},"status":"succeeded"},"protocolVersion":1,"receipts":[{"hash":"a64a5506dfef38ab29309c1ee2fa92bcdbc1029dd366f0800d8cdc208ac96fab","outcomeId":"native-result-174753250cd1933703b03ed4afc59b55dc5f04f38e652c39068512a0ef1e5375"}],"reconciliations":[],"ref":"native-builder","requiredCapabilities":[],"retry":"manual","runId":"device-start-rejected-diagnostics","status":"succeeded","stepId":"build.builder","type":"handoff"},{"attempt":1,"claim":{"executorId":"native-host","sessionId":"claude-drink798-20261213","token":"portable-3c401e72e48b39d8a7a0ca2c55220b9edeb87569efc7565affff5446edbf3177"},"executionOrigin":{"workflow":{"hash":"a4e64ffbd76a550331a69bca1a149bcae73b6fabe8117152be4bfc1abf28d8eb","id":"comet-native","version":"4"}},"id":"device-start-rejected-diagnostics:4","input":{"input":{"artifactRootRef":"docs","name":"device-start-rejected-diagnostics","task":"有一些用户在使用我们的这个的时候,会遇到我们的报错「失败,扫描或应用市场下载慧生活798app」。这个问题要如何处理？我们没有环境可以复现，是加一个失败后复制日志呢，还是你能直接浮现原因"},"outputs":{}},"inputHash":"a521ff5217bdbebf654bc684ea7ab299533fdb21121a0b9c2624549a3f7572c7","outcome":{"actionId":"device-start-rejected-diagnostics:4","attempt":1,"claimToken":"portable-3c401e72e48b39d8a7a0ca2c55220b9edeb87569efc7565affff5446edbf3177","inputHash":"a521ff5217bdbebf654bc684ea7ab299533fdb21121a0b9c2624549a3f7572c7","outcomeId":"native-result-09c4b8dba70ba341eb550c3b9c45a2341bfdbb2f858f6f1c6e04283988d7b2e8","output":{"candidateId":"device-start-rejected-diagnostics:3","checks":[{"acceptanceIds":["A1","A2","A3","A4","A5","A6","A7"],"name":"fvm flutter analyze","note":"在 /Users/tune/Develop/GitHub/drink_798 执行：fvm flutter analyze → 1 issue found，仅有改动前已存在的 constant_identifier_names info（lib/core/services/drink_api_signer.dart:107 LOGIN_SALT）；本次改动相关文件无 warning/error。","reason":"验收时重跑，确认候选实现与测试仍无新增静态问题。","result":"passed"},{"acceptanceIds":["A1","A2","A3","A4","A5","A6","A7"],"name":"fvm flutter test（全量）","note":"在 /Users/tune/Develop/GitHub/drink_798 执行：fvm flutter test → 00:14 +417: All tests passed!","reason":"验收时重跑全量测试，基于当前候选工作树而非复用 Build 阶段日志。","result":"passed"},{"acceptanceIds":["A1","A2","A3","A4","A5","A6"],"name":"首页失败弹窗与诊断入口组件测试","note":"test/features/home/home_page_ui_test.dart：120 个测试通过。覆盖 -21 弹窗与操作指引、复制后「已复制」、无 appToken 直接解释、身份不一致不重试、同身份重试成功进入接水、重试失败记录两次尝试、未知码与网络异常弹窗、设置「故障诊断」查看/复制/清空及空状态；复制文本断言不含完整 Token/appToken/手机号。","result":"passed"},{"acceptanceIds":["A3","A4"],"name":"诊断日志单元测试","note":"test/core/services/diagnostic_log_test.dart：文本字段完整、JSON 往返、最近 5 条保留、实例重建后仍可读取、清空、损坏存储安全降级、复制文本按新到旧排序；断言文本不含完整 Token。","result":"passed"},{"acceptanceIds":["A7"],"name":"Token 导入身份校验测试","note":"test/core/services/token_import_resolver_test.dart：同 uid 保留 appToken、uid 缺失时按手机号一致保留、身份不一致丢弃并提示、无法核验丢弃。","result":"passed"},{"acceptanceIds":["A3"],"name":"脱敏指纹单元测试","note":"test/core/utils/account_display_test.dart：tokenFingerprint 输出长度与首尾 4 位，空 Token 为 empty；maskIdentifier 仅保留后 4 位，短值与空值全遮蔽。","result":"passed"},{"acceptanceIds":["A2","A3","A5"],"name":"设备请求结果上下文测试","note":"test/core/services/drink_api_service_request_test.dart：start/stop/setUseScore 结果携带端点与 HTTP 状态；authToken 仅覆盖本次请求且不改变当前登录态；网络异常保留端点并给出连接错误描述。","result":"passed"},{"acceptanceIds":["A3"],"name":"App 版本常量测试","note":"test/core/app_info_test.dart：AppInfo.version/build 与 pubspec.yaml 一致，保证诊断文本中的版本可对应当前构建。","result":"passed"},{"acceptanceIds":["A4"],"name":"实现核对：仅失败路径写入诊断","note":"在 /Users/tune/Develop/GitHub/drink_798 检查 lib/features/home/ 下所有 _diagnostics.record/.record( 调用：仅 home_controller.dart:1135 的 _fail 内一处；成功开始/结算不会写入或覆盖失败记录。","result":"passed"}],"response":{"kind":"final-result","result":{"acceptance":[{"id":"A1","reason":"drinkFailurePrompt 对 code -21 返回标题「设备登录未被接受」和检查 Token 填反/官方 App 重登/短信登录指引；原始服务端文案作为 attempt.message 进入诊断文本。组件测试同时断言弹窗、指引与复制内容。","result":"passed"},{"id":"A2","reason":"未知码 -100 与网络异常（transportError、code 为空）均弹出带「复制诊断信息」的对话框；-52 仍走 snackbar（round 5 测试）；-99 登录过期分支保持原有 warning snackbar。","result":"passed"},{"id":"A3","reason":"toText 包含时间、操作+端点、App 版本+平台、账号/设备后 4 位、appToken present/absent+identity、回退结果，以及每次尝试的 Token 指纹（len + 首尾 4 位）、HTTP 状态、业务码、服务端信息、网络错误；测试断言复制文本不含完整主 Token、appToken、手机号。","result":"passed"},{"id":"A4","reason":"DiagnosticLog 上限 5、新实例可读、可清空、坏数据降级为空的测试通过；代码检查确认 record 只在 _fail 失败路径调用，成功操作不会覆盖；设置页入口支持查看/复制全部/清空，空状态有提示。","result":"passed"},{"id":"A5","reason":"仅 code == -21、account 存在、appToken 非空且不同于主 Token 时调用 probeToken；uid 双方非空按 uid，否则按数字归一化手机号；matched 才用 authToken 重试一次。mismatched（其他 uid）测试确认不重试且不出第二请求；rateLimited 记 unverifiable、其他失败记 invalid，代码路径均不进入重试。","result":"passed"},{"id":"A6","reason":"matched 且重试成功时 isDrinking 为 true 并提示「开始接水」，测试通过；重试失败时复用 -21 提示弹窗，复制文本含「尝试 1 主 Token」「尝试 2 应用 Token」「回退: failed」及第二次服务端信息。","result":"passed"},{"id":"A7","reason":"TokenImportResolver 以 uid 优先、手机号兜底核验 main/app 身份；不一致或无法核验时丢弃 appToken 并给出 notice，测试覆盖同 uid 保留、手机号兜底保留、错账号丢弃、无法核验丢弃。","result":"passed"}],"attempt":1,"iteration":1,"requestReview":{"reason":"原始请求在无复现环境的前提下询问是加失败后复制日志还是直接定位原因。实现同时给出原因判断（服务端 -21 为设备登录信息未被接受）与用户可复制的脱敏诊断，并补充安全的同账号 appToken 回退；范围、非目标与脱敏约束均按已确认 Shape 执行，没有缩减或扩大用户可见范围。","result":"aligned"},"risks":["没有真实受影响用户环境或真实 -21 响应，「appToken 回退在线上是否被服务端接受」只能由后续用户反馈验证；失败时会保留两次尝试的诊断信息。","brief 的范围表把 appToken 探测列在 account_service.dart，实际探测与一次性重试放在 HomeController；两者行为与约束一致，没有改变用户可见结果，但文件落点与计划不同。","rateLimited / invalid 的 appToken 分支由代码路径保证不重试，暂无专门的组件测试（现有组件测试覆盖 matched 与 mismatched），不影响验收结论。"],"summary":"全部 7 项验收通过：-21 可操作提示、未知/网络失败诊断弹窗、脱敏复制文本、最近 5 条本机记录与设置入口、同账号 appToken 一次性回退、回退失败记录两次尝试、导入身份校验均已实现并有测试证据。全量 417 个测试通过，静态检查无新增问题。","verdict":"pass"}},"verifierExecutionRef":"claude-drink798-20261213"},"status":"succeeded"},"protocolVersion":1,"receipts":[{"hash":"e787d66c9be451a58522017da13cbe0b2fb4f8bc7aa436bd8c1d80b7f7d4674c","outcomeId":"native-result-09c4b8dba70ba341eb550c3b9c45a2341bfdbb2f858f6f1c6e04283988d7b2e8"}],"reconciliations":[],"ref":"native-verifier","requiredCapabilities":[],"retry":"manual","runId":"device-start-rejected-diagnostics","status":"succeeded","stepId":"verify.verifier","type":"handoff"},{"attempt":1,"claim":{"executorId":"comet-native-archive-preflight","token":"portable-15119a7b900e0bb6a6fad7d465b48df15daa8ac9a4d531540a4185d9eaa4e023"},"executionOrigin":{"workflow":{"hash":"a4e64ffbd76a550331a69bca1a149bcae73b6fabe8117152be4bfc1abf28d8eb","id":"comet-native","version":"4"}},"id":"device-start-rejected-diagnostics:6","input":{"input":{"artifactRootRef":"docs","name":"device-start-rejected-diagnostics","task":"有一些用户在使用我们的这个的时候,会遇到我们的报错「失败,扫描或应用市场下载慧生活798app」。这个问题要如何处理？我们没有环境可以复现，是加一个失败后复制日志呢，还是你能直接浮现原因"},"outputs":{}},"inputHash":"f9e1533bea4d6bb0a881372c81847bdbd7e3869f7a1b0548de4935fa5ca17888","outcome":{"actionId":"device-start-rejected-diagnostics:6","attempt":1,"claimToken":"portable-15119a7b900e0bb6a6fad7d465b48df15daa8ac9a4d531540a4185d9eaa4e023","inputHash":"f9e1533bea4d6bb0a881372c81847bdbd7e3869f7a1b0548de4935fa5ca17888","outcomeId":"device-start-rejected-diagnostics:6:1:executor-result","output":{"archiveDirRef":"docs/comet/archive/2026-12-13-device-start-rejected-diagnostics","blockers":[],"candidateId":"device-start-rejected-diagnostics:3","capabilityPeers":[],"ready":true,"reportRef":"docs/comet/changes/device-start-rejected-diagnostics/verification.md","reportStateVersion":6,"requiresReverification":false,"specPreview":[],"stateVersion":7},"status":"succeeded"},"protocolVersion":1,"receipts":[{"hash":"98cd4a7a73512497f28b2f5bd8976ea15ccc4a3ef8bb371584156aafbbc9c3f2","outcomeId":"device-start-rejected-diagnostics:6:1:executor-result"}],"reconciliations":[],"ref":"native-archive-preflight","requiredCapabilities":[],"retry":"idempotent","runId":"device-start-rejected-diagnostics","status":"succeeded","stepId":"archive.prepare","type":"call_tool"},{"attempt":1,"claim":{"executorId":"comet-native-archive-apply","token":"portable-0c7dc049827b3156d06ad98173cab7d04b279fe998ff05dc7f115c1f9ffda2a0"},"executionOrigin":{"workflow":{"hash":"a4e64ffbd76a550331a69bca1a149bcae73b6fabe8117152be4bfc1abf28d8eb","id":"comet-native","version":"4"}},"id":"device-start-rejected-diagnostics:7","input":{"input":{"artifactRootRef":"docs","name":"device-start-rejected-diagnostics","task":"有一些用户在使用我们的这个的时候,会遇到我们的报错「失败,扫描或应用市场下载慧生活798app」。这个问题要如何处理？我们没有环境可以复现，是加一个失败后复制日志呢，还是你能直接浮现原因"},"outputs":{}},"inputHash":"ebcdd80c9bee7cae1f7c4a76f8fd5dec324b981fefdcedf2fc724e47fb700e94","outcome":{"actionId":"device-start-rejected-diagnostics:7","attempt":1,"claimToken":"portable-0c7dc049827b3156d06ad98173cab7d04b279fe998ff05dc7f115c1f9ffda2a0","inputHash":"ebcdd80c9bee7cae1f7c4a76f8fd5dec324b981fefdcedf2fc724e47fb700e94","outcomeId":"device-start-rejected-diagnostics:7:1:executor-result","output":{"archiveRef":"2026-12-13-device-start-rejected-diagnostics","specCount":0,"stateVersion":7,"transactionId":"c31b83ae-d1b0-44a9-bdba-b0aa6dd47e4b"},"status":"succeeded"},"protocolVersion":1,"receipts":[{"hash":"62215fe51a5e635e06a2315dde0fdd68c110f4d1ed3305317b967955aa9dc8f5","outcomeId":"device-start-rejected-diagnostics:7:1:executor-result"}],"reconciliations":[],"ref":"native-archive","requiredCapabilities":[],"retry":"manual","runId":"device-start-rejected-diagnostics","status":"succeeded","stepId":"archive.execute","type":"call_tool"},{"attempt":1,"claim":{"executorId":"comet-native-archive-finalize","token":"portable-b87955f08bee12b1617c11417ef4e66f1c6a69c9060525f07bfb4f64fb7762d8"},"executionOrigin":{"workflow":{"hash":"a4e64ffbd76a550331a69bca1a149bcae73b6fabe8117152be4bfc1abf28d8eb","id":"comet-native","version":"4"}},"id":"device-start-rejected-diagnostics:8","input":{"input":{"artifactRootRef":"docs","name":"device-start-rejected-diagnostics","task":"有一些用户在使用我们的这个的时候,会遇到我们的报错「失败,扫描或应用市场下载慧生活798app」。这个问题要如何处理？我们没有环境可以复现，是加一个失败后复制日志呢，还是你能直接浮现原因"},"outputs":{}},"inputHash":"7abff4094ab1c20af39320dfb62896bf98b1fe5b9345f6b1e713772e7dcc6545","outcome":{"actionId":"device-start-rejected-diagnostics:8","attempt":1,"claimToken":"portable-b87955f08bee12b1617c11417ef4e66f1c6a69c9060525f07bfb4f64fb7762d8","inputHash":"7abff4094ab1c20af39320dfb62896bf98b1fe5b9345f6b1e713772e7dcc6545","outcomeId":"device-start-rejected-diagnostics:8:1:executor-result","output":{"archiveRef":"2026-12-13-device-start-rejected-diagnostics","change":"device-start-rejected-diagnostics","runId":"device-start-rejected-diagnostics","specs":[],"stateVersion":8,"transactionId":"c31b83ae-d1b0-44a9-bdba-b0aa6dd47e4b"},"status":"succeeded"},"protocolVersion":1,"receipts":[{"hash":"305763703588142693a34d72fc0c7f79a7c7dd79ba0b4eb2cff317035abba3a8","outcomeId":"device-start-rejected-diagnostics:8:1:executor-result"}],"reconciliations":[],"ref":"native-archive-finalize","requiredCapabilities":[],"retry":"manual","runId":"device-start-rejected-diagnostics","status":"succeeded","stepId":"archive.finalize","type":"call_tool"}],"actionContexts":{"device-start-rejected-diagnostics:1":{"results":{},"sequence":1},"device-start-rejected-diagnostics:3":{"results":{},"sequence":3},"device-start-rejected-diagnostics:4":{"results":{},"sequence":4},"device-start-rejected-diagnostics:6":{"results":{},"sequence":6},"device-start-rejected-diagnostics:7":{"results":{},"sequence":7},"device-start-rejected-diagnostics:8":{"results":{},"sequence":8}},"waits":[{"id":"device-start-rejected-diagnostics:2","stepId":"shape.confirm","sequence":2,"status":"resolved","proposal":{"input":{"artifactRootRef":"docs","name":"device-start-rejected-diagnostics","task":"有一些用户在使用我们的这个的时候,会遇到我们的报错「失败,扫描或应用市场下载慧生活798app」。这个问题要如何处理？我们没有环境可以复现，是加一个失败后复制日志呢，还是你能直接浮现原因"},"outputs":{"shape.prepare":{"acceptance":[{"id":"A1","source":"brief.md","text":"开始接水返回服务端码 `-21` 时，界面显示标题为「设备登录未被接受」的对话框，正文给出检查 Token 是否填反、在官方 App 重新登录后重新导入或改用短信登录的可操作指引；原始服务端文案出现在诊断文本中。"},{"id":"A2","source":"brief.md","text":"开始或结算发生未知服务端码或网络异常时，界面提供带「复制诊断信息」的失败对话框；已知支付拒绝码和登录过期仍沿用现有提示。"},{"id":"A3","source":"brief.md","text":"复制出的诊断文本包含时间、操作、端点、服务端码、HTTP 状态（若取得）、App 版本、平台、账号/设备标识后 4 位、Token 长度与首尾各 4 位、是否存在 `appToken`；不包含完整 Token。"},{"id":"A4","source":"brief.md","text":"诊断记录在本机保留最近 5 次设备失败，重启后仍可读取；成功操作不会覆盖最近的失败记录；设置页可查看、复制和清空。"},{"id":"A5","source":"brief.md","text":"`-21` 且存在 `appToken` 时，先探测 `appToken`：有效且 uid（uid 缺失时用手机号）与主 Token 一致才用它重试一次 `dev/start`；身份不一致、无法核验或探测失败时不重试。"},{"id":"A6","source":"brief.md","text":"回退成功时进入正常接水流程；回退失败时展示同一可操作提示，诊断文本记录两次尝试及其结果。"},{"id":"A7","source":"brief.md","text":"导入 qlife 三字段输入时，`appToken` 与主 Token 身份不一致则丢弃并提示，不会在后续设备操作中被使用。"}],"children":null,"specChanges":[]}}},"proposalHash":"93d6b049504809027fb0a20ec2c75b53af06d5cb80d1ef3d56968353c0e40e2f","choices":["approved","rejected"],"results":{},"decision":{"id":"9c0d8a43d068648034b53be4fef95c19596d0cb36f56c757ba0fe9d1e40c3ba4","choice":"approved","proposalHash":"93d6b049504809027fb0a20ec2c75b53af06d5cb80d1ef3d56968353c0e40e2f"}},{"id":"device-start-rejected-diagnostics:5","stepId":"verify.confirm","sequence":5,"status":"resolved","proposal":{"activation":{"report":{"attempt":1,"candidateId":"device-start-rejected-diagnostics:3","iteration":1,"reportRef":"docs/comet/changes/device-start-rejected-diagnostics/verification.md","stateVersion":6}},"input":{"artifactRootRef":"docs","name":"device-start-rejected-diagnostics","task":"有一些用户在使用我们的这个的时候,会遇到我们的报错「失败,扫描或应用市场下载慧生活798app」。这个问题要如何处理？我们没有环境可以复现，是加一个失败后复制日志呢，还是你能直接浮现原因"},"outputs":{"verify.verifier":{"candidateId":"device-start-rejected-diagnostics:3","checks":[{"acceptanceIds":["A1","A2","A3","A4","A5","A6","A7"],"name":"fvm flutter analyze","note":"在 /Users/tune/Develop/GitHub/drink_798 执行：fvm flutter analyze → 1 issue found，仅有改动前已存在的 constant_identifier_names info（lib/core/services/drink_api_signer.dart:107 LOGIN_SALT）；本次改动相关文件无 warning/error。","reason":"验收时重跑，确认候选实现与测试仍无新增静态问题。","result":"passed"},{"acceptanceIds":["A1","A2","A3","A4","A5","A6","A7"],"name":"fvm flutter test（全量）","note":"在 /Users/tune/Develop/GitHub/drink_798 执行：fvm flutter test → 00:14 +417: All tests passed!","reason":"验收时重跑全量测试，基于当前候选工作树而非复用 Build 阶段日志。","result":"passed"},{"acceptanceIds":["A1","A2","A3","A4","A5","A6"],"name":"首页失败弹窗与诊断入口组件测试","note":"test/features/home/home_page_ui_test.dart：120 个测试通过。覆盖 -21 弹窗与操作指引、复制后「已复制」、无 appToken 直接解释、身份不一致不重试、同身份重试成功进入接水、重试失败记录两次尝试、未知码与网络异常弹窗、设置「故障诊断」查看/复制/清空及空状态；复制文本断言不含完整 Token/appToken/手机号。","result":"passed"},{"acceptanceIds":["A3","A4"],"name":"诊断日志单元测试","note":"test/core/services/diagnostic_log_test.dart：文本字段完整、JSON 往返、最近 5 条保留、实例重建后仍可读取、清空、损坏存储安全降级、复制文本按新到旧排序；断言文本不含完整 Token。","result":"passed"},{"acceptanceIds":["A7"],"name":"Token 导入身份校验测试","note":"test/core/services/token_import_resolver_test.dart：同 uid 保留 appToken、uid 缺失时按手机号一致保留、身份不一致丢弃并提示、无法核验丢弃。","result":"passed"},{"acceptanceIds":["A3"],"name":"脱敏指纹单元测试","note":"test/core/utils/account_display_test.dart：tokenFingerprint 输出长度与首尾 4 位，空 Token 为 empty；maskIdentifier 仅保留后 4 位，短值与空值全遮蔽。","result":"passed"},{"acceptanceIds":["A2","A3","A5"],"name":"设备请求结果上下文测试","note":"test/core/services/drink_api_service_request_test.dart：start/stop/setUseScore 结果携带端点与 HTTP 状态；authToken 仅覆盖本次请求且不改变当前登录态；网络异常保留端点并给出连接错误描述。","result":"passed"},{"acceptanceIds":["A3"],"name":"App 版本常量测试","note":"test/core/app_info_test.dart：AppInfo.version/build 与 pubspec.yaml 一致，保证诊断文本中的版本可对应当前构建。","result":"passed"},{"acceptanceIds":["A4"],"name":"实现核对：仅失败路径写入诊断","note":"在 /Users/tune/Develop/GitHub/drink_798 检查 lib/features/home/ 下所有 _diagnostics.record/.record( 调用：仅 home_controller.dart:1135 的 _fail 内一处；成功开始/结算不会写入或覆盖失败记录。","result":"passed"}],"response":{"kind":"final-result","result":{"acceptance":[{"id":"A1","reason":"drinkFailurePrompt 对 code -21 返回标题「设备登录未被接受」和检查 Token 填反/官方 App 重登/短信登录指引；原始服务端文案作为 attempt.message 进入诊断文本。组件测试同时断言弹窗、指引与复制内容。","result":"passed"},{"id":"A2","reason":"未知码 -100 与网络异常（transportError、code 为空）均弹出带「复制诊断信息」的对话框；-52 仍走 snackbar（round 5 测试）；-99 登录过期分支保持原有 warning snackbar。","result":"passed"},{"id":"A3","reason":"toText 包含时间、操作+端点、App 版本+平台、账号/设备后 4 位、appToken present/absent+identity、回退结果，以及每次尝试的 Token 指纹（len + 首尾 4 位）、HTTP 状态、业务码、服务端信息、网络错误；测试断言复制文本不含完整主 Token、appToken、手机号。","result":"passed"},{"id":"A4","reason":"DiagnosticLog 上限 5、新实例可读、可清空、坏数据降级为空的测试通过；代码检查确认 record 只在 _fail 失败路径调用，成功操作不会覆盖；设置页入口支持查看/复制全部/清空，空状态有提示。","result":"passed"},{"id":"A5","reason":"仅 code == -21、account 存在、appToken 非空且不同于主 Token 时调用 probeToken；uid 双方非空按 uid，否则按数字归一化手机号；matched 才用 authToken 重试一次。mismatched（其他 uid）测试确认不重试且不出第二请求；rateLimited 记 unverifiable、其他失败记 invalid，代码路径均不进入重试。","result":"passed"},{"id":"A6","reason":"matched 且重试成功时 isDrinking 为 true 并提示「开始接水」，测试通过；重试失败时复用 -21 提示弹窗，复制文本含「尝试 1 主 Token」「尝试 2 应用 Token」「回退: failed」及第二次服务端信息。","result":"passed"},{"id":"A7","reason":"TokenImportResolver 以 uid 优先、手机号兜底核验 main/app 身份；不一致或无法核验时丢弃 appToken 并给出 notice，测试覆盖同 uid 保留、手机号兜底保留、错账号丢弃、无法核验丢弃。","result":"passed"}],"attempt":1,"iteration":1,"requestReview":{"reason":"原始请求在无复现环境的前提下询问是加失败后复制日志还是直接定位原因。实现同时给出原因判断（服务端 -21 为设备登录信息未被接受）与用户可复制的脱敏诊断，并补充安全的同账号 appToken 回退；范围、非目标与脱敏约束均按已确认 Shape 执行，没有缩减或扩大用户可见范围。","result":"aligned"},"risks":["没有真实受影响用户环境或真实 -21 响应，「appToken 回退在线上是否被服务端接受」只能由后续用户反馈验证；失败时会保留两次尝试的诊断信息。","brief 的范围表把 appToken 探测列在 account_service.dart，实际探测与一次性重试放在 HomeController；两者行为与约束一致，没有改变用户可见结果，但文件落点与计划不同。","rateLimited / invalid 的 appToken 分支由代码路径保证不重试，暂无专门的组件测试（现有组件测试覆盖 matched 与 mismatched），不影响验收结论。"],"summary":"全部 7 项验收通过：-21 可操作提示、未知/网络失败诊断弹窗、脱敏复制文本、最近 5 条本机记录与设置入口、同账号 appToken 一次性回退、回退失败记录两次尝试、导入身份校验均已实现并有测试证据。全量 417 个测试通过，静态检查无新增问题。","verdict":"pass"}},"verifierExecutionRef":"claude-drink798-20261213"}}},"proposalHash":"c95b0955f9eb5ec83977d77c7cd0634590cadd9ee10e2b6ce6a012f1788ff975","choices":["approved","rejected","reverify"],"results":{},"decision":{"id":"f57592e06e10565ce6731bd805056e21ac894a0f3af74ce0dad0f8c00da2d4a0","choice":"approved","proposalHash":"c95b0955f9eb5ec83977d77c7cd0634590cadd9ee10e2b6ce6a012f1788ff975","reason":"Project authorizes automatic Archive (native.archive_confirmation: automatic)."}}],"ready":[],"joins":{},"outputs":{},"children":[],"lineage":[]},"sourceRevision":15,"sourceHash":"4ca7778af52669904fde091bd582c5ee5db662751d299baca95920fd8e2cb1ad","pool":{"version":3,"values":[{"choice":"approved","proposal":{"input":{"artifactRootRef":"docs","name":"device-start-rejected-diagnostics","task":"有一些用户在使用我们的这个的时候,会遇到我们的报错「失败,扫描或应用市场下载慧生活798app」。这个问题要如何处理？我们没有环境可以复现，是加一个失败后复制日志呢，还是你能直接浮现原因"},"outputs":{"shape.prepare":{"acceptance":[{"id":"A1","source":"brief.md","text":"开始接水返回服务端码 `-21` 时，界面显示标题为「设备登录未被接受」的对话框，正文给出检查 Token 是否填反、在官方 App 重新登录后重新导入或改用短信登录的可操作指引；原始服务端文案出现在诊断文本中。"},{"id":"A2","source":"brief.md","text":"开始或结算发生未知服务端码或网络异常时，界面提供带「复制诊断信息」的失败对话框；已知支付拒绝码和登录过期仍沿用现有提示。"},{"id":"A3","source":"brief.md","text":"复制出的诊断文本包含时间、操作、端点、服务端码、HTTP 状态（若取得）、App 版本、平台、账号/设备标识后 4 位、Token 长度与首尾各 4 位、是否存在 `appToken`；不包含完整 Token。"},{"id":"A4","source":"brief.md","text":"诊断记录在本机保留最近 5 次设备失败，重启后仍可读取；成功操作不会覆盖最近的失败记录；设置页可查看、复制和清空。"},{"id":"A5","source":"brief.md","text":"`-21` 且存在 `appToken` 时，先探测 `appToken`：有效且 uid（uid 缺失时用手机号）与主 Token 一致才用它重试一次 `dev/start`；身份不一致、无法核验或探测失败时不重试。"},{"id":"A6","source":"brief.md","text":"回退成功时进入正常接水流程；回退失败时展示同一可操作提示，诊断文本记录两次尝试及其结果。"},{"id":"A7","source":"brief.md","text":"导入 qlife 三字段输入时，`appToken` 与主 Token 身份不一致则丢弃并提示，不会在后续设备操作中被使用。"}],"children":null,"specChanges":[]}}}},{"acceptance":[{"id":"A1","source":"brief.md","text":"开始接水返回服务端码 `-21` 时，界面显示标题为「设备登录未被接受」的对话框，正文给出检查 Token 是否填反、在官方 App 重新登录后重新导入或改用短信登录的可操作指引；原始服务端文案出现在诊断文本中。"},{"id":"A2","source":"brief.md","text":"开始或结算发生未知服务端码或网络异常时，界面提供带「复制诊断信息」的失败对话框；已知支付拒绝码和登录过期仍沿用现有提示。"},{"id":"A3","source":"brief.md","text":"复制出的诊断文本包含时间、操作、端点、服务端码、HTTP 状态（若取得）、App 版本、平台、账号/设备标识后 4 位、Token 长度与首尾各 4 位、是否存在 `appToken`；不包含完整 Token。"},{"id":"A4","source":"brief.md","text":"诊断记录在本机保留最近 5 次设备失败，重启后仍可读取；成功操作不会覆盖最近的失败记录；设置页可查看、复制和清空。"},{"id":"A5","source":"brief.md","text":"`-21` 且存在 `appToken` 时，先探测 `appToken`：有效且 uid（uid 缺失时用手机号）与主 Token 一致才用它重试一次 `dev/start`；身份不一致、无法核验或探测失败时不重试。"},{"id":"A6","source":"brief.md","text":"回退成功时进入正常接水流程；回退失败时展示同一可操作提示，诊断文本记录两次尝试及其结果。"},{"id":"A7","source":"brief.md","text":"导入 qlife 三字段输入时，`appToken` 与主 Token 身份不一致则丢弃并提示，不会在后续设备操作中被使用。"}],"children":null,"specChanges":[]},{"acceptanceReview":[{"evidence":["test/features/home/home_page_ui_test.dart：-21 弹窗、无 appToken、复制文本含原始服务端文案；test/features/home/drink_failure_prompt_test.dart：-21 提示映射。"],"id":"A1","note":"标题为「设备登录未被接受」，正文提示检查 Token 是否填反、官方 App 重新登录后重新导入或改用短信登录。","status":"implemented-with-evidence"},{"evidence":["test/features/home/home_page_ui_test.dart：未知码 -100 与网络异常弹窗、-52 仍走 snackbar；test/core/services/drink_api_service_request_test.dart：网络错误上下文。"],"id":"A2","note":"已知支付拒绝码与 -99 登录过期保持 snackbar；其余开始/结算失败弹出带复制按钮的对话框。","status":"implemented-with-evidence"},{"evidence":["test/core/services/diagnostic_log_test.dart；test/core/utils/account_display_test.dart；test/features/home/home_page_ui_test.dart 复制内容断言。"],"id":"A3","note":"复制文本包含全部要求字段，且明确断言不含完整 Token、appToken、手机号。","status":"implemented-with-evidence"},{"evidence":["test/core/services/diagnostic_log_test.dart：5 条上限、新实例读取、清空；test/features/home/home_page_ui_test.dart：设置入口查看/复制/清空/空状态。"],"id":"A4","note":"仅失败路径调用 record，成功操作不会写入诊断记录。","status":"implemented-with-evidence"},{"evidence":["test/features/home/home_page_ui_test.dart：同 uid 才重试、其他 uid 不重试、无 appToken 不探测；test/core/services/token_import_resolver_test.dart：uid/手机号身份规则。"],"id":"A5","note":"重试前 probeToken；uid 双方非空以 uid 为准，否则用数字归一化手机号；rateLimited 记为 unverifiable，其余失败记为 invalid，均不重试。","status":"implemented-with-evidence"},{"evidence":["test/features/home/home_page_ui_test.dart：重试成功进入 isDrinking 并显示「开始接水」；重试失败弹同一提示且复制文本包含「尝试 1 主 Token」「尝试 2 应用 Token」「回退: failed」。"],"id":"A6","note":"两次尝试与回退结果均写入同一条诊断记录。","status":"implemented-with-evidence"},{"evidence":["lib/core/services/token_import_resolver.dart 的 _sameIdentity；test/core/services/token_import_resolver_test.dart 四个身份场景。"],"id":"A7","note":"身份不一致或无法核验时丢弃 appToken（合并场景保留原值）并给出 notices 提示，后续设备操作不会使用该 Token。","status":"implemented-with-evidence"}],"addressedAcceptanceIds":["A1","A2","A3","A4","A5","A6","A7"],"checks":[{"acceptanceIds":["A1","A2","A3","A4","A5","A6","A7"],"name":"fvm flutter analyze","note":"在 /Users/tune/Develop/GitHub/drink_798 执行：fvm flutter analyze → 1 issue found，仅有改动前已存在的 constant_identifier_names info（lib/core/services/drink_api_signer.dart:107 LOGIN_SALT）；本次改动相关文件无 warning/error。","result":"passed"},{"acceptanceIds":["A1","A2","A3","A4","A5","A6","A7"],"name":"fvm flutter test（全量）","note":"在 /Users/tune/Develop/GitHub/drink_798 执行：fvm flutter test → 00:14 +417: All tests passed!","result":"passed"},{"acceptanceIds":["A1","A2","A3","A4","A5","A6"],"name":"首页失败弹窗与诊断入口组件测试","note":"test/features/home/home_page_ui_test.dart：120 个测试通过。新增/更新覆盖：-21 弹窗标题与操作指引、复制后按钮变为「已复制」且文本含服务端原文、无 appToken 时直接解释、身份不一致不重试、同身份重试成功进入接水、重试失败记录两次尝试、未知码与网络异常弹窗、设置「故障诊断」查看/复制/清空及空状态。复制文本断言不含完整主 Token、appToken 与手机号。","result":"passed"},{"acceptanceIds":["A3","A4"],"name":"诊断日志单元测试","note":"test/core/services/diagnostic_log_test.dart：文本字段完整、JSON 往返、最近 5 条保留、实例重建后仍可读取、清空、损坏存储安全降级、复制文本按新到旧排序；断言文本不含完整 Token。","result":"passed"},{"acceptanceIds":["A7"],"name":"Token 导入身份校验测试","note":"test/core/services/token_import_resolver_test.dart：同 uid 保留 appToken、uid 缺失时按手机号一致保留、身份不一致丢弃并提示、无法核验丢弃。","result":"passed"},{"acceptanceIds":["A3"],"name":"脱敏指纹单元测试","note":"test/core/utils/account_display_test.dart：tokenFingerprint 输出长度与首尾 4 位，空 Token 为 empty；maskIdentifier 仅保留后 4 位，短值与空值全遮蔽。","result":"passed"},{"acceptanceIds":["A2","A3","A5"],"name":"设备请求结果上下文测试","note":"test/core/services/drink_api_service_request_test.dart：start/stop/setUseScore 结果携带端点与 HTTP 状态；authToken 仅覆盖本次请求且不改变当前登录态；网络异常保留端点并给出连接错误描述。","result":"passed"},{"acceptanceIds":["A3"],"name":"App 版本常量测试","note":"test/core/app_info_test.dart：AppInfo.version/build 与 pubspec.yaml 一致，保证诊断文本中的版本可对应当前构建。","result":"passed"}],"knownLimits":["未在真实受影响用户环境或真实 -21 响应上复现；触发路径与文案由单元/组件测试覆盖，真实服务端接受 appToken 回退与否仍以线上返回为准。","brief 的范围表把 appToken 探测列在 account_service.dart，实际实现放在 HomeController 的一次性回退流程中，以便与本次 dev/start 重试保持原子；行为与验收 A5/A6 一致。","诊断只保存在本机 SharedPreferences，不自动上报；需要用户主动复制反馈。"],"requireIndependentReview":false,"summary":"已按已确认的 Shape 完成实现：1) 将服务端 -21 映射为「设备登录未被接受」的可操作提示；2) 设备开始/结算的未知业务码与网络异常改为带「复制诊断信息」的对话框，已知支付拒绝码（-52/-82/-88/-87）与登录过期（-99）保持原有 snackbar；3) 新增脱敏诊断记录（最近 5 次失败、重启保留、成功操作不写入），复制文本包含时间、端点、服务端码、HTTP 状态、App 版本、平台、账号/设备标识后 4 位、Token 长度与首尾 4 位及 appToken 状态，不含完整 Token；4) 设置页新增「故障诊断」入口，可查看、复制全部、清空；5) 服务端明确返回 -21 且账号存有 appToken 时，先 probeToken 核验 uid（uid 缺失时用手机号）与主 Token 一致，再以该 appToken 对本次 dev/start 重试最多一次，成功进入正常接水流程，失败则在同一条诊断里记录两次尝试；6) 导入 qlife 三字段时丢弃身份不一致或无法核验的 appToken 并提示。"},{"choice":"approved","proposal":{"activation":{"report":{"attempt":1,"candidateId":"device-start-rejected-diagnostics:3","iteration":1,"reportRef":"docs/comet/changes/device-start-rejected-diagnostics/verification.md","stateVersion":6}},"input":{"artifactRootRef":"docs","name":"device-start-rejected-diagnostics","task":"有一些用户在使用我们的这个的时候,会遇到我们的报错「失败,扫描或应用市场下载慧生活798app」。这个问题要如何处理？我们没有环境可以复现，是加一个失败后复制日志呢，还是你能直接浮现原因"},"outputs":{"verify.verifier":{"candidateId":"device-start-rejected-diagnostics:3","checks":[{"acceptanceIds":["A1","A2","A3","A4","A5","A6","A7"],"name":"fvm flutter analyze","note":"在 /Users/tune/Develop/GitHub/drink_798 执行：fvm flutter analyze → 1 issue found，仅有改动前已存在的 constant_identifier_names info（lib/core/services/drink_api_signer.dart:107 LOGIN_SALT）；本次改动相关文件无 warning/error。","reason":"验收时重跑，确认候选实现与测试仍无新增静态问题。","result":"passed"},{"acceptanceIds":["A1","A2","A3","A4","A5","A6","A7"],"name":"fvm flutter test（全量）","note":"在 /Users/tune/Develop/GitHub/drink_798 执行：fvm flutter test → 00:14 +417: All tests passed!","reason":"验收时重跑全量测试，基于当前候选工作树而非复用 Build 阶段日志。","result":"passed"},{"acceptanceIds":["A1","A2","A3","A4","A5","A6"],"name":"首页失败弹窗与诊断入口组件测试","note":"test/features/home/home_page_ui_test.dart：120 个测试通过。覆盖 -21 弹窗与操作指引、复制后「已复制」、无 appToken 直接解释、身份不一致不重试、同身份重试成功进入接水、重试失败记录两次尝试、未知码与网络异常弹窗、设置「故障诊断」查看/复制/清空及空状态；复制文本断言不含完整 Token/appToken/手机号。","result":"passed"},{"acceptanceIds":["A3","A4"],"name":"诊断日志单元测试","note":"test/core/services/diagnostic_log_test.dart：文本字段完整、JSON 往返、最近 5 条保留、实例重建后仍可读取、清空、损坏存储安全降级、复制文本按新到旧排序；断言文本不含完整 Token。","result":"passed"},{"acceptanceIds":["A7"],"name":"Token 导入身份校验测试","note":"test/core/services/token_import_resolver_test.dart：同 uid 保留 appToken、uid 缺失时按手机号一致保留、身份不一致丢弃并提示、无法核验丢弃。","result":"passed"},{"acceptanceIds":["A3"],"name":"脱敏指纹单元测试","note":"test/core/utils/account_display_test.dart：tokenFingerprint 输出长度与首尾 4 位，空 Token 为 empty；maskIdentifier 仅保留后 4 位，短值与空值全遮蔽。","result":"passed"},{"acceptanceIds":["A2","A3","A5"],"name":"设备请求结果上下文测试","note":"test/core/services/drink_api_service_request_test.dart：start/stop/setUseScore 结果携带端点与 HTTP 状态；authToken 仅覆盖本次请求且不改变当前登录态；网络异常保留端点并给出连接错误描述。","result":"passed"},{"acceptanceIds":["A3"],"name":"App 版本常量测试","note":"test/core/app_info_test.dart：AppInfo.version/build 与 pubspec.yaml 一致，保证诊断文本中的版本可对应当前构建。","result":"passed"},{"acceptanceIds":["A4"],"name":"实现核对：仅失败路径写入诊断","note":"在 /Users/tune/Develop/GitHub/drink_798 检查 lib/features/home/ 下所有 _diagnostics.record/.record( 调用：仅 home_controller.dart:1135 的 _fail 内一处；成功开始/结算不会写入或覆盖失败记录。","result":"passed"}],"response":{"kind":"final-result","result":{"acceptance":[{"id":"A1","reason":"drinkFailurePrompt 对 code -21 返回标题「设备登录未被接受」和检查 Token 填反/官方 App 重登/短信登录指引；原始服务端文案作为 attempt.message 进入诊断文本。组件测试同时断言弹窗、指引与复制内容。","result":"passed"},{"id":"A2","reason":"未知码 -100 与网络异常（transportError、code 为空）均弹出带「复制诊断信息」的对话框；-52 仍走 snackbar（round 5 测试）；-99 登录过期分支保持原有 warning snackbar。","result":"passed"},{"id":"A3","reason":"toText 包含时间、操作+端点、App 版本+平台、账号/设备后 4 位、appToken present/absent+identity、回退结果，以及每次尝试的 Token 指纹（len + 首尾 4 位）、HTTP 状态、业务码、服务端信息、网络错误；测试断言复制文本不含完整主 Token、appToken、手机号。","result":"passed"},{"id":"A4","reason":"DiagnosticLog 上限 5、新实例可读、可清空、坏数据降级为空的测试通过；代码检查确认 record 只在 _fail 失败路径调用，成功操作不会覆盖；设置页入口支持查看/复制全部/清空，空状态有提示。","result":"passed"},{"id":"A5","reason":"仅 code == -21、account 存在、appToken 非空且不同于主 Token 时调用 probeToken；uid 双方非空按 uid，否则按数字归一化手机号；matched 才用 authToken 重试一次。mismatched（其他 uid）测试确认不重试且不出第二请求；rateLimited 记 unverifiable、其他失败记 invalid，代码路径均不进入重试。","result":"passed"},{"id":"A6","reason":"matched 且重试成功时 isDrinking 为 true 并提示「开始接水」，测试通过；重试失败时复用 -21 提示弹窗，复制文本含「尝试 1 主 Token」「尝试 2 应用 Token」「回退: failed」及第二次服务端信息。","result":"passed"},{"id":"A7","reason":"TokenImportResolver 以 uid 优先、手机号兜底核验 main/app 身份；不一致或无法核验时丢弃 appToken 并给出 notice，测试覆盖同 uid 保留、手机号兜底保留、错账号丢弃、无法核验丢弃。","result":"passed"}],"attempt":1,"iteration":1,"requestReview":{"reason":"原始请求在无复现环境的前提下询问是加失败后复制日志还是直接定位原因。实现同时给出原因判断（服务端 -21 为设备登录信息未被接受）与用户可复制的脱敏诊断，并补充安全的同账号 appToken 回退；范围、非目标与脱敏约束均按已确认 Shape 执行，没有缩减或扩大用户可见范围。","result":"aligned"},"risks":["没有真实受影响用户环境或真实 -21 响应，「appToken 回退在线上是否被服务端接受」只能由后续用户反馈验证；失败时会保留两次尝试的诊断信息。","brief 的范围表把 appToken 探测列在 account_service.dart，实际探测与一次性重试放在 HomeController；两者行为与约束一致，没有改变用户可见结果，但文件落点与计划不同。","rateLimited / invalid 的 appToken 分支由代码路径保证不重试，暂无专门的组件测试（现有组件测试覆盖 matched 与 mismatched），不影响验收结论。"],"summary":"全部 7 项验收通过：-21 可操作提示、未知/网络失败诊断弹窗、脱敏复制文本、最近 5 条本机记录与设置入口、同账号 appToken 一次性回退、回退失败记录两次尝试、导入身份校验均已实现并有测试证据。全量 417 个测试通过，静态检查无新增问题。","verdict":"pass"}},"verifierExecutionRef":"claude-drink798-20261213"}}}},{"candidateId":"device-start-rejected-diagnostics:3","checks":[{"acceptanceIds":["A1","A2","A3","A4","A5","A6","A7"],"name":"fvm flutter analyze","note":"在 /Users/tune/Develop/GitHub/drink_798 执行：fvm flutter analyze → 1 issue found，仅有改动前已存在的 constant_identifier_names info（lib/core/services/drink_api_signer.dart:107 LOGIN_SALT）；本次改动相关文件无 warning/error。","reason":"验收时重跑，确认候选实现与测试仍无新增静态问题。","result":"passed"},{"acceptanceIds":["A1","A2","A3","A4","A5","A6","A7"],"name":"fvm flutter test（全量）","note":"在 /Users/tune/Develop/GitHub/drink_798 执行：fvm flutter test → 00:14 +417: All tests passed!","reason":"验收时重跑全量测试，基于当前候选工作树而非复用 Build 阶段日志。","result":"passed"},{"acceptanceIds":["A1","A2","A3","A4","A5","A6"],"name":"首页失败弹窗与诊断入口组件测试","note":"test/features/home/home_page_ui_test.dart：120 个测试通过。覆盖 -21 弹窗与操作指引、复制后「已复制」、无 appToken 直接解释、身份不一致不重试、同身份重试成功进入接水、重试失败记录两次尝试、未知码与网络异常弹窗、设置「故障诊断」查看/复制/清空及空状态；复制文本断言不含完整 Token/appToken/手机号。","result":"passed"},{"acceptanceIds":["A3","A4"],"name":"诊断日志单元测试","note":"test/core/services/diagnostic_log_test.dart：文本字段完整、JSON 往返、最近 5 条保留、实例重建后仍可读取、清空、损坏存储安全降级、复制文本按新到旧排序；断言文本不含完整 Token。","result":"passed"},{"acceptanceIds":["A7"],"name":"Token 导入身份校验测试","note":"test/core/services/token_import_resolver_test.dart：同 uid 保留 appToken、uid 缺失时按手机号一致保留、身份不一致丢弃并提示、无法核验丢弃。","result":"passed"},{"acceptanceIds":["A3"],"name":"脱敏指纹单元测试","note":"test/core/utils/account_display_test.dart：tokenFingerprint 输出长度与首尾 4 位，空 Token 为 empty；maskIdentifier 仅保留后 4 位，短值与空值全遮蔽。","result":"passed"},{"acceptanceIds":["A2","A3","A5"],"name":"设备请求结果上下文测试","note":"test/core/services/drink_api_service_request_test.dart：start/stop/setUseScore 结果携带端点与 HTTP 状态；authToken 仅覆盖本次请求且不改变当前登录态；网络异常保留端点并给出连接错误描述。","result":"passed"},{"acceptanceIds":["A3"],"name":"App 版本常量测试","note":"test/core/app_info_test.dart：AppInfo.version/build 与 pubspec.yaml 一致，保证诊断文本中的版本可对应当前构建。","result":"passed"},{"acceptanceIds":["A4"],"name":"实现核对：仅失败路径写入诊断","note":"在 /Users/tune/Develop/GitHub/drink_798 检查 lib/features/home/ 下所有 _diagnostics.record/.record( 调用：仅 home_controller.dart:1135 的 _fail 内一处；成功开始/结算不会写入或覆盖失败记录。","result":"passed"}],"response":{"kind":"final-result","result":{"acceptance":[{"id":"A1","reason":"drinkFailurePrompt 对 code -21 返回标题「设备登录未被接受」和检查 Token 填反/官方 App 重登/短信登录指引；原始服务端文案作为 attempt.message 进入诊断文本。组件测试同时断言弹窗、指引与复制内容。","result":"passed"},{"id":"A2","reason":"未知码 -100 与网络异常（transportError、code 为空）均弹出带「复制诊断信息」的对话框；-52 仍走 snackbar（round 5 测试）；-99 登录过期分支保持原有 warning snackbar。","result":"passed"},{"id":"A3","reason":"toText 包含时间、操作+端点、App 版本+平台、账号/设备后 4 位、appToken present/absent+identity、回退结果，以及每次尝试的 Token 指纹（len + 首尾 4 位）、HTTP 状态、业务码、服务端信息、网络错误；测试断言复制文本不含完整主 Token、appToken、手机号。","result":"passed"},{"id":"A4","reason":"DiagnosticLog 上限 5、新实例可读、可清空、坏数据降级为空的测试通过；代码检查确认 record 只在 _fail 失败路径调用，成功操作不会覆盖；设置页入口支持查看/复制全部/清空，空状态有提示。","result":"passed"},{"id":"A5","reason":"仅 code == -21、account 存在、appToken 非空且不同于主 Token 时调用 probeToken；uid 双方非空按 uid，否则按数字归一化手机号；matched 才用 authToken 重试一次。mismatched（其他 uid）测试确认不重试且不出第二请求；rateLimited 记 unverifiable、其他失败记 invalid，代码路径均不进入重试。","result":"passed"},{"id":"A6","reason":"matched 且重试成功时 isDrinking 为 true 并提示「开始接水」，测试通过；重试失败时复用 -21 提示弹窗，复制文本含「尝试 1 主 Token」「尝试 2 应用 Token」「回退: failed」及第二次服务端信息。","result":"passed"},{"id":"A7","reason":"TokenImportResolver 以 uid 优先、手机号兜底核验 main/app 身份；不一致或无法核验时丢弃 appToken 并给出 notice，测试覆盖同 uid 保留、手机号兜底保留、错账号丢弃、无法核验丢弃。","result":"passed"}],"attempt":1,"iteration":1,"requestReview":{"reason":"原始请求在无复现环境的前提下询问是加失败后复制日志还是直接定位原因。实现同时给出原因判断（服务端 -21 为设备登录信息未被接受）与用户可复制的脱敏诊断，并补充安全的同账号 appToken 回退；范围、非目标与脱敏约束均按已确认 Shape 执行，没有缩减或扩大用户可见范围。","result":"aligned"},"risks":["没有真实受影响用户环境或真实 -21 响应，「appToken 回退在线上是否被服务端接受」只能由后续用户反馈验证；失败时会保留两次尝试的诊断信息。","brief 的范围表把 appToken 探测列在 account_service.dart，实际探测与一次性重试放在 HomeController；两者行为与约束一致，没有改变用户可见结果，但文件落点与计划不同。","rateLimited / invalid 的 appToken 分支由代码路径保证不重试，暂无专门的组件测试（现有组件测试覆盖 matched 与 mismatched），不影响验收结论。"],"summary":"全部 7 项验收通过：-21 可操作提示、未知/网络失败诊断弹窗、脱敏复制文本、最近 5 条本机记录与设置入口、同账号 appToken 一次性回退、回退失败记录两次尝试、导入身份校验均已实现并有测试证据。全量 417 个测试通过，静态检查无新增问题。","verdict":"pass"}},"verifierExecutionRef":"claude-drink798-20261213"},{"archiveDirRef":"docs/comet/archive/2026-12-13-device-start-rejected-diagnostics","blockers":[],"candidateId":"device-start-rejected-diagnostics:3","capabilityPeers":[],"ready":true,"reportRef":"docs/comet/changes/device-start-rejected-diagnostics/verification.md","reportStateVersion":6,"requiresReverification":false,"specPreview":[],"stateVersion":7},{"archiveRef":"2026-12-13-device-start-rejected-diagnostics","specCount":0,"stateVersion":7,"transactionId":"c31b83ae-d1b0-44a9-bdba-b0aa6dd47e4b"},{"sequence":2,"value":{"choice":"approved","proposal":{"input":{"artifactRootRef":"docs","name":"device-start-rejected-diagnostics","task":"有一些用户在使用我们的这个的时候,会遇到我们的报错「失败,扫描或应用市场下载慧生活798app」。这个问题要如何处理？我们没有环境可以复现，是加一个失败后复制日志呢，还是你能直接浮现原因"},"outputs":{"shape.prepare":{"acceptance":[{"id":"A1","source":"brief.md","text":"开始接水返回服务端码 `-21` 时，界面显示标题为「设备登录未被接受」的对话框，正文给出检查 Token 是否填反、在官方 App 重新登录后重新导入或改用短信登录的可操作指引；原始服务端文案出现在诊断文本中。"},{"id":"A2","source":"brief.md","text":"开始或结算发生未知服务端码或网络异常时，界面提供带「复制诊断信息」的失败对话框；已知支付拒绝码和登录过期仍沿用现有提示。"},{"id":"A3","source":"brief.md","text":"复制出的诊断文本包含时间、操作、端点、服务端码、HTTP 状态（若取得）、App 版本、平台、账号/设备标识后 4 位、Token 长度与首尾各 4 位、是否存在 `appToken`；不包含完整 Token。"},{"id":"A4","source":"brief.md","text":"诊断记录在本机保留最近 5 次设备失败，重启后仍可读取；成功操作不会覆盖最近的失败记录；设置页可查看、复制和清空。"},{"id":"A5","source":"brief.md","text":"`-21` 且存在 `appToken` 时，先探测 `appToken`：有效且 uid（uid 缺失时用手机号）与主 Token 一致才用它重试一次 `dev/start`；身份不一致、无法核验或探测失败时不重试。"},{"id":"A6","source":"brief.md","text":"回退成功时进入正常接水流程；回退失败时展示同一可操作提示，诊断文本记录两次尝试及其结果。"},{"id":"A7","source":"brief.md","text":"导入 qlife 三字段输入时，`appToken` 与主 Token 身份不一致则丢弃并提示，不会在后续设备操作中被使用。"}],"children":null,"specChanges":[]}}}}},{"sequence":1,"value":{"acceptance":[{"id":"A1","source":"brief.md","text":"开始接水返回服务端码 `-21` 时，界面显示标题为「设备登录未被接受」的对话框，正文给出检查 Token 是否填反、在官方 App 重新登录后重新导入或改用短信登录的可操作指引；原始服务端文案出现在诊断文本中。"},{"id":"A2","source":"brief.md","text":"开始或结算发生未知服务端码或网络异常时，界面提供带「复制诊断信息」的失败对话框；已知支付拒绝码和登录过期仍沿用现有提示。"},{"id":"A3","source":"brief.md","text":"复制出的诊断文本包含时间、操作、端点、服务端码、HTTP 状态（若取得）、App 版本、平台、账号/设备标识后 4 位、Token 长度与首尾各 4 位、是否存在 `appToken`；不包含完整 Token。"},{"id":"A4","source":"brief.md","text":"诊断记录在本机保留最近 5 次设备失败，重启后仍可读取；成功操作不会覆盖最近的失败记录；设置页可查看、复制和清空。"},{"id":"A5","source":"brief.md","text":"`-21` 且存在 `appToken` 时，先探测 `appToken`：有效且 uid（uid 缺失时用手机号）与主 Token 一致才用它重试一次 `dev/start`；身份不一致、无法核验或探测失败时不重试。"},{"id":"A6","source":"brief.md","text":"回退成功时进入正常接水流程；回退失败时展示同一可操作提示，诊断文本记录两次尝试及其结果。"},{"id":"A7","source":"brief.md","text":"导入 qlife 三字段输入时，`appToken` 与主 Token 身份不一致则丢弃并提示，不会在后续设备操作中被使用。"}],"children":null,"specChanges":[]}},{"sequence":3,"value":{"acceptanceReview":[{"evidence":["test/features/home/home_page_ui_test.dart：-21 弹窗、无 appToken、复制文本含原始服务端文案；test/features/home/drink_failure_prompt_test.dart：-21 提示映射。"],"id":"A1","note":"标题为「设备登录未被接受」，正文提示检查 Token 是否填反、官方 App 重新登录后重新导入或改用短信登录。","status":"implemented-with-evidence"},{"evidence":["test/features/home/home_page_ui_test.dart：未知码 -100 与网络异常弹窗、-52 仍走 snackbar；test/core/services/drink_api_service_request_test.dart：网络错误上下文。"],"id":"A2","note":"已知支付拒绝码与 -99 登录过期保持 snackbar；其余开始/结算失败弹出带复制按钮的对话框。","status":"implemented-with-evidence"},{"evidence":["test/core/services/diagnostic_log_test.dart；test/core/utils/account_display_test.dart；test/features/home/home_page_ui_test.dart 复制内容断言。"],"id":"A3","note":"复制文本包含全部要求字段，且明确断言不含完整 Token、appToken、手机号。","status":"implemented-with-evidence"},{"evidence":["test/core/services/diagnostic_log_test.dart：5 条上限、新实例读取、清空；test/features/home/home_page_ui_test.dart：设置入口查看/复制/清空/空状态。"],"id":"A4","note":"仅失败路径调用 record，成功操作不会写入诊断记录。","status":"implemented-with-evidence"},{"evidence":["test/features/home/home_page_ui_test.dart：同 uid 才重试、其他 uid 不重试、无 appToken 不探测；test/core/services/token_import_resolver_test.dart：uid/手机号身份规则。"],"id":"A5","note":"重试前 probeToken；uid 双方非空以 uid 为准，否则用数字归一化手机号；rateLimited 记为 unverifiable，其余失败记为 invalid，均不重试。","status":"implemented-with-evidence"},{"evidence":["test/features/home/home_page_ui_test.dart：重试成功进入 isDrinking 并显示「开始接水」；重试失败弹同一提示且复制文本包含「尝试 1 主 Token」「尝试 2 应用 Token」「回退: failed」。"],"id":"A6","note":"两次尝试与回退结果均写入同一条诊断记录。","status":"implemented-with-evidence"},{"evidence":["lib/core/services/token_import_resolver.dart 的 _sameIdentity；test/core/services/token_import_resolver_test.dart 四个身份场景。"],"id":"A7","note":"身份不一致或无法核验时丢弃 appToken（合并场景保留原值）并给出 notices 提示，后续设备操作不会使用该 Token。","status":"implemented-with-evidence"}],"addressedAcceptanceIds":["A1","A2","A3","A4","A5","A6","A7"],"checks":[{"acceptanceIds":["A1","A2","A3","A4","A5","A6","A7"],"name":"fvm flutter analyze","note":"在 /Users/tune/Develop/GitHub/drink_798 执行：fvm flutter analyze → 1 issue found，仅有改动前已存在的 constant_identifier_names info（lib/core/services/drink_api_signer.dart:107 LOGIN_SALT）；本次改动相关文件无 warning/error。","result":"passed"},{"acceptanceIds":["A1","A2","A3","A4","A5","A6","A7"],"name":"fvm flutter test（全量）","note":"在 /Users/tune/Develop/GitHub/drink_798 执行：fvm flutter test → 00:14 +417: All tests passed!","result":"passed"},{"acceptanceIds":["A1","A2","A3","A4","A5","A6"],"name":"首页失败弹窗与诊断入口组件测试","note":"test/features/home/home_page_ui_test.dart：120 个测试通过。新增/更新覆盖：-21 弹窗标题与操作指引、复制后按钮变为「已复制」且文本含服务端原文、无 appToken 时直接解释、身份不一致不重试、同身份重试成功进入接水、重试失败记录两次尝试、未知码与网络异常弹窗、设置「故障诊断」查看/复制/清空及空状态。复制文本断言不含完整主 Token、appToken 与手机号。","result":"passed"},{"acceptanceIds":["A3","A4"],"name":"诊断日志单元测试","note":"test/core/services/diagnostic_log_test.dart：文本字段完整、JSON 往返、最近 5 条保留、实例重建后仍可读取、清空、损坏存储安全降级、复制文本按新到旧排序；断言文本不含完整 Token。","result":"passed"},{"acceptanceIds":["A7"],"name":"Token 导入身份校验测试","note":"test/core/services/token_import_resolver_test.dart：同 uid 保留 appToken、uid 缺失时按手机号一致保留、身份不一致丢弃并提示、无法核验丢弃。","result":"passed"},{"acceptanceIds":["A3"],"name":"脱敏指纹单元测试","note":"test/core/utils/account_display_test.dart：tokenFingerprint 输出长度与首尾 4 位，空 Token 为 empty；maskIdentifier 仅保留后 4 位，短值与空值全遮蔽。","result":"passed"},{"acceptanceIds":["A2","A3","A5"],"name":"设备请求结果上下文测试","note":"test/core/services/drink_api_service_request_test.dart：start/stop/setUseScore 结果携带端点与 HTTP 状态；authToken 仅覆盖本次请求且不改变当前登录态；网络异常保留端点并给出连接错误描述。","result":"passed"},{"acceptanceIds":["A3"],"name":"App 版本常量测试","note":"test/core/app_info_test.dart：AppInfo.version/build 与 pubspec.yaml 一致，保证诊断文本中的版本可对应当前构建。","result":"passed"}],"knownLimits":["未在真实受影响用户环境或真实 -21 响应上复现；触发路径与文案由单元/组件测试覆盖，真实服务端接受 appToken 回退与否仍以线上返回为准。","brief 的范围表把 appToken 探测列在 account_service.dart，实际实现放在 HomeController 的一次性回退流程中，以便与本次 dev/start 重试保持原子；行为与验收 A5/A6 一致。","诊断只保存在本机 SharedPreferences，不自动上报；需要用户主动复制反馈。"],"requireIndependentReview":false,"summary":"已按已确认的 Shape 完成实现：1) 将服务端 -21 映射为「设备登录未被接受」的可操作提示；2) 设备开始/结算的未知业务码与网络异常改为带「复制诊断信息」的对话框，已知支付拒绝码（-52/-82/-88/-87）与登录过期（-99）保持原有 snackbar；3) 新增脱敏诊断记录（最近 5 次失败、重启保留、成功操作不写入），复制文本包含时间、端点、服务端码、HTTP 状态、App 版本、平台、账号/设备标识后 4 位、Token 长度与首尾 4 位及 appToken 状态，不含完整 Token；4) 设置页新增「故障诊断」入口，可查看、复制全部、清空；5) 服务端明确返回 -21 且账号存有 appToken 时，先 probeToken 核验 uid（uid 缺失时用手机号）与主 Token 一致，再以该 appToken 对本次 dev/start 重试最多一次，成功进入正常接水流程，失败则在同一条诊断里记录两次尝试；6) 导入 qlife 三字段时丢弃身份不一致或无法核验的 appToken 并提示。"}},{"sequence":5,"value":{"choice":"approved","proposal":{"activation":{"report":{"attempt":1,"candidateId":"device-start-rejected-diagnostics:3","iteration":1,"reportRef":"docs/comet/changes/device-start-rejected-diagnostics/verification.md","stateVersion":6}},"input":{"artifactRootRef":"docs","name":"device-start-rejected-diagnostics","task":"有一些用户在使用我们的这个的时候,会遇到我们的报错「失败,扫描或应用市场下载慧生活798app」。这个问题要如何处理？我们没有环境可以复现，是加一个失败后复制日志呢，还是你能直接浮现原因"},"outputs":{"verify.verifier":{"candidateId":"device-start-rejected-diagnostics:3","checks":[{"acceptanceIds":["A1","A2","A3","A4","A5","A6","A7"],"name":"fvm flutter analyze","note":"在 /Users/tune/Develop/GitHub/drink_798 执行：fvm flutter analyze → 1 issue found，仅有改动前已存在的 constant_identifier_names info（lib/core/services/drink_api_signer.dart:107 LOGIN_SALT）；本次改动相关文件无 warning/error。","reason":"验收时重跑，确认候选实现与测试仍无新增静态问题。","result":"passed"},{"acceptanceIds":["A1","A2","A3","A4","A5","A6","A7"],"name":"fvm flutter test（全量）","note":"在 /Users/tune/Develop/GitHub/drink_798 执行：fvm flutter test → 00:14 +417: All tests passed!","reason":"验收时重跑全量测试，基于当前候选工作树而非复用 Build 阶段日志。","result":"passed"},{"acceptanceIds":["A1","A2","A3","A4","A5","A6"],"name":"首页失败弹窗与诊断入口组件测试","note":"test/features/home/home_page_ui_test.dart：120 个测试通过。覆盖 -21 弹窗与操作指引、复制后「已复制」、无 appToken 直接解释、身份不一致不重试、同身份重试成功进入接水、重试失败记录两次尝试、未知码与网络异常弹窗、设置「故障诊断」查看/复制/清空及空状态；复制文本断言不含完整 Token/appToken/手机号。","result":"passed"},{"acceptanceIds":["A3","A4"],"name":"诊断日志单元测试","note":"test/core/services/diagnostic_log_test.dart：文本字段完整、JSON 往返、最近 5 条保留、实例重建后仍可读取、清空、损坏存储安全降级、复制文本按新到旧排序；断言文本不含完整 Token。","result":"passed"},{"acceptanceIds":["A7"],"name":"Token 导入身份校验测试","note":"test/core/services/token_import_resolver_test.dart：同 uid 保留 appToken、uid 缺失时按手机号一致保留、身份不一致丢弃并提示、无法核验丢弃。","result":"passed"},{"acceptanceIds":["A3"],"name":"脱敏指纹单元测试","note":"test/core/utils/account_display_test.dart：tokenFingerprint 输出长度与首尾 4 位，空 Token 为 empty；maskIdentifier 仅保留后 4 位，短值与空值全遮蔽。","result":"passed"},{"acceptanceIds":["A2","A3","A5"],"name":"设备请求结果上下文测试","note":"test/core/services/drink_api_service_request_test.dart：start/stop/setUseScore 结果携带端点与 HTTP 状态；authToken 仅覆盖本次请求且不改变当前登录态；网络异常保留端点并给出连接错误描述。","result":"passed"},{"acceptanceIds":["A3"],"name":"App 版本常量测试","note":"test/core/app_info_test.dart：AppInfo.version/build 与 pubspec.yaml 一致，保证诊断文本中的版本可对应当前构建。","result":"passed"},{"acceptanceIds":["A4"],"name":"实现核对：仅失败路径写入诊断","note":"在 /Users/tune/Develop/GitHub/drink_798 检查 lib/features/home/ 下所有 _diagnostics.record/.record( 调用：仅 home_controller.dart:1135 的 _fail 内一处；成功开始/结算不会写入或覆盖失败记录。","result":"passed"}],"response":{"kind":"final-result","result":{"acceptance":[{"id":"A1","reason":"drinkFailurePrompt 对 code -21 返回标题「设备登录未被接受」和检查 Token 填反/官方 App 重登/短信登录指引；原始服务端文案作为 attempt.message 进入诊断文本。组件测试同时断言弹窗、指引与复制内容。","result":"passed"},{"id":"A2","reason":"未知码 -100 与网络异常（transportError、code 为空）均弹出带「复制诊断信息」的对话框；-52 仍走 snackbar（round 5 测试）；-99 登录过期分支保持原有 warning snackbar。","result":"passed"},{"id":"A3","reason":"toText 包含时间、操作+端点、App 版本+平台、账号/设备后 4 位、appToken present/absent+identity、回退结果，以及每次尝试的 Token 指纹（len + 首尾 4 位）、HTTP 状态、业务码、服务端信息、网络错误；测试断言复制文本不含完整主 Token、appToken、手机号。","result":"passed"},{"id":"A4","reason":"DiagnosticLog 上限 5、新实例可读、可清空、坏数据降级为空的测试通过；代码检查确认 record 只在 _fail 失败路径调用，成功操作不会覆盖；设置页入口支持查看/复制全部/清空，空状态有提示。","result":"passed"},{"id":"A5","reason":"仅 code == -21、account 存在、appToken 非空且不同于主 Token 时调用 probeToken；uid 双方非空按 uid，否则按数字归一化手机号；matched 才用 authToken 重试一次。mismatched（其他 uid）测试确认不重试且不出第二请求；rateLimited 记 unverifiable、其他失败记 invalid，代码路径均不进入重试。","result":"passed"},{"id":"A6","reason":"matched 且重试成功时 isDrinking 为 true 并提示「开始接水」，测试通过；重试失败时复用 -21 提示弹窗，复制文本含「尝试 1 主 Token」「尝试 2 应用 Token」「回退: failed」及第二次服务端信息。","result":"passed"},{"id":"A7","reason":"TokenImportResolver 以 uid 优先、手机号兜底核验 main/app 身份；不一致或无法核验时丢弃 appToken 并给出 notice，测试覆盖同 uid 保留、手机号兜底保留、错账号丢弃、无法核验丢弃。","result":"passed"}],"attempt":1,"iteration":1,"requestReview":{"reason":"原始请求在无复现环境的前提下询问是加失败后复制日志还是直接定位原因。实现同时给出原因判断（服务端 -21 为设备登录信息未被接受）与用户可复制的脱敏诊断，并补充安全的同账号 appToken 回退；范围、非目标与脱敏约束均按已确认 Shape 执行，没有缩减或扩大用户可见范围。","result":"aligned"},"risks":["没有真实受影响用户环境或真实 -21 响应，「appToken 回退在线上是否被服务端接受」只能由后续用户反馈验证；失败时会保留两次尝试的诊断信息。","brief 的范围表把 appToken 探测列在 account_service.dart，实际探测与一次性重试放在 HomeController；两者行为与约束一致，没有改变用户可见结果，但文件落点与计划不同。","rateLimited / invalid 的 appToken 分支由代码路径保证不重试，暂无专门的组件测试（现有组件测试覆盖 matched 与 mismatched），不影响验收结论。"],"summary":"全部 7 项验收通过：-21 可操作提示、未知/网络失败诊断弹窗、脱敏复制文本、最近 5 条本机记录与设置入口、同账号 appToken 一次性回退、回退失败记录两次尝试、导入身份校验均已实现并有测试证据。全量 417 个测试通过，静态检查无新增问题。","verdict":"pass"}},"verifierExecutionRef":"claude-drink798-20261213"}}}}},{"sequence":4,"value":{"candidateId":"device-start-rejected-diagnostics:3","checks":[{"acceptanceIds":["A1","A2","A3","A4","A5","A6","A7"],"name":"fvm flutter analyze","note":"在 /Users/tune/Develop/GitHub/drink_798 执行：fvm flutter analyze → 1 issue found，仅有改动前已存在的 constant_identifier_names info（lib/core/services/drink_api_signer.dart:107 LOGIN_SALT）；本次改动相关文件无 warning/error。","reason":"验收时重跑，确认候选实现与测试仍无新增静态问题。","result":"passed"},{"acceptanceIds":["A1","A2","A3","A4","A5","A6","A7"],"name":"fvm flutter test（全量）","note":"在 /Users/tune/Develop/GitHub/drink_798 执行：fvm flutter test → 00:14 +417: All tests passed!","reason":"验收时重跑全量测试，基于当前候选工作树而非复用 Build 阶段日志。","result":"passed"},{"acceptanceIds":["A1","A2","A3","A4","A5","A6"],"name":"首页失败弹窗与诊断入口组件测试","note":"test/features/home/home_page_ui_test.dart：120 个测试通过。覆盖 -21 弹窗与操作指引、复制后「已复制」、无 appToken 直接解释、身份不一致不重试、同身份重试成功进入接水、重试失败记录两次尝试、未知码与网络异常弹窗、设置「故障诊断」查看/复制/清空及空状态；复制文本断言不含完整 Token/appToken/手机号。","result":"passed"},{"acceptanceIds":["A3","A4"],"name":"诊断日志单元测试","note":"test/core/services/diagnostic_log_test.dart：文本字段完整、JSON 往返、最近 5 条保留、实例重建后仍可读取、清空、损坏存储安全降级、复制文本按新到旧排序；断言文本不含完整 Token。","result":"passed"},{"acceptanceIds":["A7"],"name":"Token 导入身份校验测试","note":"test/core/services/token_import_resolver_test.dart：同 uid 保留 appToken、uid 缺失时按手机号一致保留、身份不一致丢弃并提示、无法核验丢弃。","result":"passed"},{"acceptanceIds":["A3"],"name":"脱敏指纹单元测试","note":"test/core/utils/account_display_test.dart：tokenFingerprint 输出长度与首尾 4 位，空 Token 为 empty；maskIdentifier 仅保留后 4 位，短值与空值全遮蔽。","result":"passed"},{"acceptanceIds":["A2","A3","A5"],"name":"设备请求结果上下文测试","note":"test/core/services/drink_api_service_request_test.dart：start/stop/setUseScore 结果携带端点与 HTTP 状态；authToken 仅覆盖本次请求且不改变当前登录态；网络异常保留端点并给出连接错误描述。","result":"passed"},{"acceptanceIds":["A3"],"name":"App 版本常量测试","note":"test/core/app_info_test.dart：AppInfo.version/build 与 pubspec.yaml 一致，保证诊断文本中的版本可对应当前构建。","result":"passed"},{"acceptanceIds":["A4"],"name":"实现核对：仅失败路径写入诊断","note":"在 /Users/tune/Develop/GitHub/drink_798 检查 lib/features/home/ 下所有 _diagnostics.record/.record( 调用：仅 home_controller.dart:1135 的 _fail 内一处；成功开始/结算不会写入或覆盖失败记录。","result":"passed"}],"response":{"kind":"final-result","result":{"acceptance":[{"id":"A1","reason":"drinkFailurePrompt 对 code -21 返回标题「设备登录未被接受」和检查 Token 填反/官方 App 重登/短信登录指引；原始服务端文案作为 attempt.message 进入诊断文本。组件测试同时断言弹窗、指引与复制内容。","result":"passed"},{"id":"A2","reason":"未知码 -100 与网络异常（transportError、code 为空）均弹出带「复制诊断信息」的对话框；-52 仍走 snackbar（round 5 测试）；-99 登录过期分支保持原有 warning snackbar。","result":"passed"},{"id":"A3","reason":"toText 包含时间、操作+端点、App 版本+平台、账号/设备后 4 位、appToken present/absent+identity、回退结果，以及每次尝试的 Token 指纹（len + 首尾 4 位）、HTTP 状态、业务码、服务端信息、网络错误；测试断言复制文本不含完整主 Token、appToken、手机号。","result":"passed"},{"id":"A4","reason":"DiagnosticLog 上限 5、新实例可读、可清空、坏数据降级为空的测试通过；代码检查确认 record 只在 _fail 失败路径调用，成功操作不会覆盖；设置页入口支持查看/复制全部/清空，空状态有提示。","result":"passed"},{"id":"A5","reason":"仅 code == -21、account 存在、appToken 非空且不同于主 Token 时调用 probeToken；uid 双方非空按 uid，否则按数字归一化手机号；matched 才用 authToken 重试一次。mismatched（其他 uid）测试确认不重试且不出第二请求；rateLimited 记 unverifiable、其他失败记 invalid，代码路径均不进入重试。","result":"passed"},{"id":"A6","reason":"matched 且重试成功时 isDrinking 为 true 并提示「开始接水」，测试通过；重试失败时复用 -21 提示弹窗，复制文本含「尝试 1 主 Token」「尝试 2 应用 Token」「回退: failed」及第二次服务端信息。","result":"passed"},{"id":"A7","reason":"TokenImportResolver 以 uid 优先、手机号兜底核验 main/app 身份；不一致或无法核验时丢弃 appToken 并给出 notice，测试覆盖同 uid 保留、手机号兜底保留、错账号丢弃、无法核验丢弃。","result":"passed"}],"attempt":1,"iteration":1,"requestReview":{"reason":"原始请求在无复现环境的前提下询问是加失败后复制日志还是直接定位原因。实现同时给出原因判断（服务端 -21 为设备登录信息未被接受）与用户可复制的脱敏诊断，并补充安全的同账号 appToken 回退；范围、非目标与脱敏约束均按已确认 Shape 执行，没有缩减或扩大用户可见范围。","result":"aligned"},"risks":["没有真实受影响用户环境或真实 -21 响应，「appToken 回退在线上是否被服务端接受」只能由后续用户反馈验证；失败时会保留两次尝试的诊断信息。","brief 的范围表把 appToken 探测列在 account_service.dart，实际探测与一次性重试放在 HomeController；两者行为与约束一致，没有改变用户可见结果，但文件落点与计划不同。","rateLimited / invalid 的 appToken 分支由代码路径保证不重试，暂无专门的组件测试（现有组件测试覆盖 matched 与 mismatched），不影响验收结论。"],"summary":"全部 7 项验收通过：-21 可操作提示、未知/网络失败诊断弹窗、脱敏复制文本、最近 5 条本机记录与设置入口、同账号 appToken 一次性回退、回退失败记录两次尝试、导入身份校验均已实现并有测试证据。全量 417 个测试通过，静态检查无新增问题。","verdict":"pass"}},"verifierExecutionRef":"claude-drink798-20261213"}},{"sequence":6,"value":{"archiveDirRef":"docs/comet/archive/2026-12-13-device-start-rejected-diagnostics","blockers":[],"candidateId":"device-start-rejected-diagnostics:3","capabilityPeers":[],"ready":true,"reportRef":"docs/comet/changes/device-start-rejected-diagnostics/verification.md","reportStateVersion":6,"requiresReverification":false,"specPreview":[],"stateVersion":7}},{"sequence":7,"value":{"archiveRef":"2026-12-13-device-start-rejected-diagnostics","specCount":0,"stateVersion":7,"transactionId":"c31b83ae-d1b0-44a9-bdba-b0aa6dd47e4b"}},{"sequence":8,"value":{"archiveRef":"2026-12-13-device-start-rejected-diagnostics","change":"device-start-rejected-diagnostics","runId":"device-start-rejected-diagnostics","specs":[],"stateVersion":8,"transactionId":"c31b83ae-d1b0-44a9-bdba-b0aa6dd47e4b"}}],"nodes":[{"key":"shape.prepare","value":1,"left":null,"right":null,"height":1},{"key":"shape.confirm","value":0,"left":null,"right":0,"height":2},{"key":"build.builder","value":2,"left":null,"right":null,"height":1},{"key":"shape.confirm","value":0,"left":2,"right":0,"height":2},{"key":"shape.prepare","value":1,"left":null,"right":null,"height":1},{"key":"verify.verifier","value":4,"left":null,"right":null,"height":1},{"key":"verify.confirm","value":3,"left":4,"right":5,"height":2},{"key":"shape.confirm","value":0,"left":2,"right":6,"height":3},{"key":"archive.prepare","value":5,"left":null,"right":null,"height":1},{"key":"build.builder","value":2,"left":8,"right":null,"height":2},{"key":"shape.confirm","value":0,"left":9,"right":6,"height":3},{"key":"archive.execute","value":6,"left":null,"right":null,"height":1},{"key":"build.builder","value":2,"left":null,"right":null,"height":1},{"key":"archive.prepare","value":5,"left":11,"right":12,"height":2},{"key":"shape.confirm","value":0,"left":13,"right":6,"height":3},{"key":"shape.prepare","value":8,"left":null,"right":null,"height":1},{"key":"shape.confirm","value":7,"left":null,"right":15,"height":2},{"key":"build.builder","value":9,"left":null,"right":null,"height":1},{"key":"shape.confirm","value":7,"left":17,"right":15,"height":2},{"key":"shape.prepare","value":8,"left":null,"right":null,"height":1},{"key":"verify.verifier","value":11,"left":null,"right":null,"height":1},{"key":"verify.confirm","value":10,"left":19,"right":20,"height":2},{"key":"shape.confirm","value":7,"left":17,"right":21,"height":3},{"key":"archive.prepare","value":12,"left":null,"right":null,"height":1},{"key":"build.builder","value":9,"left":23,"right":null,"height":2},{"key":"shape.confirm","value":7,"left":24,"right":21,"height":3},{"key":"archive.execute","value":13,"left":null,"right":null,"height":1},{"key":"build.builder","value":9,"left":null,"right":null,"height":1},{"key":"archive.prepare","value":12,"left":26,"right":27,"height":2},{"key":"shape.confirm","value":7,"left":28,"right":21,"height":3},{"key":"archive.finalize","value":14,"left":null,"right":null,"height":1},{"key":"archive.execute","value":13,"left":null,"right":30,"height":2},{"key":"archive.prepare","value":12,"left":31,"right":27,"height":3},{"key":"shape.confirm","value":7,"left":32,"right":21,"height":4},{"key":"shape.prepare","value":8,"left":null,"right":null,"height":1},{"key":"build.builder","value":9,"left":null,"right":null,"height":1},{"key":"verify.verifier","value":11,"left":null,"right":null,"height":1},{"key":"shape.prepare","value":8,"left":null,"right":36,"height":2},{"key":"shape.confirm","value":7,"left":35,"right":37,"height":3}],"maps":[null,1,3,7,10,14,16,18,22,25,29,33,34,38],"bindings":[{"path":["actions","0","input","outputs"],"map":0},{"path":["actions","1","input","outputs"],"map":1},{"path":["actions","2","input","outputs"],"map":2},{"path":["actions","3","input","outputs"],"map":3},{"path":["actions","4","input","outputs"],"map":4},{"path":["actions","5","input","outputs"],"map":5},{"path":["actionContexts","device-start-rejected-diagnostics:1","results"],"map":0},{"path":["actionContexts","device-start-rejected-diagnostics:3","results"],"map":6},{"path":["actionContexts","device-start-rejected-diagnostics:4","results"],"map":7},{"path":["actionContexts","device-start-rejected-diagnostics:6","results"],"map":8},{"path":["actionContexts","device-start-rejected-diagnostics:7","results"],"map":9},{"path":["actionContexts","device-start-rejected-diagnostics:8","results"],"map":10},{"path":["outputs"],"map":11},{"path":["waits","0","results"],"map":12},{"path":["waits","1","results"],"map":13}]},"storageHash":"8799cc8610bf18ce7a7a0154423dc613d56cabdaec2143d14f9dec2240d632e8"}

@@ -9,10 +9,12 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/models/device_model.dart';
 import '../../core/models/water_usage.dart';
+import '../../core/services/diagnostic_log.dart';
 import '../../core/utils/score_money.dart';
 import '../account/account_page.dart';
 import '../usage/usage_history_page.dart';
 import 'device_detail_sheet.dart';
+import 'device_failure_dialog.dart';
 import 'home_controller.dart';
 import 'home_palette.dart';
 import 'home_prompt_colors.dart';
@@ -34,6 +36,7 @@ const deviceManageSheetKey = Key('deviceManageSheet');
 const settingsSheetKey = Key('settingsSheet');
 const settingsRefreshKey = Key('settingsRefresh');
 const settingsAccountsKey = Key('settingsAccounts');
+const settingsDiagnosticsKey = Key('settingsDiagnostics');
 const settingsAboutKey = Key('settingsAbout');
 const aboutAppIconKey = Key('aboutAppIcon');
 const emptyScanActionKey = Key('emptyScanAction');
@@ -1508,6 +1511,17 @@ class HomePage extends StatelessWidget {
               const SizedBox(height: 8),
               _buildSettingsRow(
                 context,
+                key: settingsDiagnosticsKey,
+                icon: Ionicons.bug_outline,
+                label: '故障诊断',
+                onTap: () {
+                  Navigator.pop(context);
+                  _showDiagnosticsDialog(context);
+                },
+              ),
+              const SizedBox(height: 8),
+              _buildSettingsRow(
+                context,
                 key: settingsAboutKey,
                 icon: Ionicons.information_circle_outline,
                 label: '关于',
@@ -1571,6 +1585,11 @@ class HomePage extends StatelessWidget {
         ),
       ),
     );
+  }
+
+  /// 最近设备操作失败记录：提示消失后仍可复制给开发者定位。
+  void _showDiagnosticsDialog(BuildContext context) {
+    showDiagnosticsHistoryDialog(log: DiagnosticLog(), context: context);
   }
 
   /// 关于对话框

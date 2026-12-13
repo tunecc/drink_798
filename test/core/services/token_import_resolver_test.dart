@@ -253,6 +253,107 @@ void main() {
       expect(resolved.notices.join(' '), contains('app token'));
     });
 
+    test('keeps an app token that belongs to the same uid', () {
+      final candidate = _candidate(
+        mainToken: 'main-token',
+        appToken: 'app-token',
+      );
+
+      final resolved = TokenImportResolver.resolve(
+        parsed: _parsed([candidate]),
+        existing: const [],
+        probed: [
+          ProbedToken(
+            candidate: candidate,
+            main: const TokenProbeResult.valid(
+              uid: 'u1',
+              phone: '13800000000',
+            ),
+            app: const TokenProbeResult.valid(
+              uid: 'u1',
+              phone: '13800000000',
+            ),
+          ),
+        ],
+        currentId: null,
+        now: DateTime.utc(2026, 2, 1),
+      );
+
+      expect(resolved.accounts.single.appToken, 'app-token');
+      expect(resolved.notices.join(' '), isNot(contains('another account')));
+    });
+
+    test('matches app token by phone when uid is absent', () {
+      final candidate = _candidate(
+        mainToken: 'main-token',
+        appToken: 'app-token',
+      );
+
+      final resolved = TokenImportResolver.resolve(
+        parsed: _parsed([candidate]),
+        existing: const [],
+        probed: [
+          ProbedToken(
+            candidate: candidate,
+            main: const TokenProbeResult.valid(phone: '138-0000-0000'),
+            app: const TokenProbeResult.valid(phone: '13800000000'),
+          ),
+        ],
+        currentId: null,
+        now: DateTime.utc(2026, 2, 1),
+      );
+
+      expect(resolved.accounts.single.appToken, 'app-token');
+    });
+
+    test('drops an app token that resolves to another account', () {
+      final candidate = _candidate(
+        mainToken: 'main-token',
+        appToken: 'other-app-token',
+      );
+
+      final resolved = TokenImportResolver.resolve(
+        parsed: _parsed([candidate]),
+        existing: const [],
+        probed: [
+          ProbedToken(
+            candidate: candidate,
+            main: const TokenProbeResult.valid(uid: 'u1'),
+            app: const TokenProbeResult.valid(uid: 'u2'),
+          ),
+        ],
+        currentId: null,
+        now: DateTime.utc(2026, 2, 1),
+      );
+
+      expect(resolved.accounts.single.appToken, isEmpty);
+      expect(resolved.notices.join(' '), contains('another account'));
+    });
+
+    test('drops an app token when identity cannot be verified', () {
+      final candidate = _candidate(
+        mainToken: 'main-token',
+        appToken: 'unverifiable-app-token',
+      );
+
+      final resolved = TokenImportResolver.resolve(
+        parsed: _parsed([candidate]),
+        existing: const [],
+        probed: [
+          ProbedToken(
+            candidate: candidate,
+            main: const TokenProbeResult.valid(),
+            app: const TokenProbeResult.valid(),
+          ),
+        ],
+        currentId: null,
+        now: DateTime.utc(2026, 2, 1),
+      );
+
+      expect(resolved.accounts.single.appToken, isEmpty);
+      expect(resolved.notices.join(' '), contains('another account'));
+    });
+
     test('excludes a line whose main probe is invalid and reports its message', () {
       final candidate = _candidate(mainToken: 'bad-token');
 
