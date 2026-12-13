@@ -577,6 +577,44 @@ void main() {
       expect(tester.getTopLeft(tile).dy, closeTo(before, 0.5), reason: '内容应回位');
     });
 
+    testWidgets('refresh holds content down until the overlay is gone', (
+      tester,
+    ) async {
+      final gate = Completer<void>();
+      final api = ReorderingDeviceListApiService(
+        responses: [_twoDevices, _twoDevices],
+        gate: gate,
+      );
+      await pumpHomePage(tester, api: api);
+      final topCard = find.byKey(balanceSectionKey);
+      final before = tester.getTopLeft(topCard).dy;
+
+      final gesture = await tester.startGesture(const Offset(200, 560));
+      await gesture.moveBy(const Offset(0, 80));
+      await tester.pump();
+      await gesture.moveBy(const Offset(0, 240));
+      await tester.pump();
+      await gesture.up();
+      await tester.pump(const Duration(milliseconds: 300));
+
+      final held = tester.getTopLeft(topCard).dy;
+      expect(held, greaterThan(before + 30), reason: '刷新期间内容停在拉下位置');
+      expect(find.byKey(homeRefreshAnimationKey), findsOneWidget);
+      final overlayBottom =
+          tester.getBottomLeft(find.byKey(homeRefreshAnimationKey)).dy;
+      expect(overlayBottom, lessThan(held), reason: '浮层不应盖住内容');
+
+      gate.complete();
+      await settleRefresh(tester);
+
+      expect(
+        tester.getTopLeft(topCard).dy,
+        closeTo(before, 0.5),
+        reason: '浮层隐藏后内容应浮回原位',
+      );
+      expect(find.byKey(homeRefreshAnimationKey), findsNothing);
+    });
+
     testWidgets('pull refreshes the device list itself', (tester) async {
       final api = ReorderingDeviceListApiService(
         responses: [

@@ -39,6 +39,12 @@ class _WaterRefreshIndicatorState extends State<WaterRefreshIndicator>
   /// 手指位移到内容位移的阻尼，避免整页过于跟手。
   static const double _dragResistance = 0.45;
 
+  /// 刷新期间内容停留的位置：给顶部浮层留出足够空间，不遮挡内容。
+  static const double _holdPull = 48;
+
+  /// 浮层隐藏后内容回位的动画时长。
+  static const Duration _floatDuration = Duration(milliseconds: 300);
+
   RefreshIndicatorStatus? _status;
   bool _present = false;
   bool _visible = false;
@@ -77,9 +83,14 @@ class _WaterRefreshIndicatorState extends State<WaterRefreshIndicator>
   void _handleStatus(RefreshIndicatorStatus? status) {
     if (!mounted) return;
     _hideTimer?.cancel();
-    if (status == null ||
-        status == RefreshIndicatorStatus.canceled ||
-        status == RefreshIndicatorStatus.done) {
+    if (status == RefreshIndicatorStatus.done) {
+      // 刷新结束：先收起浮层，等浮层完全消失后再把内容浮回原位。
+      _status = status;
+      _breath.stop();
+      _hide(floatAfter: true);
+      return;
+    }
+    if (status == null || status == RefreshIndicatorStatus.canceled) {
       _status = status;
       _breath.stop();
       _settlePull();
@@ -91,7 +102,21 @@ class _WaterRefreshIndicatorState extends State<WaterRefreshIndicator>
       // 拖动阶段先让内容跟手下移；浮层由位移阈值决定何时露出。
       return;
     }
+    if (status == RefreshIndicatorStatus.snap ||
+        status == RefreshIndicatorStatus.refresh) {
+      _holdForRefresh();
+    }
     _showOverlay();
+  }
+
+  /// 刷新期间把内容停在固定位置，让浮层占用顶部露出的空间。
+  void _holdForRefresh() {
+    if (_pull.value == _holdPull) return;
+    _pull.animateTo(
+      _holdPull,
+      duration: const Duration(milliseconds: 180),
+      curve: Curves.easeOutCubic,
+    );
   }
 
   /// 内容区跟随下拉位移，超过阈值后才露出刷新浮层。
@@ -103,10 +128,6 @@ class _WaterRefreshIndicatorState extends State<WaterRefreshIndicator>
         _extendPull(-notification.overscroll);
       }
       return false;
-    }
-    if (notification is ScrollEndNotification) {
-      // 松手后内容回位；刷新期间也先回到原位，动画由浮层继续呈现。
-      _settlePull();
     }
     return false;
   }
@@ -133,13 +154,20 @@ class _WaterRefreshIndicatorState extends State<WaterRefreshIndicator>
     });
   }
 
-  void _hide() {
+  void _hide({bool floatAfter = false}) {
     if (!mounted) return;
     setState(() => _visible = false);
     _hideTimer = Timer(const Duration(milliseconds: 220), () {
       if (!mounted) return;
       setState(() => _present = false);
+      if (floatAfter) _floatUp();
     });
+  }
+
+  /// 浮层完全隐藏后，整页内容再浮回原位。
+  void _floatUp() {
+    if (_pull.value == 0) return;
+    _pull.animateTo(0, duration: _floatDuration, curve: Curves.easeOutCubic);
   }
 
   @override
