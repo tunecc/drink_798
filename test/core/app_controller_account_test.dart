@@ -35,7 +35,10 @@ class _FakeApi extends DrinkApiService {
   Future<List<Map<String, dynamic>>> getDeviceList() async => [];
 
   @override
-  Future<AccountBalance?> accountBalance() async => null;
+  Future<AccountBalance?> accountBalance({
+    String? mainToken,
+    String? appToken,
+  }) async => null;
 }
 
 Account _account(String id, String token) {

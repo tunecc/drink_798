@@ -82,7 +82,10 @@ class FakeDrinkApiService extends DrinkApiService {
   Future<List<Map<String, dynamic>>> getDeviceList() async => [];
 
   @override
-  Future<AccountBalance?> accountBalance() async => null;
+  Future<AccountBalance?> accountBalance({
+    String? mainToken,
+    String? appToken,
+  }) async => null;
 }
 
 /// 验证码请求一直挂起的替身，用于断言"图片未返回"这一中间态。

@@ -14,6 +14,7 @@ const usageHistoryPageKey = Key('usageHistoryPage');
 const usageEstimateEntryKey = Key('usageEstimateEntry');
 const usageSummaryCardKey = Key('usageSummaryCard');
 const usageLoggedOutKey = Key('usageLoggedOut');
+const usageDeviceLoginKey = Key('usageDeviceLogin');
 const usageEmptyKey = Key('usageEmpty');
 const usageRetryKey = Key('usageRetry');
 const usageLoadMoreKey = Key('usageLoadMore');
@@ -100,6 +101,9 @@ class _UsageHistoryPageState extends State<UsageHistoryPage> {
         if (_controller.loggedOut.value) {
           return _buildLoggedOut(theme);
         }
+        if (_controller.deviceLoginRequired.value) {
+          return _buildDeviceLoginRequired(theme);
+        }
         if (_controller.initialError.value != null) {
           return _buildInitialError(theme);
         }
@@ -161,6 +165,35 @@ class _UsageHistoryPageState extends State<UsageHistoryPage> {
             const SizedBox(height: 6),
             Text(
               '登录态失效时，请到账号管理重新检测账号',
+              textAlign: TextAlign.center,
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildDeviceLoginRequired(ThemeData theme) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(32),
+        child: Column(
+          key: usageDeviceLoginKey,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              Ionicons.water_outline,
+              size: 44,
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+            const SizedBox(height: 14),
+            Text('完成设备登录后可查看用水记录', style: theme.textTheme.titleMedium),
+            const SizedBox(height: 6),
+            Text(
+              '用水记录使用设备登录信息。请到账号管理完成设备登录（应用 Token）。',
               textAlign: TextAlign.center,
               style: theme.textTheme.bodyMedium?.copyWith(
                 color: theme.colorScheme.onSurfaceVariant,

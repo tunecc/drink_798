@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
 
+import 'package:drink_water_app/core/models/account.dart';
 import 'package:drink_water_app/core/theme/app_theme.dart';
 import 'package:drink_water_app/features/usage/usage_history_controller.dart';
 import 'package:drink_water_app/features/usage/usage_history_page.dart';
@@ -237,5 +238,31 @@ void main() {
     await tester.scrollUntilVisible(find.byKey(usageRecordKey('b1')), 200);
     expect(find.byKey(usageRecordKey('b1')), findsOneWidget);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('only main token shows device-login guidance without requests', (
+    tester,
+  ) async {
+    final api = FakeUsageApiService();
+    final controller = UsageHistoryController(
+      apiService: api,
+      accountService: FakeUsageAccountService(
+        account: Account(
+          id: 'account-1',
+          token: 'main-token',
+          createdAt: now,
+          updatedAt: now,
+        ),
+      ),
+      clock: () => now,
+    );
+
+    await pumpPage(tester, controller);
+
+    expect(find.byKey(usageDeviceLoginKey), findsOneWidget);
+    expect(find.text('完成设备登录后可查看用水记录'), findsOneWidget);
+    expect(find.byKey(usageRetryKey), findsNothing);
+    expect(api.billPageCalls, 0);
+    expect(api.scoreLogCalls, 0);
   });
 }

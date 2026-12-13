@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:drink_water_app/core/models/account.dart';
 import 'package:drink_water_app/core/services/drink_api_service.dart';
 import 'package:drink_water_app/features/usage/usage_history_controller.dart';
 
@@ -15,6 +16,27 @@ void main() {
       apiService: api,
       accountService: FakeUsageAccountService(),
       clock: () => now,
+    );
+  }
+
+  UsageHistoryController controllerForAccount(
+    FakeUsageApiService api,
+    Account account,
+  ) {
+    return UsageHistoryController(
+      apiService: api,
+      accountService: FakeUsageAccountService(account: account),
+      clock: () => now,
+    );
+  }
+
+  Account accountWith({String token = 'main-token', String appToken = 'app-token'}) {
+    return Account(
+      id: 'account-1',
+      token: token,
+      appToken: appToken,
+      createdAt: now,
+      updatedAt: now,
     );
   }
 
@@ -92,6 +114,62 @@ void main() {
       expect(api.billPageCalls, 0);
       expect(api.scoreLogCalls, 0);
       expect(api.loginCalls, 1);
+    });
+
+    test('双 Token：账单用 appToken，积分流水用主 Token', () async {
+      final api = FakeUsageApiService(
+        billPages: [
+          [usageBill(id: 'b1', at: DateTime(2026, 12, 12, 9))],
+        ],
+      );
+      final controller = controllerForAccount(
+        api,
+        accountWith(token: 'main-token', appToken: 'app-token'),
+      );
+
+      await controller.load();
+
+      expect(api.lastBillToken, 'app-token');
+      expect(api.lastBillAppToken, isTrue);
+      expect(api.lastScoreLogToken, 'main-token');
+      expect(api.lastScoreLogAppToken, isFalse);
+      expect(controller.records, isNotEmpty);
+    });
+
+    test('仅设备 Token：积分流水回退 appToken 并使用 1,1', () async {
+      final api = FakeUsageApiService(
+        billPages: [
+          [usageBill(id: 'b1', at: DateTime(2026, 12, 12, 9))],
+        ],
+      );
+      final controller = controllerForAccount(
+        api,
+        accountWith(token: '', appToken: 'app-token'),
+      );
+
+      await controller.load();
+
+      expect(api.lastBillToken, 'app-token');
+      expect(api.lastBillAppToken, isTrue);
+      expect(api.lastScoreLogToken, 'app-token');
+      expect(api.lastScoreLogAppToken, isTrue);
+      expect(controller.records, isNotEmpty);
+    });
+
+    test('仅主 Token：不发账单请求并标记需要设备登录', () async {
+      final api = FakeUsageApiService();
+      final controller = controllerForAccount(
+        api,
+        accountWith(token: 'main-token', appToken: ''),
+      );
+
+      await controller.load();
+
+      expect(api.billPageCalls, 0);
+      expect(api.scoreLogCalls, 0);
+      expect(controller.deviceLoginRequired.value, isTrue);
+      expect(controller.initialError.value, isNull);
+      expect(controller.records, isEmpty);
     });
   });
 

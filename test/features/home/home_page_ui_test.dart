@@ -23,10 +23,16 @@ import 'package:drink_water_app/features/home/home_controller.dart';
 import 'package:drink_water_app/features/home/home_page.dart';
 import 'package:drink_water_app/features/home/home_palette.dart';
 import 'package:drink_water_app/features/home/home_prompt_colors.dart';
+import 'package:drink_water_app/features/records/score_records_controller.dart';
+import 'package:drink_water_app/features/records/score_records_page.dart';
 import 'package:drink_water_app/features/scanner/scanner_page.dart';
 import 'package:drink_water_app/features/usage/usage_history_controller.dart';
 import 'package:drink_water_app/features/usage/usage_history_page.dart';
+import 'package:drink_water_app/features/wallet/wallet_controller.dart';
+import 'package:drink_water_app/features/wallet/wallet_page.dart';
 
+import '../records/fake_score_records_services.dart';
+import '../wallet/fake_wallet_services.dart';
 import 'fake_home_api_service.dart';
 
 const _twoDevices = [
@@ -2731,6 +2737,163 @@ void main() {
       expect(find.byKey(balanceSectionKey), findsOneWidget);
       expect(find.text('--'), findsNWidgets(2));
       expect(find.textContaining('≈¥'), findsNothing);
+      await dismissSnack(tester);
+    });
+  });
+
+  group('token-aware balances and usage', () {
+    testWidgets('uses main token for score and app token for wallet/bills', (
+      tester,
+    ) async {
+      final api = FakeHomeApiService(
+        balanceSequence: [
+          const AccountBalance(walletYuan: 0.1, score: 2380),
+        ],
+        usageBillPages: [
+          [
+            {
+              'id': 'b1',
+              'type': 91,
+              'status': 3,
+              'cata': 6,
+              'payment': 0.1,
+              'utime': DateTime(2026, 12, 13, 9).millisecondsSinceEpoch,
+              'dev': {'id': 'dev-1', 'name': '1栋101'},
+            },
+          ],
+        ],
+      );
+      await pumpHomePage(
+        tester,
+        api: api,
+        accountService: _StubAccountService(_accountFor()),
+      );
+
+      expect(api.lastBalanceMainToken, 'main-token-abcdef123456');
+      expect(api.lastBalanceAppToken, 'app-token-ghijkl789012');
+      expect(api.lastBillToken, 'app-token-ghijkl789012');
+      expect(api.lastBillAppToken, isTrue);
+      expect(api.lastScoreLogToken, 'main-token-abcdef123456');
+      expect(api.lastScoreLogAppToken, isFalse);
+      await dismissSnack(tester);
+    });
+
+    testWidgets('device-only account falls back to app token for score', (
+      tester,
+    ) async {
+      final api = FakeHomeApiService(
+        balanceSequence: [
+          const AccountBalance(walletYuan: 0.1, score: 2380),
+        ],
+      );
+      await pumpHomePage(
+        tester,
+        api: api,
+        accountService: _StubAccountService(
+          _accountFor(token: '', appToken: 'app-token-ghijkl789012'),
+        ),
+      );
+
+      expect(api.lastBalanceMainToken, '');
+      expect(api.lastBalanceAppToken, 'app-token-ghijkl789012');
+      expect(api.lastBillToken, 'app-token-ghijkl789012');
+      expect(api.lastBillAppToken, isTrue);
+      expect(api.lastScoreLogToken, 'app-token-ghijkl789012');
+      expect(api.lastScoreLogAppToken, isTrue);
+      await dismissSnack(tester);
+    });
+
+    testWidgets('main-only account shows wallet placeholder and sends no bills', (
+      tester,
+    ) async {
+      final api = FakeHomeApiService(
+        balanceSequence: [const AccountBalance(score: 2380)],
+      );
+      await pumpHomePage(
+        tester,
+        api: api,
+        accountService: _StubAccountService(_accountFor(appToken: '')),
+      );
+
+      final section = find.byKey(balanceSectionKey);
+      expect(
+        find.descendant(of: section, matching: find.text('--')),
+        findsOneWidget,
+      );
+      expect(api.lastBalanceMainToken, 'main-token-abcdef123456');
+      expect(api.lastBalanceAppToken, '');
+      expect(api.usageBillPageCalls, 0);
+      expect(api.scoreLogCalls, 0);
+      await dismissSnack(tester);
+    });
+
+    testWidgets('tapping the score area opens records and refreshes balances', (
+      tester,
+    ) async {
+      Get.put(
+        ScoreRecordsController(
+          apiService: FakeRecordsApiService(),
+          accountService: FakeRecordsAccountService(),
+          estimateStore: FakeEstimateStore(),
+          clock: () => DateTime(2026, 12, 13, 12),
+        ),
+      );
+      final api = FakeHomeApiService();
+      await pumpHomePage(tester, api: api);
+      final balanceCallsBefore = api.balanceCalls;
+
+      await tester.tap(find.byKey(homeScoreEntryKey));
+      await tester.pumpAndSettle();
+      expect(find.byKey(recordsPageKey), findsOneWidget);
+
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      expect(api.balanceCalls, greaterThan(balanceCallsBefore));
+      await dismissSnack(tester);
+    });
+
+    testWidgets('returning from the wallet page refreshes balances', (
+      tester,
+    ) async {
+      Get.put(
+        WalletController(
+          apiService: FakeWalletApiService(walletData: walletData(balance: 0.1)),
+          accountService: FakeWalletAccountService(_accountFor()),
+        ),
+      );
+      final api = FakeHomeApiService(
+        balanceSequence: [
+          const AccountBalance(walletYuan: 9.9, score: 5000),
+          const AccountBalance(walletYuan: 0.1, score: 4900),
+        ],
+      );
+      await pumpHomePage(tester, api: api);
+      final balanceCallsBefore = api.balanceCalls;
+      expect(
+        find.descendant(
+          of: find.byKey(balanceSectionKey),
+          matching: find.text('¥9.90'),
+        ),
+        findsOneWidget,
+      );
+
+      await tester.tap(find.byTooltip('设置'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(settingsWalletKey));
+      await tester.pumpAndSettle();
+      expect(find.byKey(walletPageKey), findsOneWidget);
+
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      expect(api.balanceCalls, greaterThan(balanceCallsBefore));
+      expect(
+        find.descendant(
+          of: find.byKey(balanceSectionKey),
+          matching: find.text('¥0.10'),
+        ),
+        findsOneWidget,
+        reason: '返回首页后应显示刷新后的钱包余额',
+      );
       await dismissSnack(tester);
     });
   });

@@ -113,6 +113,12 @@ class FakeHomeApiService extends DrinkApiService {
   int billDetailCalls = 0;
   int usageBillPageCalls = 0;
   int scoreLogCalls = 0;
+  String? lastBalanceMainToken;
+  String? lastBalanceAppToken;
+  String? lastBillToken;
+  bool? lastBillAppToken;
+  String? lastScoreLogToken;
+  bool? lastScoreLogAppToken;
   final List<int> usageRequestedPages = [];
   int setUseScoreCalls = 0;
   final List<int> startPtypes = [];
@@ -241,9 +247,14 @@ class FakeHomeApiService extends DrinkApiService {
   }
 
   @override
-  Future<AccountBalance?> accountBalance() async {
+  Future<AccountBalance?> accountBalance({
+    String? mainToken,
+    String? appToken,
+  }) async {
     if (!loggedIn) return null;
     balanceCalls++;
+    lastBalanceMainToken = mainToken;
+    lastBalanceAppToken = appToken;
     if (balanceSequence.isEmpty) return null;
     final index = balanceCalls - 1;
     return balanceSequence[index < balanceSequence.length
@@ -268,9 +279,15 @@ class FakeHomeApiService extends DrinkApiService {
   }
 
   @override
-  Future<BillListPage?> billListPage({int page = 0}) async {
+  Future<BillListPage?> billListPage({
+    int page = 0,
+    String? token,
+    bool appToken = false,
+  }) async {
     usageBillPageCalls++;
     usageRequestedPages.add(page);
+    lastBillToken = token;
+    lastBillAppToken = appToken;
     if (usageBillPageFailure) return null;
     if (usageBillPages.isEmpty) {
       return const BillListPage(records: [], hasMore: false);
@@ -284,8 +301,13 @@ class FakeHomeApiService extends DrinkApiService {
   }
 
   @override
-  Future<List<Map<String, dynamic>>?> scoreLogList() async {
+  Future<List<Map<String, dynamic>>?> scoreLogList({
+    String? token,
+    bool appToken = false,
+  }) async {
     scoreLogCalls++;
+    lastScoreLogToken = token;
+    lastScoreLogAppToken = appToken;
     return scoreLogs;
   }
 }

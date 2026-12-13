@@ -65,7 +65,10 @@ class _FlowApi extends FakeHomeApiService {
   }
 
   @override
-  Future<AccountBalance?> accountBalance() async {
+  Future<AccountBalance?> accountBalance({
+    String? mainToken,
+    String? appToken,
+  }) async {
     return activeToken == 'token-a'
         ? const AccountBalance(walletYuan: 10, score: 100)
         : const AccountBalance(walletYuan: 20, score: 200);

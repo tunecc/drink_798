@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
+import 'package:ionicons/ionicons.dart';
 
 import 'package:drink_water_app/core/theme/app_theme.dart';
 import 'package:drink_water_app/features/records/score_records_controller.dart';
@@ -113,6 +114,87 @@ void main() {
     expect(find.text('≈¥66.60'), findsOneWidget);
     expect(find.text('接水积分消费'), findsOneWidget);
     expect(find.text('-200'), findsOneWidget);
+  });
+
+  testWidgets('account cards start expanded and collapse independently', (
+    tester,
+  ) async {
+    final api = FakeRecordsApiService(
+      overviews: {
+        'main-a': {
+          'accScoreRsp': {'validScore': 2380},
+        },
+        'main-b': {
+          'accScoreRsp': {'validScore': 100},
+        },
+      },
+      billPages: {
+        'app-a': {0: [recordsBill(id: 'bill-a1', at: now)]},
+        'app-b': {0: [recordsBill(id: 'bill-b1', at: now)]},
+      },
+    );
+    await pumpPage(tester, api: api);
+
+    expect(find.byKey(recordsScoreTabKey('a')), findsOneWidget);
+    expect(find.byKey(recordsScoreTabKey('b')), findsOneWidget);
+    expect(find.byKey(recordsAccountToggleKey('a')), findsOneWidget);
+    expect(find.byKey(recordsAccountToggleKey('b')), findsOneWidget);
+
+    final overviewCalls = Map<String, int>.from(api.overviewCalls);
+    final cardA = find.byKey(recordsAccountCardKey('a'));
+    final cardB = find.byKey(recordsAccountCardKey('b'));
+
+    await tester.tap(find.byKey(recordsBillsTabKey('a')));
+    await tester.pumpAndSettle();
+    final billRow = find.byKey(recordsBillRowKey('a', 'bill-a1'));
+    expect(billRow, findsOneWidget);
+    await tester.tap(billRow);
+    await tester.pumpAndSettle();
+    expect(
+      find.descendant(
+        of: billRow,
+        matching: find.byIcon(Ionicons.chevron_up_outline),
+      ),
+      findsOneWidget,
+    );
+    final billCalls = Map<String, int>.from(api.billCalls);
+
+    await tester.tap(find.byKey(recordsAccountToggleKey('a')));
+    await tester.pumpAndSettle();
+
+    expect(cardA, findsOneWidget);
+    expect(find.byKey(recordsScoreTabKey('a')), findsNothing);
+    expect(
+      find.descendant(of: cardA, matching: find.text('2380')),
+      findsNothing,
+    );
+    expect(find.byKey(recordsScoreTabKey('b')), findsOneWidget);
+    expect(
+      find.descendant(of: cardB, matching: find.text('100')),
+      findsWidgets,
+    );
+    expect(api.overviewCalls, overviewCalls, reason: '折叠不重新请求数据');
+
+    await tester.tap(find.byKey(recordsAccountToggleKey('a')));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(recordsScoreTabKey('a')), findsOneWidget);
+    expect(
+      find.descendant(of: cardA, matching: find.text('2380')),
+      findsWidgets,
+    );
+    expect(find.byKey(recordsBillsTabKey('a')), findsOneWidget);
+    expect(billRow, findsOneWidget, reason: '恢复后仍停留在接水消费页签');
+    expect(
+      find.descendant(
+        of: billRow,
+        matching: find.byIcon(Ionicons.chevron_up_outline),
+      ),
+      findsOneWidget,
+      reason: '恢复后账单仍保持展开',
+    );
+    expect(api.billCalls, billCalls, reason: '折叠与恢复不重新加载账单');
+    expect(api.overviewCalls, overviewCalls);
   });
 
   testWidgets('bills tab shows records, stats and payment breakdown', (

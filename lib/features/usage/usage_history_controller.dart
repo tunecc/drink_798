@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:get/get.dart';
 
+import '../../core/models/account.dart';
 import '../../core/models/water_estimate.dart';
 import '../../core/models/water_usage.dart';
 import '../../core/services/account_service.dart';
@@ -43,6 +44,9 @@ class UsageHistoryController extends GetxController {
   final RxBool hasMore = false.obs;
   final RxBool loggedOut = false.obs;
   final RxBool scoreUnavailable = false.obs;
+
+  /// 当前账号没有设备 Token，账单与用水历史不可查询。
+  final RxBool deviceLoginRequired = false.obs;
   final RxnString initialError = RxnString();
   final RxnString loadMoreError = RxnString();
   final RxnString refreshError = RxnString();
@@ -67,6 +71,35 @@ class UsageHistoryController extends GetxController {
     if (service == null) return false;
     return service.sessionEpoch != epoch ||
         service.currentAccountId != accountId;
+  }
+
+  Account? get _currentAccount => _accountService?.current;
+
+  /// 有账号但没有设备 Token 时，账单与用水历史都无法查询。
+  bool get _missingDeviceToken {
+    final account = _currentAccount;
+    return account != null && account.appToken.isEmpty;
+  }
+
+  /// 账单只使用设备 Token；没有账号服务时保留旧的兼容通道。
+  Future<BillListPage?> _fetchBills({int page = 0}) {
+    final account = _currentAccount;
+    if (account == null) return _api.billListPage(page: page);
+    return _api.billListPage(
+      page: page,
+      token: account.appToken,
+      appToken: true,
+    );
+  }
+
+  /// 积分流水主 Token 优先，缺失时回退设备 Token。
+  Future<List<Map<String, dynamic>>?> _fetchScoreLogs() {
+    final account = _currentAccount;
+    if (account == null) return _api.scoreLogList();
+    if (account.token.isNotEmpty) {
+      return _api.scoreLogList(token: account.token);
+    }
+    return _api.scoreLogList(token: account.appToken, appToken: true);
   }
 
   /// 账号已经切换时，先清掉旧账号已展示的数据，再加载新账号。
@@ -129,8 +162,16 @@ class UsageHistoryController extends GetxController {
       }
       loggedOut.value = false;
 
-      final billsFuture = _api.billListPage();
-      final scoresFuture = _api.scoreLogList();
+      if (_missingDeviceToken) {
+        deviceLoginRequired.value = true;
+        _clearData();
+        deviceLoginRequired.value = true;
+        return;
+      }
+      deviceLoginRequired.value = false;
+
+      final billsFuture = _fetchBills();
+      final scoresFuture = _fetchScoreLogs();
       final billsPage = await billsFuture;
       final scoreLogs = await scoresFuture;
       if (_stale(generation, epoch, accountId)) return;
@@ -187,8 +228,16 @@ class UsageHistoryController extends GetxController {
         return;
       }
 
-      final billsFuture = _api.billListPage();
-      final scoresFuture = _api.scoreLogList();
+      if (_missingDeviceToken) {
+        deviceLoginRequired.value = true;
+        _clearData();
+        deviceLoginRequired.value = true;
+        return;
+      }
+      deviceLoginRequired.value = false;
+
+      final billsFuture = _fetchBills();
+      final scoresFuture = _fetchScoreLogs();
       final billsPage = await billsFuture;
       final scoreLogs = await scoresFuture;
       if (_stale(generation, epoch, accountId)) return;
@@ -230,6 +279,7 @@ class UsageHistoryController extends GetxController {
   /// 加载下一页；失败保留已有记录，可再次调用重试。
   Future<void> loadMore() async {
     if (isLoading.value || isLoadingMore.value || !hasMore.value) return;
+    if (_missingDeviceToken) return;
     final epoch = _epoch;
     final accountId = _accountId;
     if (_resetIfSessionChanged(epoch, accountId)) return;
@@ -238,7 +288,7 @@ class UsageHistoryController extends GetxController {
     isLoadingMore.value = true;
     loadMoreError.value = null;
     try {
-      final billsPage = await _api.billListPage(page: _page + 1);
+      final billsPage = await _fetchBills(page: _page + 1);
       if (_stale(generation, epoch, accountId)) return;
       if (billsPage == null) {
         loadMoreError.value = '加载更多失败，请重试';
@@ -295,6 +345,7 @@ class UsageHistoryController extends GetxController {
     summary.value = null;
     hasMore.value = false;
     scoreUnavailable.value = false;
+    deviceLoginRequired.value = false;
     initialError.value = null;
     loadMoreError.value = null;
     refreshError.value = null;

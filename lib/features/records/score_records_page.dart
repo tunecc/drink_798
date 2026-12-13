@@ -20,6 +20,8 @@ const recordsWalletKey = Key('scoreRecordsWallet');
 
 Key recordsAccountCardKey(String accountId) =>
     Key('scoreRecordsAccount-$accountId');
+Key recordsAccountToggleKey(String accountId) =>
+    Key('scoreRecordsAccountToggle-$accountId');
 Key recordsScoreTabKey(String accountId) => Key('scoreRecordsScoreTab-$accountId');
 Key recordsBillsTabKey(String accountId) => Key('scoreRecordsBillsTab-$accountId');
 Key recordsScoreLogKey(String accountId, int index) =>
@@ -228,6 +230,7 @@ class _AccountRecordsCard extends StatefulWidget {
 
 class _AccountRecordsCardState extends State<_AccountRecordsCard> {
   bool _showBills = false;
+  bool _collapsed = false;
   final Set<String> _expandedBills = <String>{};
 
   ScoreRecordsController get _controller => widget.controller;
@@ -273,41 +276,57 @@ class _AccountRecordsCardState extends State<_AccountRecordsCard> {
                     label: '登录失效',
                     color: theme.colorScheme.error,
                   ),
-              ],
-            ),
-            const SizedBox(height: 8),
-            _buildScoreOverview(theme),
-            const SizedBox(height: 10),
-            SegmentedButton<bool>(
-              segments: [
-                ButtonSegment<bool>(
-                  value: false,
-                  label: Text(
-                    '积分明细',
-                    key: recordsScoreTabKey(_accountId),
+                IconButton(
+                  key: recordsAccountToggleKey(_accountId),
+                  tooltip: _collapsed ? '展开账号' : '收起账号',
+                  visualDensity: VisualDensity.compact,
+                  onPressed: () {
+                    setState(() => _collapsed = !_collapsed);
+                  },
+                  icon: Icon(
+                    _collapsed
+                        ? Ionicons.chevron_forward_outline
+                        : Ionicons.chevron_down_outline,
+                    size: 20,
                   ),
-                  icon: const Icon(Ionicons.list_outline, size: 16),
-                ),
-                ButtonSegment<bool>(
-                  value: true,
-                  label: Text(
-                    '接水消费${_state.billsLoaded ? ' (${_state.bills.length})' : ''}',
-                    key: recordsBillsTabKey(_accountId),
-                  ),
-                  icon: const Icon(Ionicons.water_outline, size: 16),
                 ),
               ],
-              selected: {_showBills},
-              showSelectedIcon: false,
-              onSelectionChanged: (selection) {
-                setState(() => _showBills = selection.first);
-              },
             ),
-            const SizedBox(height: 10),
-            if (_showBills)
-              _buildBills(theme, estimate)
-            else
-              _buildScoreLogs(theme),
+            if (!_collapsed) ...[
+              const SizedBox(height: 8),
+              _buildScoreOverview(theme),
+              const SizedBox(height: 10),
+              SegmentedButton<bool>(
+                segments: [
+                  ButtonSegment<bool>(
+                    value: false,
+                    label: Text(
+                      '积分明细',
+                      key: recordsScoreTabKey(_accountId),
+                    ),
+                    icon: const Icon(Ionicons.list_outline, size: 16),
+                  ),
+                  ButtonSegment<bool>(
+                    value: true,
+                    label: Text(
+                      '接水消费${_state.billsLoaded ? ' (${_state.bills.length})' : ''}',
+                      key: recordsBillsTabKey(_accountId),
+                    ),
+                    icon: const Icon(Ionicons.water_outline, size: 16),
+                  ),
+                ],
+                selected: {_showBills},
+                showSelectedIcon: false,
+                onSelectionChanged: (selection) {
+                  setState(() => _showBills = selection.first);
+                },
+              ),
+              const SizedBox(height: 10),
+              if (_showBills)
+                _buildBills(theme, estimate)
+              else
+                _buildScoreLogs(theme),
+            ],
           ],
         ),
       ),

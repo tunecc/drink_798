@@ -32,6 +32,7 @@ const statusProgressKey = Key('statusProgress');
 const accountEntryKey = Key('accountEntry');
 const accountExpiredMarkerKey = Key('accountExpiredMarker');
 const balanceSectionKey = Key('balanceSection');
+const homeScoreEntryKey = Key('homeScoreEntry');
 const usageHistoryCardKey = Key('usageHistoryCard');
 const primaryActionKey = Key('primaryAction');
 const layoutToggleKey = Key('layoutToggle');
@@ -335,8 +336,13 @@ class HomePage extends StatelessWidget {
       final labelSize = compact ? 10.0 : 11.0;
       final valueSize = compact ? 15.0 : 17.0;
 
-      Widget cell(String label, Widget value) => Expanded(
-        child: Column(
+      Widget cell(
+        String label,
+        Widget value, {
+        Key? key,
+        VoidCallback? onTap,
+      }) {
+        final content = Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -347,8 +353,21 @@ class HomePage extends StatelessWidget {
             const SizedBox(height: 1),
             value,
           ],
-        ),
-      );
+        );
+        return Expanded(
+          child: onTap == null
+              ? content
+              : Material(
+                  key: key,
+                  color: Colors.transparent,
+                  child: InkWell(
+                    onTap: onTap,
+                    borderRadius: BorderRadius.circular(8),
+                    child: content,
+                  ),
+                ),
+        );
+      }
 
       Widget number(String text) => Text(
         text,
@@ -403,6 +422,12 @@ class HomePage extends StatelessWidget {
                     ),
                 ],
               ),
+              key: homeScoreEntryKey,
+              onTap: () async {
+                await Get.to(() => const ScoreRecordsPage());
+                unawaited(controller.refreshBalances());
+                unawaited(controller.refreshUsageSummary());
+              },
             ),
           ],
         ),
@@ -1528,6 +1553,7 @@ class HomePage extends StatelessWidget {
                 onTap: () async {
                   Navigator.pop(context);
                   await Get.to(() => const ScoreRecordsPage());
+                  unawaited(controller.refreshBalances());
                   unawaited(controller.refreshUsageSummary());
                 },
               ),
@@ -1540,6 +1566,7 @@ class HomePage extends StatelessWidget {
                 onTap: () async {
                   Navigator.pop(context);
                   await Get.to(() => const WalletPage());
+                  unawaited(controller.refreshBalances());
                   unawaited(controller.refreshUsageSummary());
                 },
               ),

@@ -68,6 +68,16 @@ const _walletAmbiguousResponse = '''
 ]}}
 ''';
 
+/// 钱包页使用的钱包形状：`ep` / `owner` 为对象，按 `aw`、`eps` 顺序解析。
+const _walletPageResponse = '''
+{"code":0,"data":{
+  "aw":{"ep":{"id":"e1","name":"主钱包"},"owner":{"id":"o1"},"balance":12.5},
+  "eps":[
+    {"ep":{"id":"ep2","name":"生活区"},"owner":{"id":"o2"},"balance":3.2}
+  ]
+}}
+''';
+
 /// 积分余额响应 fixture（对照 life-798 ScoreUiState 已核验形状）。
 const _scoreResponse = '''
 {"code":0,"data":{"validScore":4200,"totalScore":5100}}
@@ -151,8 +161,79 @@ void main() {
       }
     });
 
-    test('钱包无端点匹配时唯一条目可用、多条时不猜测', () async {
-      adapter.responseBody = _walletSingleResponse;
+    test('显式 Token：钱包用 appToken，积分用主 Token', () async {
+      adapter.responseBodyByPath['/acc/wallet/owner'] = _walletPageResponse;
+      adapter.responseBodyByPath['/acc/score/acc-score'] = _scoreResponse;
+      final api = DrinkApiService();
+      await api.isLoggedIn();
+
+      final balance = await api.accountBalance(
+        mainToken: 'main-token',
+        appToken: 'app-token',
+      );
+
+      expect(balance, isNotNull);
+      expect(balance!.walletYuan, 12.5, reason: '取 aw 主钱包，与钱包页默认一致');
+      expect(balance.score, 4200);
+      final wallet = adapter.requests.firstWhere(
+        (r) => r.uri.path.contains('/acc/wallet/owner'),
+      );
+      expect(wallet.headers['Authorization'], 'app-token');
+      expect(wallet.headers['ApplicationType'], '1,1');
+      expect(wallet.headers['VersionCode'], '3.1.9');
+      final score = adapter.requests.firstWhere(
+        (r) => r.uri.path.contains('/acc/score/acc-score'),
+      );
+      expect(score.headers['Authorization'], 'main-token');
+      expect(score.headers['ApplicationType'], '1,5');
+    });
+
+    test('仅设备 Token：积分回退 appToken 并使用 1,1', () async {
+      adapter.responseBodyByPath['/acc/wallet/owner'] = _walletPageResponse;
+      adapter.responseBodyByPath['/acc/score/acc-score'] = _scoreResponse;
+      final api = DrinkApiService();
+      await api.isLoggedIn();
+
+      final balance = await api.accountBalance(
+        mainToken: '',
+        appToken: 'app-token',
+      );
+
+      expect(balance!.walletYuan, 12.5);
+      expect(balance.score, 4200);
+      final score = adapter.requests.firstWhere(
+        (r) => r.uri.path.contains('/acc/score/acc-score'),
+      );
+      expect(score.headers['Authorization'], 'app-token');
+      expect(score.headers['ApplicationType'], '1,1');
+      expect(score.headers['VersionCode'], '3.1.9');
+    });
+
+    test('仅主 Token：不请求钱包，积分使用主 Token', () async {
+      adapter.responseBodyByPath['/acc/score/acc-score'] = _scoreResponse;
+      final api = DrinkApiService();
+      await api.isLoggedIn();
+
+      final balance = await api.accountBalance(
+        mainToken: 'main-token',
+        appToken: '',
+      );
+
+      expect(balance!.walletYuan, isNull);
+      expect(balance.score, 4200);
+      expect(
+        adapter.requests.where(
+          (r) => r.uri.path.contains('/acc/wallet/owner'),
+        ),
+        isEmpty,
+        reason: '没有设备 Token 时不发钱包请求',
+      );
+      final score = adapter.requests.single;
+      expect(score.headers['Authorization'], 'main-token');
+      expect(score.headers['ApplicationType'], '1,5');
+    });
+
+    test('钱包无端点匹配时唯一条目可用、多条时不猜测', () async {      adapter.responseBody = _walletSingleResponse;
       final api = DrinkApiService();
       await api.isLoggedIn();
       expect(await api.accountBalance(), isNotNull,
@@ -261,6 +342,47 @@ void main() {
       expect(page, isNotNull);
       expect(page!.records.length, 20);
       expect(page.hasMore, isTrue);
+    });
+
+    test('billListPage 使用显式设备 Token 与 1,1 请求头', () async {
+      adapter.responseBody = _billListRawResponse;
+      final api = DrinkApiService();
+      await api.isLoggedIn();
+
+      final page = await api.billListPage(
+        page: 1,
+        token: 'app-token',
+        appToken: true,
+      );
+
+      expect(page, isNotNull);
+      expect(adapter.captured?.headers['Authorization'], 'app-token');
+      expect(adapter.captured?.headers['ApplicationType'], '1,1');
+      expect(adapter.captured?.headers['VersionCode'], '3.1.9');
+    });
+
+    test('scoreLogList 使用显式主 Token 与 1,5 请求头', () async {
+      adapter.responseBody = _scoreLogResponse;
+      final api = DrinkApiService();
+      await api.isLoggedIn();
+
+      final logs = await api.scoreLogList(token: 'main-token');
+
+      expect(logs, isNotNull);
+      expect(adapter.captured?.headers['Authorization'], 'main-token');
+      expect(adapter.captured?.headers['ApplicationType'], '1,5');
+    });
+
+    test('scoreLogList 显式设备 Token 时使用 1,1 请求头', () async {
+      adapter.responseBody = _scoreLogResponse;
+      final api = DrinkApiService();
+      await api.isLoggedIn();
+
+      await api.scoreLogList(token: 'app-token', appToken: true);
+
+      expect(adapter.captured?.headers['Authorization'], 'app-token');
+      expect(adapter.captured?.headers['ApplicationType'], '1,1');
+      expect(adapter.captured?.headers['VersionCode'], '3.1.9');
     });
 
     test('billListPage 保留 data.records 包装形状兼容', () async {

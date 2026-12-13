@@ -345,6 +345,9 @@ class HomeController extends GetxController {
   ///
   /// 未登录时隐藏余额区；已登录但接口失败时保留已展示的旧值（首次
   /// 加载时旧值本为 null，即占位符），都不弹错误打断用户。
+  ///
+  /// 有账号服务时按账号实际 Token 选择通道：钱包只用 `appToken`，积分
+  /// 主 Token 优先、缺失时回退 `appToken`。没有账号服务时沿用旧行为。
   Future<void> _loadBalances() async {
     final epoch = _sessionEpoch;
     final accountId = _sessionAccountId;
@@ -358,7 +361,14 @@ class HomeController extends GetxController {
         return;
       }
       balanceVisible.value = true;
-      final balance = await _apiService.accountBalance();
+      final account = _accountService?.current;
+      final balance =
+          account == null
+              ? await _apiService.accountBalance()
+              : await _apiService.accountBalance(
+                mainToken: account.token,
+                appToken: account.appToken,
+              );
       if (_sessionChanged(epoch, accountId) || balance == null) return;
       walletBalance.value = balance.walletYuan;
       scoreBalance.value = balance.score;
@@ -366,6 +376,9 @@ class HomeController extends GetxController {
       // 刷新失败保留旧值，不清成占位符。
     }
   }
+
+  /// 刷新首页余额；从钱包页、记录页返回时调用。
+  Future<void> refreshBalances() => _loadBalances();
 
   /// 拉取首页“今日用水”卡需要的首屏汇总。
   ///
@@ -394,8 +407,31 @@ class HomeController extends GetxController {
       unawaited(_refreshEstimate());
       if (_sessionChanged(epoch, accountId)) return;
 
-      final billsFuture = _apiService.billListPage();
-      final scoresFuture = _apiService.scoreLogList();
+      final account = _accountService?.current;
+      // 有账号但没有设备 Token 时，账单无法查询：保持占位，不发请求。
+      if (account != null && account.appToken.isEmpty) {
+        usageSummary.value = null;
+        usageScoreUnavailable.value = false;
+        _usageRecords = const <WaterUsageRecord>[];
+        return;
+      }
+
+      final billsFuture =
+          account == null
+              ? _apiService.billListPage()
+              : _apiService.billListPage(
+                token: account.appToken,
+                appToken: true,
+              );
+      final scoresFuture =
+          account == null
+              ? _apiService.scoreLogList()
+              : (account.token.isNotEmpty
+                  ? _apiService.scoreLogList(token: account.token)
+                  : _apiService.scoreLogList(
+                    token: account.appToken,
+                    appToken: true,
+                  ));
       final billsPage = await billsFuture;
       final scoreLogs = await scoresFuture;
       if (_sessionChanged(epoch, accountId) || billsPage == null) return;

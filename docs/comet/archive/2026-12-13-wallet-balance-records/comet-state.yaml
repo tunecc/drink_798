@@ -1,0 +1,399 @@
+# comet-execution: managed-run
+schema: comet.native.v4
+name: wallet-balance-records
+language: zh-CN
+phase: archive
+status: done
+state_version: 8
+brief: brief.md
+document_constraints_version: 3
+spec_changes: []
+workspace:
+  isolation: worktree
+  change_branch: comet/wallet-balance-records
+  target_branch: comet/token-platform-login
+  finish: null
+loop:
+  stage: done
+  goal_cycle: 1
+  iteration: 1
+  attempt: 1
+  retry_epoch: 0
+  failed_iteration_count: 0
+  no_progress_count: 0
+  execution_failure_count: 0
+  previous_unresolved_ids: []
+  next_action: null
+acceptance:
+  - id: A1
+    source: brief.md
+    text: 双 Token 账号在钱包页把 100 积分兑换为 0.10 元后返回首页，首页钱包余额显示与钱包页默认钱包一致的 0.10 元，无需重启或重新登录。
+    result: passed
+    reason:
+      text: home_page_ui_test 'returning from the wallet page refreshes balances'：初始
+        ¥9.90，模拟服务端兑换后的余额变化，返回首页后断言余额条显示 ¥0.10；首页在钱包页返回时调用 refreshBalances。
+      truncated: false
+  - id: A2
+    source: brief.md
+    text: 首页余额请求中，钱包 /acc/wallet/owner 使用 appToken、ApplicationType 1,1、VersionCode
+      3.1.9；积分 /acc/score/acc-score 使用主 Token、ApplicationType 1,5；不再使用活动 Token
+      且不带 ApplicationType 的旧通道。
+    result: passed
+    reason:
+      text: drink_api_service_bill_balance_test 显式 Token 用例：钱包请求
+        Authorization=[REDACTED],1、VersionCode=3.1.9；积分请求
+        Authorization=[REDACTED] Token、ApplicationType=1,5。
+      truncated: false
+  - id: A3
+    source: brief.md
+    text: 钱包响应包含多个 aw/eps 条目时，首页显示 parseWallets 第一项（aw 优先）的余额，与钱包页默认选中项一致；不再因缺少 eid
+      匹配显示 --。
+    result: passed
+    reason:
+      text: 显式 Token 钱包响应包含 aw 与 eps 多项，结果取 aw 的 12.5；首页与钱包页共用 parseWallets 的 aw
+        优先首项规则。
+      truncated: false
+  - id: A4
+    source: brief.md
+    text: 仅设备 Token 的账号，首页钱包、积分、今日用水均正常显示；积分与积分流水使用 appToken 加 ApplicationType
+      1,1；记录页积分、账单与用水历史页均正常。
+    result: passed
+    reason:
+      text: home_page_ui_test 'device-only account falls back to app token for
+        score'：余额、账单、积分流水均使用 appToken，积分流水标记
+        appToken=true；usage_history_controller_test 仅设备 Token 用例通过。
+      truncated: false
+  - id: A5
+    source: brief.md
+    text: 仅主 Token 的账号，首页钱包显示 --
+      且不发送钱包请求；今日用水显示占位且不发送账单请求；积分正常显示并可查看积分明细；用水历史页显示完成设备登录后可查看用水记录；记录页账单页签显示完成设备登录后可查看接水记录，积分部分正常。
+    result: passed
+    reason:
+      text: home_page_ui_test 'main-only account shows wallet placeholder and sends no
+        bills'：钱包显示
+        --，usageBillPageCalls=0、scoreLogCalls=0；usage_history_page_test
+        显示完成设备登录提示且不发请求；记录页既有 'account without app token explains instead of
+        empty bills' 通过。
+      truncated: false
+  - id: A6
+    source: brief.md
+    text: 点击首页积分区域（数值与现金等价文本所在区域）进入积分与消费记录页；从该页返回后首页余额与今日用水刷新。
+    result: passed
+    reason:
+      text: home_page_ui_test 'tapping the score area opens records and refreshes
+        balances'：点击 homeScoreEntryKey 后进入 recordsPage，返回后 balanceCalls 增加。
+      truncated: false
+  - id: A7
+    source: brief.md
+    text: 记录页每个账号卡片右侧有折叠按钮且默认展开；点击后该账号的积分概览、页签与列表隐藏，按钮切换为展开态；再次点击恢复，期间不重新发起请求，已加载分页与每笔账单展开状态保持。
+    result: passed
+    reason:
+      text: score_records_page_test
+        折叠用例：每个账号有折叠按钮且默认展开；折叠后概览、页签与账单行隐藏；恢复后仍停留接水消费页签、账单保持展开，overviewCalls 与
+        billCalls 均未增加。
+      truncated: false
+  - id: A8
+    source: brief.md
+    text: 多账号时折叠一个账号不影响其他账号的展开状态与数据。
+    result: passed
+    reason:
+      text: 同一测试中折叠账号 a 后，账号 b 的页签与概览仍可见，overviewCalls 未变化。
+      truncated: false
+  - id: A9
+    source: brief.md
+    text: 从首页设置菜单进入钱包页或积分与消费记录页再返回，首页余额同步最新值；原有今日用水卡进入用水历史的入口保持可用。
+    result: passed
+    reason:
+      text: 钱包页返回测试断言余额刷新；设置菜单记录页与积分入口共用
+        refreshBalances/refreshUsageSummary；既有今日用水卡进入用水历史的测试继续通过。
+      truncated: false
+  - id: A10
+    source: brief.md
+    text: 未登录时首页余额区与今日用水隐藏且不发请求。
+    result: passed
+    reason:
+      text: 既有 'hides the section when logged out' 与 'usage history card is hidden
+        when logged out' 测试通过；未登录分支不发余额或用水请求。
+      truncated: false
+  - id: A11
+    source: brief.md
+    text: 余额请求失败时保留上一次成功值；首次失败以 -- 占位，不弹错误。
+    result: passed
+    reason:
+      text: 既有 'a failed balance refresh keeps the previously shown values' 与 'shows
+        placeholders while balances are unknown' 测试通过，保持旧值且首次失败显示 --。
+      truncated: false
+  - id: A12
+    source: brief.md
+    text: 既有记录页积分与账单分页、账单行展开、钱包充值兑换、多钱包选择不回归。
+    result: passed
+    reason:
+      text: fvm flutter test --no-pub 全套 553 项通过，包含记录页分页/账单展开、钱包充值兑换、多钱包选择等既有用例。
+      truncated: false
+  - id: A13
+    source: brief.md
+    text: fvm flutter analyze 无 issue。
+    result: passed
+    reason:
+      text: fvm flutter analyze 输出 No issues found! (ran in 1.9s)。
+      truncated: false
+  - id: A14
+    source: brief.md
+    text: fvm flutter test --no-pub 全部通过。
+    result: passed
+    reason:
+      text: fvm flutter test --no-pub 输出 All tests passed!，共 553 项。
+      truncated: false
+builder_handoff:
+  candidate_id: wallet-balance-records:3
+  identity_provider: skill-coordinated
+  builder_execution_ref: claude-drink798-wallet-balance-records
+  iteration: 1
+  summary:
+    text: 首页余额按账号可用 Token
+      选择通道并在钱包页/记录页返回后刷新；首页积分区域可进入记录页；记录页账号卡片默认展开且可独立折叠；首页今日用水与用水历史按 appToken/主
+      Token 灵活适配，仅主 Token 时显示设备登录提示且不发错误请求。
+    truncated: false
+  addressed_acceptance_ids:
+    - A1
+    - A2
+    - A3
+    - A4
+    - A5
+    - A6
+    - A7
+    - A8
+    - A9
+    - A10
+    - A11
+    - A12
+    - A13
+    - A14
+  checks:
+    - name:
+        text: fvm flutter analyze
+        truncated: false
+      result: passed
+      note:
+        text: No issues found! (ran in 2.6s)
+        truncated: false
+      acceptance_ids:
+        - A13
+    - name:
+        text: fvm flutter test --no-pub
+        truncated: false
+      result: passed
+      note:
+        text: 553 项测试全部通过（All tests passed）
+        truncated: false
+      acceptance_ids:
+        - A1
+        - A2
+        - A3
+        - A4
+        - A5
+        - A6
+        - A7
+        - A8
+        - A9
+        - A10
+        - A11
+        - A12
+        - A14
+    - name:
+        text: service token channel tests
+        truncated: false
+      result: passed
+      note:
+        text: drink_api_service_bill_balance_test：显式 Token 时钱包用 appToken+1,1、积分用主
+          Token+1,5；仅设备 Token 积分回退 appToken；仅主 Token 不发钱包请求；账单/积分流水显式 Token 请求头。
+        truncated: false
+      acceptance_ids:
+        - A2
+        - A3
+        - A4
+        - A5
+    - name:
+        text: home token and navigation tests
+        truncated: false
+      result: passed
+      note:
+        text: home_page_ui_test token-aware balances and usage：双 Token/仅设备 Token/仅主
+          Token 通道选择、首页积分入口进入记录页、记录页与钱包页返回后刷新余额。
+        truncated: false
+      acceptance_ids:
+        - A2
+        - A3
+        - A4
+        - A5
+        - A6
+        - A9
+    - name:
+        text: records account collapse tests
+        truncated: false
+      result: passed
+      note:
+        text: score_records_page_test：账号卡片默认展开，每个账号可独立折叠与恢复，折叠期间不重新请求概览。
+        truncated: false
+      acceptance_ids:
+        - A7
+        - A8
+    - name:
+        text: usage history token tests
+        truncated: false
+      result: passed
+      note:
+        text: usage_history_controller_test / usage_history_page_test：双 Token 与仅设备 Token
+          的账单/积分流水通道；仅主 Token 不发请求并显示完成设备登录提示。
+        truncated: false
+      acceptance_ids:
+        - A4
+        - A5
+        - A12
+  checks_truncated: false
+  known_limits:
+    - text: 未在真机执行真实钱包兑换并返回首页的端到端验证；自动化覆盖了返回钱包页后的余额刷新调用、钱包首项解析与请求头选择。
+      truncated: false
+    - text: 未使用真实账号验证服务端多钱包响应；首页钱包解析与钱包页共用 parseWallets 首项规则，并用测试 fixture 覆盖。
+      truncated: false
+  known_limits_truncated: false
+  review: null
+  submitted_at: 2026-12-13T09:13:58.782Z
+blockers: []
+verification:
+  candidate_id: wallet-balance-records:3
+  identity_provider: skill-coordinated
+  verifier_execution_ref: claude-drink798-wallet-balance-records
+  iteration: 1
+  attempt: 1
+  assurance: self-reviewed
+  verdict: pass
+  checks: []
+  reported_checks:
+    - name:
+        text: fvm flutter analyze
+        truncated: false
+      result: passed
+      note:
+        text: No issues found! (ran in 1.9s)
+        truncated: false
+      acceptance_ids:
+        - A13
+    - name:
+        text: fvm flutter test --no-pub
+        truncated: false
+      result: passed
+      note:
+        text: 553 项测试全部通过（All tests passed）
+        truncated: false
+      acceptance_ids:
+        - A1
+        - A2
+        - A3
+        - A4
+        - A5
+        - A6
+        - A7
+        - A8
+        - A9
+        - A10
+        - A11
+        - A12
+        - A14
+    - name:
+        text: service token channel tests
+        truncated: false
+      result: passed
+      note:
+        text: drink_api_service_bill_balance_test：显式 Token 时钱包用 appToken+1,1、积分用主
+          Token+1,5；仅设备 Token 积分回退 appToken；仅主 Token 不发钱包请求；账单/积分流水显式 Token 请求头。
+        truncated: false
+      acceptance_ids:
+        - A2
+        - A3
+        - A4
+        - A5
+    - name:
+        text: home token and navigation tests
+        truncated: false
+      result: passed
+      note:
+        text: home_page_ui_test token-aware balances and usage：双 Token/仅设备 Token/仅主
+          Token 通道选择、首页积分入口进入记录页、记录页与钱包页返回后刷新余额；钱包返回测试断言 ¥9.90 更新为 ¥0.10。
+        truncated: false
+      acceptance_ids:
+        - A1
+        - A2
+        - A3
+        - A4
+        - A5
+        - A6
+        - A9
+    - name:
+        text: records account collapse tests
+        truncated: false
+      result: passed
+      note:
+        text: score_records_page_test：账号卡片默认展开，每个账号可独立折叠与恢复；恢复后仍停留在接水消费页签且账单保持展开，折叠期间不重新请求概览或账单。
+        truncated: false
+      acceptance_ids:
+        - A7
+        - A8
+    - name:
+        text: usage history token tests
+        truncated: false
+      result: passed
+      note:
+        text: usage_history_controller_test / usage_history_page_test：双 Token 与仅设备 Token
+          的账单/积分流水通道；仅主 Token 不发请求并显示完成设备登录提示。
+        truncated: false
+      acceptance_ids:
+        - A4
+        - A5
+        - A12
+  summary:
+    text: 14 项验收全部通过。首页余额按账号 Token
+      选择通道并在钱包页/记录页返回后刷新；积分入口可进入记录页；记录页账号卡片默认展开且可独立折叠；首页今日用水与用水历史完成 appToken/主
+      Token 灵活适配，仅主 Token 时显示设备登录提示且不发错误请求。
+    truncated: false
+  risks:
+    - text: 未在真机执行真实钱包兑换并返回首页的端到端验证；自动化覆盖了返回钱包页后的余额刷新、钱包首项解析与请求头选择，服务端余额变化用测试序列模拟。
+      truncated: false
+    - text: 未使用真实账号验证服务端多钱包响应；首页钱包解析与钱包页共用 parseWallets 首项规则，并用测试 fixture 覆盖。
+      truncated: false
+  risks_truncated: false
+  completed_at: 2026-12-13T09:16:00.499Z
+history:
+  - goal_cycle: 1
+    iteration: 1
+    attempt: 1
+    outcome: pass
+    unresolved_ids: []
+    summary:
+      text: 14 项验收全部通过。首页余额按账号 Token
+        选择通道并在钱包页/记录页返回后刷新；积分入口可进入记录页；记录页账号卡片默认展开且可独立折叠；首页今日用水与用水历史完成 appToken/主
+        Token 灵活适配，仅主 Token 时显示设备登录提示且不发错误请求。
+      truncated: false
+    completed_at: 2026-12-13T09:16:00.499Z
+history_overflow:
+  dropped_entries: 0
+  first_dropped_at: null
+  last_dropped_at: null
+  outcome_counts:
+    pass: 0
+    fail: 0
+    blocked: 0
+    execution-error: 0
+    recovery: 0
+verification_result: pass
+verification_report: verification.md
+archived: true
+created_at: 2026-12-13T08:53:53.243Z
+archive_receipt:
+  runId: wallet-balance-records
+  change: wallet-balance-records
+  archiveRef: 2026-12-13-wallet-balance-records
+  transactionId: e4ce7613-e676-4d4b-8b8f-7cb0a328114b
+  stateVersion: 8
+  specs: []
+run_checkpoint: {"schema":"comet.workflow-run-checkpoint.v2","hash":"7affdb58f05418583dfa6dcabeb8e18fa927998a3cecf4a3251083fab0a665dd","run":{"protocolVersion":1,"schemaVersion":1,"runId":"wallet-balance-records","revision":1,"workflow":{"id":"comet-native","version":"4","hash":"a4e64ffbd76a550331a69bca1a149bcae73b6fabe8117152be4bfc1abf28d8eb"},"definitionHashes":{"[\"comet-native\",\"4\"]":"a4e64ffbd76a550331a69bca1a149bcae73b6fabe8117152be4bfc1abf28d8eb"},"initialStateHash":"f73dcea49fcd07c8a9c4ed16063b080fbd6719413cfc89c248daf68e85ab974c","input":{"artifactRootRef":"docs","name":"wallet-balance-records","task":"我们的这个钱包余额好像不会更新，我在钱包与充值里面 兑换了积分，这里可以看到你的账号有个 1 毛钱，但是在主页的钱包余额看不到，是不是主页的钱包余额没有更新？用的老接口？我觉得主页的积分点击，也可以直接进入积分与消费记录。\n\n计费消费记录默认展开，第一个账号右边有一个倒三角形，点击就会收纳该账号，再次点击又出现。"},"state":{"acceptance":[{"id":"A1","reason":{"text":"home_page_ui_test 'returning from the wallet page refreshes balances'：初始 ¥9.90，模拟服务端兑换后的余额变化，返回首页后断言余额条显示 ¥0.10；首页在钱包页返回时调用 refreshBalances。","truncated":false},"result":"passed","source":"brief.md","text":"双 Token 账号在钱包页把 100 积分兑换为 0.10 元后返回首页，首页钱包余额显示与钱包页默认钱包一致的 0.10 元，无需重启或重新登录。"},{"id":"A2","reason":{"text":"drink_api_service_bill_balance_test 显式 Token 用例：钱包请求 Authorization=[REDACTED],1、VersionCode=3.1.9；积分请求 Authorization=[REDACTED] Token、ApplicationType=1,5。","truncated":false},"result":"passed","source":"brief.md","text":"首页余额请求中，钱包 /acc/wallet/owner 使用 appToken、ApplicationType 1,1、VersionCode 3.1.9；积分 /acc/score/acc-score 使用主 Token、ApplicationType 1,5；不再使用活动 Token 且不带 ApplicationType 的旧通道。"},{"id":"A3","reason":{"text":"显式 Token 钱包响应包含 aw 与 eps 多项，结果取 aw 的 12.5；首页与钱包页共用 parseWallets 的 aw 优先首项规则。","truncated":false},"result":"passed","source":"brief.md","text":"钱包响应包含多个 aw/eps 条目时，首页显示 parseWallets 第一项（aw 优先）的余额，与钱包页默认选中项一致；不再因缺少 eid 匹配显示 --。"},{"id":"A4","reason":{"text":"home_page_ui_test 'device-only account falls back to app token for score'：余额、账单、积分流水均使用 appToken，积分流水标记 appToken=true；usage_history_controller_test 仅设备 Token 用例通过。","truncated":false},"result":"passed","source":"brief.md","text":"仅设备 Token 的账号，首页钱包、积分、今日用水均正常显示；积分与积分流水使用 appToken 加 ApplicationType 1,1；记录页积分、账单与用水历史页均正常。"},{"id":"A5","reason":{"text":"home_page_ui_test 'main-only account shows wallet placeholder and sends no bills'：钱包显示 --，usageBillPageCalls=0、scoreLogCalls=0；usage_history_page_test 显示完成设备登录提示且不发请求；记录页既有 'account without app token explains instead of empty bills' 通过。","truncated":false},"result":"passed","source":"brief.md","text":"仅主 Token 的账号，首页钱包显示 -- 且不发送钱包请求；今日用水显示占位且不发送账单请求；积分正常显示并可查看积分明细；用水历史页显示完成设备登录后可查看用水记录；记录页账单页签显示完成设备登录后可查看接水记录，积分部分正常。"},{"id":"A6","reason":{"text":"home_page_ui_test 'tapping the score area opens records and refreshes balances'：点击 homeScoreEntryKey 后进入 recordsPage，返回后 balanceCalls 增加。","truncated":false},"result":"passed","source":"brief.md","text":"点击首页积分区域（数值与现金等价文本所在区域）进入积分与消费记录页；从该页返回后首页余额与今日用水刷新。"},{"id":"A7","reason":{"text":"score_records_page_test 折叠用例：每个账号有折叠按钮且默认展开；折叠后概览、页签与账单行隐藏；恢复后仍停留接水消费页签、账单保持展开，overviewCalls 与 billCalls 均未增加。","truncated":false},"result":"passed","source":"brief.md","text":"记录页每个账号卡片右侧有折叠按钮且默认展开；点击后该账号的积分概览、页签与列表隐藏，按钮切换为展开态；再次点击恢复，期间不重新发起请求，已加载分页与每笔账单展开状态保持。"},{"id":"A8","reason":{"text":"同一测试中折叠账号 a 后，账号 b 的页签与概览仍可见，overviewCalls 未变化。","truncated":false},"result":"passed","source":"brief.md","text":"多账号时折叠一个账号不影响其他账号的展开状态与数据。"},{"id":"A9","reason":{"text":"钱包页返回测试断言余额刷新；设置菜单记录页与积分入口共用 refreshBalances/refreshUsageSummary；既有今日用水卡进入用水历史的测试继续通过。","truncated":false},"result":"passed","source":"brief.md","text":"从首页设置菜单进入钱包页或积分与消费记录页再返回，首页余额同步最新值；原有今日用水卡进入用水历史的入口保持可用。"},{"id":"A10","reason":{"text":"既有 'hides the section when logged out' 与 'usage history card is hidden when logged out' 测试通过；未登录分支不发余额或用水请求。","truncated":false},"result":"passed","source":"brief.md","text":"未登录时首页余额区与今日用水隐藏且不发请求。"},{"id":"A11","reason":{"text":"既有 'a failed balance refresh keeps the previously shown values' 与 'shows placeholders while balances are unknown' 测试通过，保持旧值且首次失败显示 --。","truncated":false},"result":"passed","source":"brief.md","text":"余额请求失败时保留上一次成功值；首次失败以 -- 占位，不弹错误。"},{"id":"A12","reason":{"text":"fvm flutter test --no-pub 全套 553 项通过，包含记录页分页/账单展开、钱包充值兑换、多钱包选择等既有用例。","truncated":false},"result":"passed","source":"brief.md","text":"既有记录页积分与账单分页、账单行展开、钱包充值兑换、多钱包选择不回归。"},{"id":"A13","reason":{"text":"fvm flutter analyze 输出 No issues found! (ran in 1.9s)。","truncated":false},"result":"passed","source":"brief.md","text":"fvm flutter analyze 无 issue。"},{"id":"A14","reason":{"text":"fvm flutter test --no-pub 输出 All tests passed!，共 553 项。","truncated":false},"result":"passed","source":"brief.md","text":"fvm flutter test --no-pub 全部通过。"}],"archived":true,"blockers":[],"brief":"brief.md","builder_handoff":{"addressed_acceptance_ids":["A1","A2","A3","A4","A5","A6","A7","A8","A9","A10","A11","A12","A13","A14"],"builder_execution_ref":"claude-drink798-wallet-balance-records","candidate_id":"wallet-balance-records:3","checks":[{"acceptance_ids":["A13"],"name":{"text":"fvm flutter analyze","truncated":false},"note":{"text":"No issues found! (ran in 2.6s)","truncated":false},"result":"passed"},{"acceptance_ids":["A1","A2","A3","A4","A5","A6","A7","A8","A9","A10","A11","A12","A14"],"name":{"text":"fvm flutter test --no-pub","truncated":false},"note":{"text":"553 项测试全部通过（All tests passed）","truncated":false},"result":"passed"},{"acceptance_ids":["A2","A3","A4","A5"],"name":{"text":"service token channel tests","truncated":false},"note":{"text":"drink_api_service_bill_balance_test：显式 Token 时钱包用 appToken+1,1、积分用主 Token+1,5；仅设备 Token 积分回退 appToken；仅主 Token 不发钱包请求；账单/积分流水显式 Token 请求头。","truncated":false},"result":"passed"},{"acceptance_ids":["A2","A3","A4","A5","A6","A9"],"name":{"text":"home token and navigation tests","truncated":false},"note":{"text":"home_page_ui_test token-aware balances and usage：双 Token/仅设备 Token/仅主 Token 通道选择、首页积分入口进入记录页、记录页与钱包页返回后刷新余额。","truncated":false},"result":"passed"},{"acceptance_ids":["A7","A8"],"name":{"text":"records account collapse tests","truncated":false},"note":{"text":"score_records_page_test：账号卡片默认展开，每个账号可独立折叠与恢复，折叠期间不重新请求概览。","truncated":false},"result":"passed"},{"acceptance_ids":["A4","A5","A12"],"name":{"text":"usage history token tests","truncated":false},"note":{"text":"usage_history_controller_test / usage_history_page_test：双 Token 与仅设备 Token 的账单/积分流水通道；仅主 Token 不发请求并显示完成设备登录提示。","truncated":false},"result":"passed"}],"checks_truncated":false,"identity_provider":"skill-coordinated","iteration":1,"known_limits":[{"text":"未在真机执行真实钱包兑换并返回首页的端到端验证；自动化覆盖了返回钱包页后的余额刷新调用、钱包首项解析与请求头选择。","truncated":false},{"text":"未使用真实账号验证服务端多钱包响应；首页钱包解析与钱包页共用 parseWallets 首项规则，并用测试 fixture 覆盖。","truncated":false}],"known_limits_truncated":false,"review":null,"submitted_at":"2026-12-13T09:13:58.782Z","summary":{"text":"首页余额按账号可用 Token 选择通道并在钱包页/记录页返回后刷新；首页积分区域可进入记录页；记录页账号卡片默认展开且可独立折叠；首页今日用水与用水历史按 appToken/主 Token 灵活适配，仅主 Token 时显示设备登录提示且不发错误请求。","truncated":false}},"created_at":"2026-12-13T08:53:53.243Z","document_constraints_version":3,"history":[{"attempt":1,"completed_at":"2026-12-13T09:16:00.499Z","goal_cycle":1,"iteration":1,"outcome":"pass","summary":{"text":"14 项验收全部通过。首页余额按账号 Token 选择通道并在钱包页/记录页返回后刷新；积分入口可进入记录页；记录页账号卡片默认展开且可独立折叠；首页今日用水与用水历史完成 appToken/主 Token 灵活适配，仅主 Token 时显示设备登录提示且不发错误请求。","truncated":false},"unresolved_ids":[]}],"history_overflow":{"dropped_entries":0,"first_dropped_at":null,"last_dropped_at":null,"outcome_counts":{"blocked":0,"execution-error":0,"fail":0,"pass":0,"recovery":0}},"language":"zh-CN","loop":{"attempt":1,"execution_failure_count":0,"failed_iteration_count":0,"goal_cycle":1,"iteration":1,"next_action":null,"no_progress_count":0,"previous_unresolved_ids":[],"retry_epoch":0,"stage":"done"},"name":"wallet-balance-records","phase":"archive","schema":"comet.native.v4","spec_changes":[],"state_version":8,"status":"done","verification":{"assurance":"self-reviewed","attempt":1,"candidate_id":"wallet-balance-records:3","checks":[],"completed_at":"2026-12-13T09:16:00.499Z","identity_provider":"skill-coordinated","iteration":1,"reported_checks":[{"acceptance_ids":["A13"],"name":{"text":"fvm flutter analyze","truncated":false},"note":{"text":"No issues found! (ran in 1.9s)","truncated":false},"result":"passed"},{"acceptance_ids":["A1","A2","A3","A4","A5","A6","A7","A8","A9","A10","A11","A12","A14"],"name":{"text":"fvm flutter test --no-pub","truncated":false},"note":{"text":"553 项测试全部通过（All tests passed）","truncated":false},"result":"passed"},{"acceptance_ids":["A2","A3","A4","A5"],"name":{"text":"service token channel tests","truncated":false},"note":{"text":"drink_api_service_bill_balance_test：显式 Token 时钱包用 appToken+1,1、积分用主 Token+1,5；仅设备 Token 积分回退 appToken；仅主 Token 不发钱包请求；账单/积分流水显式 Token 请求头。","truncated":false},"result":"passed"},{"acceptance_ids":["A1","A2","A3","A4","A5","A6","A9"],"name":{"text":"home token and navigation tests","truncated":false},"note":{"text":"home_page_ui_test token-aware balances and usage：双 Token/仅设备 Token/仅主 Token 通道选择、首页积分入口进入记录页、记录页与钱包页返回后刷新余额；钱包返回测试断言 ¥9.90 更新为 ¥0.10。","truncated":false},"result":"passed"},{"acceptance_ids":["A7","A8"],"name":{"text":"records account collapse tests","truncated":false},"note":{"text":"score_records_page_test：账号卡片默认展开，每个账号可独立折叠与恢复；恢复后仍停留在接水消费页签且账单保持展开，折叠期间不重新请求概览或账单。","truncated":false},"result":"passed"},{"acceptance_ids":["A4","A5","A12"],"name":{"text":"usage history token tests","truncated":false},"note":{"text":"usage_history_controller_test / usage_history_page_test：双 Token 与仅设备 Token 的账单/积分流水通道；仅主 Token 不发请求并显示完成设备登录提示。","truncated":false},"result":"passed"}],"risks":[{"text":"未在真机执行真实钱包兑换并返回首页的端到端验证；自动化覆盖了返回钱包页后的余额刷新、钱包首项解析与请求头选择，服务端余额变化用测试序列模拟。","truncated":false},{"text":"未使用真实账号验证服务端多钱包响应；首页钱包解析与钱包页共用 parseWallets 首项规则，并用测试 fixture 覆盖。","truncated":false}],"risks_truncated":false,"summary":{"text":"14 项验收全部通过。首页余额按账号 Token 选择通道并在钱包页/记录页返回后刷新；积分入口可进入记录页；记录页账号卡片默认展开且可独立折叠；首页今日用水与用水历史完成 appToken/主 Token 灵活适配，仅主 Token 时显示设备登录提示且不发错误请求。","truncated":false},"verdict":"pass","verifier_execution_ref":"claude-drink798-wallet-balance-records"},"verification_report":"verification.md","verification_result":"pass","workspace":{"change_branch":"comet/wallet-balance-records","finish":null,"isolation":"worktree","target_branch":"comet/token-platform-login"}},"status":"completed","sequence":8,"actions":[{"attempt":1,"claim":{"executorId":"native-host","sessionId":"claude-drink798-wallet-balance-records","token":"portable-daada917fc51bbaa9ed0ab19daa302d1f5e82703aeeaca25095aa3d76ab3ec10"},"executionOrigin":{"workflow":{"hash":"a4e64ffbd76a550331a69bca1a149bcae73b6fabe8117152be4bfc1abf28d8eb","id":"comet-native","version":"4"}},"id":"wallet-balance-records:1","input":{"input":{"artifactRootRef":"docs","name":"wallet-balance-records","task":"我们的这个钱包余额好像不会更新，我在钱包与充值里面 兑换了积分，这里可以看到你的账号有个 1 毛钱，但是在主页的钱包余额看不到，是不是主页的钱包余额没有更新？用的老接口？我觉得主页的积分点击，也可以直接进入积分与消费记录。\n\n计费消费记录默认展开，第一个账号右边有一个倒三角形，点击就会收纳该账号，再次点击又出现。"},"outputs":{}},"inputHash":"1c8dbb694db402f02309bf8fe1ed9534e8be0bc8d979aebacf27080f146cdba7","outcome":{"actionId":"wallet-balance-records:1","attempt":1,"claimToken":"portable-daada917fc51bbaa9ed0ab19daa302d1f5e82703aeeaca25095aa3d76ab3ec10","inputHash":"1c8dbb694db402f02309bf8fe1ed9534e8be0bc8d979aebacf27080f146cdba7","outcomeId":"native-result-0ac4ae5fc0c24f30e2f6b02422bf7592a83630b38ee1bf3e6df00f508656e3ee","output":{"acceptance":[{"id":"A1","source":"brief.md","text":"双 Token 账号在钱包页把 100 积分兑换为 0.10 元后返回首页，首页钱包余额显示与钱包页默认钱包一致的 0.10 元，无需重启或重新登录。"},{"id":"A2","source":"brief.md","text":"首页余额请求中，钱包 /acc/wallet/owner 使用 appToken、ApplicationType 1,1、VersionCode 3.1.9；积分 /acc/score/acc-score 使用主 Token、ApplicationType 1,5；不再使用活动 Token 且不带 ApplicationType 的旧通道。"},{"id":"A3","source":"brief.md","text":"钱包响应包含多个 aw/eps 条目时，首页显示 parseWallets 第一项（aw 优先）的余额，与钱包页默认选中项一致；不再因缺少 eid 匹配显示 --。"},{"id":"A4","source":"brief.md","text":"仅设备 Token 的账号，首页钱包、积分、今日用水均正常显示；积分与积分流水使用 appToken 加 ApplicationType 1,1；记录页积分、账单与用水历史页均正常。"},{"id":"A5","source":"brief.md","text":"仅主 Token 的账号，首页钱包显示 -- 且不发送钱包请求；今日用水显示占位且不发送账单请求；积分正常显示并可查看积分明细；用水历史页显示完成设备登录后可查看用水记录；记录页账单页签显示完成设备登录后可查看接水记录，积分部分正常。"},{"id":"A6","source":"brief.md","text":"点击首页积分区域（数值与现金等价文本所在区域）进入积分与消费记录页；从该页返回后首页余额与今日用水刷新。"},{"id":"A7","source":"brief.md","text":"记录页每个账号卡片右侧有折叠按钮且默认展开；点击后该账号的积分概览、页签与列表隐藏，按钮切换为展开态；再次点击恢复，期间不重新发起请求，已加载分页与每笔账单展开状态保持。"},{"id":"A8","source":"brief.md","text":"多账号时折叠一个账号不影响其他账号的展开状态与数据。"},{"id":"A9","source":"brief.md","text":"从首页设置菜单进入钱包页或积分与消费记录页再返回，首页余额同步最新值；原有今日用水卡进入用水历史的入口保持可用。"},{"id":"A10","source":"brief.md","text":"未登录时首页余额区与今日用水隐藏且不发请求。"},{"id":"A11","source":"brief.md","text":"余额请求失败时保留上一次成功值；首次失败以 -- 占位，不弹错误。"},{"id":"A12","source":"brief.md","text":"既有记录页积分与账单分页、账单行展开、钱包充值兑换、多钱包选择不回归。"},{"id":"A13","source":"brief.md","text":"fvm flutter analyze 无 issue。"},{"id":"A14","source":"brief.md","text":"fvm flutter test --no-pub 全部通过。"}],"children":null,"specChanges":[]},"status":"succeeded"},"protocolVersion":1,"receipts":[{"hash":"af1e21fc1145e6e96fa544ace221cde8b08aead6d7347f08cb41e831512699bd","outcomeId":"native-result-0ac4ae5fc0c24f30e2f6b02422bf7592a83630b38ee1bf3e6df00f508656e3ee"}],"reconciliations":[],"ref":"native-shape-prepare","requiredCapabilities":[],"retry":"manual","runId":"wallet-balance-records","status":"succeeded","stepId":"shape.prepare","type":"call_tool"},{"attempt":1,"claim":{"executorId":"native-host","sessionId":"claude-drink798-wallet-balance-records","token":"portable-29aab8ec7f6cee4041ae3bb91d76e6ad95d333ee3d9628bd84d7a7ca31b66abd"},"executionOrigin":{"workflow":{"hash":"a4e64ffbd76a550331a69bca1a149bcae73b6fabe8117152be4bfc1abf28d8eb","id":"comet-native","version":"4"}},"id":"wallet-balance-records:3","input":{"input":{"artifactRootRef":"docs","name":"wallet-balance-records","task":"我们的这个钱包余额好像不会更新，我在钱包与充值里面 兑换了积分，这里可以看到你的账号有个 1 毛钱，但是在主页的钱包余额看不到，是不是主页的钱包余额没有更新？用的老接口？我觉得主页的积分点击，也可以直接进入积分与消费记录。\n\n计费消费记录默认展开，第一个账号右边有一个倒三角形，点击就会收纳该账号，再次点击又出现。"},"outputs":{}},"inputHash":"930eae3baea9d3e16103e36891517b7503c3cbad3424553764703d46849f9d61","outcome":{"actionId":"wallet-balance-records:3","attempt":1,"claimToken":"portable-29aab8ec7f6cee4041ae3bb91d76e6ad95d333ee3d9628bd84d7a7ca31b66abd","inputHash":"930eae3baea9d3e16103e36891517b7503c3cbad3424553764703d46849f9d61","outcomeId":"receipt-16d0e985c729069faa0099eebc39d3e76f0f0af138f7ea82df07a544a6ace421","output":{"addressedAcceptanceIds":["A1","A2","A3","A4","A5","A6","A7","A8","A9","A10","A11","A12","A13","A14"],"checks":[{"acceptanceIds":["A13"],"name":"fvm flutter analyze","note":"No issues found! (ran in 2.6s)","result":"passed"},{"acceptanceIds":["A1","A2","A3","A4","A5","A6","A7","A8","A9","A10","A11","A12","A14"],"name":"fvm flutter test --no-pub","note":"553 项测试全部通过（All tests passed）","result":"passed"},{"acceptanceIds":["A2","A3","A4","A5"],"name":"service token channel tests","note":"drink_api_service_bill_balance_test：显式 Token 时钱包用 appToken+1,1、积分用主 Token+1,5；仅设备 Token 积分回退 appToken；仅主 Token 不发钱包请求；账单/积分流水显式 Token 请求头。","result":"passed"},{"acceptanceIds":["A2","A3","A4","A5","A6","A9"],"name":"home token and navigation tests","note":"home_page_ui_test token-aware balances and usage：双 Token/仅设备 Token/仅主 Token 通道选择、首页积分入口进入记录页、记录页与钱包页返回后刷新余额。","result":"passed"},{"acceptanceIds":["A7","A8"],"name":"records account collapse tests","note":"score_records_page_test：账号卡片默认展开，每个账号可独立折叠与恢复，折叠期间不重新请求概览。","result":"passed"},{"acceptanceIds":["A4","A5","A12"],"name":"usage history token tests","note":"usage_history_controller_test / usage_history_page_test：双 Token 与仅设备 Token 的账单/积分流水通道；仅主 Token 不发请求并显示完成设备登录提示。","result":"passed"}],"knownLimits":["未在真机执行真实钱包兑换并返回首页的端到端验证；自动化覆盖了返回钱包页后的余额刷新调用、钱包首项解析与请求头选择。","未使用真实账号验证服务端多钱包响应；首页钱包解析与钱包页共用 parseWallets 首项规则，并用测试 fixture 覆盖。"],"requireIndependentReview":false,"summary":"首页余额按账号可用 Token 选择通道并在钱包页/记录页返回后刷新；首页积分区域可进入记录页；记录页账号卡片默认展开且可独立折叠；首页今日用水与用水历史按 appToken/主 Token 灵活适配，仅主 Token 时显示设备登录提示且不发错误请求。"},"status":"succeeded"},"protocolVersion":1,"receipts":[{"hash":"39fb61903d12018a5578715d2a784a0aca996996db852eadf4201fa19e510abe","outcomeId":"receipt-16d0e985c729069faa0099eebc39d3e76f0f0af138f7ea82df07a544a6ace421"}],"reconciliations":[],"ref":"native-builder","requiredCapabilities":[],"retry":"manual","runId":"wallet-balance-records","status":"succeeded","stepId":"build.builder","type":"handoff"},{"attempt":1,"claim":{"executorId":"native-host","sessionId":"claude-drink798-wallet-balance-records","token":"portable-b39062bd6575ee16f5299c6d241316d80803e909deebe6e1ae6a990b9a1e1309"},"executionOrigin":{"workflow":{"hash":"a4e64ffbd76a550331a69bca1a149bcae73b6fabe8117152be4bfc1abf28d8eb","id":"comet-native","version":"4"}},"id":"wallet-balance-records:4","input":{"input":{"artifactRootRef":"docs","name":"wallet-balance-records","task":"我们的这个钱包余额好像不会更新，我在钱包与充值里面 兑换了积分，这里可以看到你的账号有个 1 毛钱，但是在主页的钱包余额看不到，是不是主页的钱包余额没有更新？用的老接口？我觉得主页的积分点击，也可以直接进入积分与消费记录。\n\n计费消费记录默认展开，第一个账号右边有一个倒三角形，点击就会收纳该账号，再次点击又出现。"},"outputs":{}},"inputHash":"68ccd7c4980c18cfdaaa31730812bfc47c5fd7d9d7afd240558653d6313d4a9c","outcome":{"actionId":"wallet-balance-records:4","attempt":1,"claimToken":"portable-b39062bd6575ee16f5299c6d241316d80803e909deebe6e1ae6a990b9a1e1309","inputHash":"68ccd7c4980c18cfdaaa31730812bfc47c5fd7d9d7afd240558653d6313d4a9c","outcomeId":"native-result-a034e6d77f67e932cec29a1884db1583ebf121e492b99535da935d16fb5a2256","output":{"candidateId":"wallet-balance-records:3","checks":[{"acceptanceIds":["A13"],"name":"fvm flutter analyze","note":"No issues found! (ran in 1.9s)","result":"passed"},{"acceptanceIds":["A1","A2","A3","A4","A5","A6","A7","A8","A9","A10","A11","A12","A14"],"name":"fvm flutter test --no-pub","note":"553 项测试全部通过（All tests passed）","result":"passed"},{"acceptanceIds":["A2","A3","A4","A5"],"name":"service token channel tests","note":"drink_api_service_bill_balance_test：显式 Token 时钱包用 appToken+1,1、积分用主 Token+1,5；仅设备 Token 积分回退 appToken；仅主 Token 不发钱包请求；账单/积分流水显式 Token 请求头。","result":"passed"},{"acceptanceIds":["A1","A2","A3","A4","A5","A6","A9"],"name":"home token and navigation tests","note":"home_page_ui_test token-aware balances and usage：双 Token/仅设备 Token/仅主 Token 通道选择、首页积分入口进入记录页、记录页与钱包页返回后刷新余额；钱包返回测试断言 ¥9.90 更新为 ¥0.10。","result":"passed"},{"acceptanceIds":["A7","A8"],"name":"records account collapse tests","note":"score_records_page_test：账号卡片默认展开，每个账号可独立折叠与恢复；恢复后仍停留在接水消费页签且账单保持展开，折叠期间不重新请求概览或账单。","result":"passed"},{"acceptanceIds":["A4","A5","A12"],"name":"usage history token tests","note":"usage_history_controller_test / usage_history_page_test：双 Token 与仅设备 Token 的账单/积分流水通道；仅主 Token 不发请求并显示完成设备登录提示。","result":"passed"}],"response":{"kind":"final-result","result":{"acceptance":[{"id":"A1","reason":"home_page_ui_test 'returning from the wallet page refreshes balances'：初始 ¥9.90，模拟服务端兑换后的余额变化，返回首页后断言余额条显示 ¥0.10；首页在钱包页返回时调用 refreshBalances。","result":"passed"},{"id":"A2","reason":"drink_api_service_bill_balance_test 显式 Token 用例：钱包请求 Authorization=appToken、ApplicationType=1,1、VersionCode=3.1.9；积分请求 Authorization=主 Token、ApplicationType=1,5。","result":"passed"},{"id":"A3","reason":"显式 Token 钱包响应包含 aw 与 eps 多项，结果取 aw 的 12.5；首页与钱包页共用 parseWallets 的 aw 优先首项规则。","result":"passed"},{"id":"A4","reason":"home_page_ui_test 'device-only account falls back to app token for score'：余额、账单、积分流水均使用 appToken，积分流水标记 appToken=true；usage_history_controller_test 仅设备 Token 用例通过。","result":"passed"},{"id":"A5","reason":"home_page_ui_test 'main-only account shows wallet placeholder and sends no bills'：钱包显示 --，usageBillPageCalls=0、scoreLogCalls=0；usage_history_page_test 显示完成设备登录提示且不发请求；记录页既有 'account without app token explains instead of empty bills' 通过。","result":"passed"},{"id":"A6","reason":"home_page_ui_test 'tapping the score area opens records and refreshes balances'：点击 homeScoreEntryKey 后进入 recordsPage，返回后 balanceCalls 增加。","result":"passed"},{"id":"A7","reason":"score_records_page_test 折叠用例：每个账号有折叠按钮且默认展开；折叠后概览、页签与账单行隐藏；恢复后仍停留接水消费页签、账单保持展开，overviewCalls 与 billCalls 均未增加。","result":"passed"},{"id":"A8","reason":"同一测试中折叠账号 a 后，账号 b 的页签与概览仍可见，overviewCalls 未变化。","result":"passed"},{"id":"A9","reason":"钱包页返回测试断言余额刷新；设置菜单记录页与积分入口共用 refreshBalances/refreshUsageSummary；既有今日用水卡进入用水历史的测试继续通过。","result":"passed"},{"id":"A10","reason":"既有 'hides the section when logged out' 与 'usage history card is hidden when logged out' 测试通过；未登录分支不发余额或用水请求。","result":"passed"},{"id":"A11","reason":"既有 'a failed balance refresh keeps the previously shown values' 与 'shows placeholders while balances are unknown' 测试通过，保持旧值且首次失败显示 --。","result":"passed"},{"id":"A12","reason":"fvm flutter test --no-pub 全套 553 项通过，包含记录页分页/账单展开、钱包充值兑换、多钱包选择等既有用例。","result":"passed"},{"id":"A13","reason":"fvm flutter analyze 输出 No issues found! (ran in 1.9s)。","result":"passed"},{"id":"A14","reason":"fvm flutter test --no-pub 输出 All tests passed!，共 553 项。","result":"passed"}],"attempt":1,"iteration":1,"requestReview":{"reason":"实现覆盖原始请求的四点：钱包余额不更新（返回首页刷新、钱包通道统一）、旧接口（首页余额/用水改用账号显式 Token）、首页积分点击进入记录页、记录页账号卡片可折叠。用户后续确认的默认展开、每个账号可折叠、钱包页默认钱包、用量/账单通道一并修复，以及仅设备 Token 用户的灵活回退，均有对应实现与验收证据；未缩减范围。","result":"aligned"},"risks":["未在真机执行真实钱包兑换并返回首页的端到端验证；自动化覆盖了返回钱包页后的余额刷新、钱包首项解析与请求头选择，服务端余额变化用测试序列模拟。","未使用真实账号验证服务端多钱包响应；首页钱包解析与钱包页共用 parseWallets 首项规则，并用测试 fixture 覆盖。"],"summary":"14 项验收全部通过。首页余额按账号 Token 选择通道并在钱包页/记录页返回后刷新；积分入口可进入记录页；记录页账号卡片默认展开且可独立折叠；首页今日用水与用水历史完成 appToken/主 Token 灵活适配，仅主 Token 时显示设备登录提示且不发错误请求。","verdict":"pass"}},"verifierExecutionRef":"claude-drink798-wallet-balance-records"},"status":"succeeded"},"protocolVersion":1,"receipts":[{"hash":"f51c61c099db581d067b2d258130361e8a55198e8257806bc934fadb67e9581b","outcomeId":"native-result-a034e6d77f67e932cec29a1884db1583ebf121e492b99535da935d16fb5a2256"}],"reconciliations":[],"ref":"native-verifier","requiredCapabilities":[],"retry":"manual","runId":"wallet-balance-records","status":"succeeded","stepId":"verify.verifier","type":"handoff"},{"attempt":1,"claim":{"executorId":"comet-native-archive-preflight","token":"portable-9f4f7121b41f83d3d1ad4c7bc8f8787dcf02294c5687288e25c1b5966652954d"},"executionOrigin":{"workflow":{"hash":"a4e64ffbd76a550331a69bca1a149bcae73b6fabe8117152be4bfc1abf28d8eb","id":"comet-native","version":"4"}},"id":"wallet-balance-records:6","input":{"input":{"artifactRootRef":"docs","name":"wallet-balance-records","task":"我们的这个钱包余额好像不会更新，我在钱包与充值里面 兑换了积分，这里可以看到你的账号有个 1 毛钱，但是在主页的钱包余额看不到，是不是主页的钱包余额没有更新？用的老接口？我觉得主页的积分点击，也可以直接进入积分与消费记录。\n\n计费消费记录默认展开，第一个账号右边有一个倒三角形，点击就会收纳该账号，再次点击又出现。"},"outputs":{}},"inputHash":"c0cca270cdb93c64d9e3b5d91128aeb43b6f21c2397b688f58416bb7085e3a05","outcome":{"actionId":"wallet-balance-records:6","attempt":1,"claimToken":"portable-9f4f7121b41f83d3d1ad4c7bc8f8787dcf02294c5687288e25c1b5966652954d","inputHash":"c0cca270cdb93c64d9e3b5d91128aeb43b6f21c2397b688f58416bb7085e3a05","outcomeId":"wallet-balance-records:6:1:executor-result","output":{"archiveDirRef":"docs/comet/archive/2026-12-13-wallet-balance-records","blockers":[],"candidateId":"wallet-balance-records:3","capabilityPeers":[],"ready":true,"reportRef":"docs/comet/changes/wallet-balance-records/verification.md","reportStateVersion":6,"requiresReverification":false,"specPreview":[],"stateVersion":7},"status":"succeeded"},"protocolVersion":1,"receipts":[{"hash":"5045ad42c62eb5203706d48d1b9be56ada67e9fbcb02f37491df49ea04698219","outcomeId":"wallet-balance-records:6:1:executor-result"}],"reconciliations":[],"ref":"native-archive-preflight","requiredCapabilities":[],"retry":"idempotent","runId":"wallet-balance-records","status":"succeeded","stepId":"archive.prepare","type":"call_tool"},{"attempt":1,"claim":{"executorId":"comet-native-archive-apply","token":"portable-203bdd0c9177d98a75555b71023fa639d69cfb6fd50bc1c6dce0a5c6f6819326"},"executionOrigin":{"workflow":{"hash":"a4e64ffbd76a550331a69bca1a149bcae73b6fabe8117152be4bfc1abf28d8eb","id":"comet-native","version":"4"}},"id":"wallet-balance-records:7","input":{"input":{"artifactRootRef":"docs","name":"wallet-balance-records","task":"我们的这个钱包余额好像不会更新，我在钱包与充值里面 兑换了积分，这里可以看到你的账号有个 1 毛钱，但是在主页的钱包余额看不到，是不是主页的钱包余额没有更新？用的老接口？我觉得主页的积分点击，也可以直接进入积分与消费记录。\n\n计费消费记录默认展开，第一个账号右边有一个倒三角形，点击就会收纳该账号，再次点击又出现。"},"outputs":{}},"inputHash":"0e02fe3447b135a093f72f7e7e6eb990bd108db8efc04161650a95c25b10bfea","outcome":{"actionId":"wallet-balance-records:7","attempt":1,"claimToken":"portable-203bdd0c9177d98a75555b71023fa639d69cfb6fd50bc1c6dce0a5c6f6819326","inputHash":"0e02fe3447b135a093f72f7e7e6eb990bd108db8efc04161650a95c25b10bfea","outcomeId":"wallet-balance-records:7:1:executor-result","output":{"archiveRef":"2026-12-13-wallet-balance-records","specCount":0,"stateVersion":7,"transactionId":"e4ce7613-e676-4d4b-8b8f-7cb0a328114b"},"status":"succeeded"},"protocolVersion":1,"receipts":[{"hash":"1d271f9b8e5df70513660a4e109b406ebac8f8c0ad37a16cbe9e378da6157054","outcomeId":"wallet-balance-records:7:1:executor-result"}],"reconciliations":[],"ref":"native-archive","requiredCapabilities":[],"retry":"manual","runId":"wallet-balance-records","status":"succeeded","stepId":"archive.execute","type":"call_tool"},{"attempt":1,"claim":{"executorId":"comet-native-archive-finalize","token":"portable-39b6897b36fcf3340a275b0eb1c7be43e9bf3a93ac56419b32384dc1f07d8a8d"},"executionOrigin":{"workflow":{"hash":"a4e64ffbd76a550331a69bca1a149bcae73b6fabe8117152be4bfc1abf28d8eb","id":"comet-native","version":"4"}},"id":"wallet-balance-records:8","input":{"input":{"artifactRootRef":"docs","name":"wallet-balance-records","task":"我们的这个钱包余额好像不会更新，我在钱包与充值里面 兑换了积分，这里可以看到你的账号有个 1 毛钱，但是在主页的钱包余额看不到，是不是主页的钱包余额没有更新？用的老接口？我觉得主页的积分点击，也可以直接进入积分与消费记录。\n\n计费消费记录默认展开，第一个账号右边有一个倒三角形，点击就会收纳该账号，再次点击又出现。"},"outputs":{}},"inputHash":"0e78ea8866b90cddeda14518cf8f3a76a2431a7dbdca885611c92b348a1c6993","outcome":{"actionId":"wallet-balance-records:8","attempt":1,"claimToken":"portable-39b6897b36fcf3340a275b0eb1c7be43e9bf3a93ac56419b32384dc1f07d8a8d","inputHash":"0e78ea8866b90cddeda14518cf8f3a76a2431a7dbdca885611c92b348a1c6993","outcomeId":"wallet-balance-records:8:1:executor-result","output":{"archiveRef":"2026-12-13-wallet-balance-records","change":"wallet-balance-records","runId":"wallet-balance-records","specs":[],"stateVersion":8,"transactionId":"e4ce7613-e676-4d4b-8b8f-7cb0a328114b"},"status":"succeeded"},"protocolVersion":1,"receipts":[{"hash":"733aa9a1dcfe5ecb2c0a9594e35218bf9fbd8f598c436ead9faa7df2c9ed4361","outcomeId":"wallet-balance-records:8:1:executor-result"}],"reconciliations":[],"ref":"native-archive-finalize","requiredCapabilities":[],"retry":"manual","runId":"wallet-balance-records","status":"succeeded","stepId":"archive.finalize","type":"call_tool"}],"actionContexts":{"wallet-balance-records:1":{"results":{},"sequence":1},"wallet-balance-records:3":{"results":{},"sequence":3},"wallet-balance-records:4":{"results":{},"sequence":4},"wallet-balance-records:6":{"results":{},"sequence":6},"wallet-balance-records:7":{"results":{},"sequence":7},"wallet-balance-records:8":{"results":{},"sequence":8}},"waits":[{"id":"wallet-balance-records:2","stepId":"shape.confirm","sequence":2,"status":"resolved","proposal":{"input":{"artifactRootRef":"docs","name":"wallet-balance-records","task":"我们的这个钱包余额好像不会更新，我在钱包与充值里面 兑换了积分，这里可以看到你的账号有个 1 毛钱，但是在主页的钱包余额看不到，是不是主页的钱包余额没有更新？用的老接口？我觉得主页的积分点击，也可以直接进入积分与消费记录。\n\n计费消费记录默认展开，第一个账号右边有一个倒三角形，点击就会收纳该账号，再次点击又出现。"},"outputs":{"shape.prepare":{"acceptance":[{"id":"A1","source":"brief.md","text":"双 Token 账号在钱包页把 100 积分兑换为 0.10 元后返回首页，首页钱包余额显示与钱包页默认钱包一致的 0.10 元，无需重启或重新登录。"},{"id":"A2","source":"brief.md","text":"首页余额请求中，钱包 /acc/wallet/owner 使用 appToken、ApplicationType 1,1、VersionCode 3.1.9；积分 /acc/score/acc-score 使用主 Token、ApplicationType 1,5；不再使用活动 Token 且不带 ApplicationType 的旧通道。"},{"id":"A3","source":"brief.md","text":"钱包响应包含多个 aw/eps 条目时，首页显示 parseWallets 第一项（aw 优先）的余额，与钱包页默认选中项一致；不再因缺少 eid 匹配显示 --。"},{"id":"A4","source":"brief.md","text":"仅设备 Token 的账号，首页钱包、积分、今日用水均正常显示；积分与积分流水使用 appToken 加 ApplicationType 1,1；记录页积分、账单与用水历史页均正常。"},{"id":"A5","source":"brief.md","text":"仅主 Token 的账号，首页钱包显示 -- 且不发送钱包请求；今日用水显示占位且不发送账单请求；积分正常显示并可查看积分明细；用水历史页显示完成设备登录后可查看用水记录；记录页账单页签显示完成设备登录后可查看接水记录，积分部分正常。"},{"id":"A6","source":"brief.md","text":"点击首页积分区域（数值与现金等价文本所在区域）进入积分与消费记录页；从该页返回后首页余额与今日用水刷新。"},{"id":"A7","source":"brief.md","text":"记录页每个账号卡片右侧有折叠按钮且默认展开；点击后该账号的积分概览、页签与列表隐藏，按钮切换为展开态；再次点击恢复，期间不重新发起请求，已加载分页与每笔账单展开状态保持。"},{"id":"A8","source":"brief.md","text":"多账号时折叠一个账号不影响其他账号的展开状态与数据。"},{"id":"A9","source":"brief.md","text":"从首页设置菜单进入钱包页或积分与消费记录页再返回，首页余额同步最新值；原有今日用水卡进入用水历史的入口保持可用。"},{"id":"A10","source":"brief.md","text":"未登录时首页余额区与今日用水隐藏且不发请求。"},{"id":"A11","source":"brief.md","text":"余额请求失败时保留上一次成功值；首次失败以 -- 占位，不弹错误。"},{"id":"A12","source":"brief.md","text":"既有记录页积分与账单分页、账单行展开、钱包充值兑换、多钱包选择不回归。"},{"id":"A13","source":"brief.md","text":"fvm flutter analyze 无 issue。"},{"id":"A14","source":"brief.md","text":"fvm flutter test --no-pub 全部通过。"}],"children":null,"specChanges":[]}}},"proposalHash":"a5dfddd095a1b5bcc0994ca5a4851a8cd878addd5931220f699fed792690e5e5","choices":["approved","rejected"],"results":{},"decision":{"id":"9afea287758e77bb742df888bbad02078c7682a20f0950d14a76a2e6d332b847","choice":"approved","proposalHash":"a5dfddd095a1b5bcc0994ca5a4851a8cd878addd5931220f699fed792690e5e5"}},{"id":"wallet-balance-records:5","stepId":"verify.confirm","sequence":5,"status":"resolved","proposal":{"activation":{"report":{"attempt":1,"candidateId":"wallet-balance-records:3","iteration":1,"reportRef":"docs/comet/changes/wallet-balance-records/verification.md","stateVersion":6}},"input":{"artifactRootRef":"docs","name":"wallet-balance-records","task":"我们的这个钱包余额好像不会更新，我在钱包与充值里面 兑换了积分，这里可以看到你的账号有个 1 毛钱，但是在主页的钱包余额看不到，是不是主页的钱包余额没有更新？用的老接口？我觉得主页的积分点击，也可以直接进入积分与消费记录。\n\n计费消费记录默认展开，第一个账号右边有一个倒三角形，点击就会收纳该账号，再次点击又出现。"},"outputs":{"verify.verifier":{"candidateId":"wallet-balance-records:3","checks":[{"acceptanceIds":["A13"],"name":"fvm flutter analyze","note":"No issues found! (ran in 1.9s)","result":"passed"},{"acceptanceIds":["A1","A2","A3","A4","A5","A6","A7","A8","A9","A10","A11","A12","A14"],"name":"fvm flutter test --no-pub","note":"553 项测试全部通过（All tests passed）","result":"passed"},{"acceptanceIds":["A2","A3","A4","A5"],"name":"service token channel tests","note":"drink_api_service_bill_balance_test：显式 Token 时钱包用 appToken+1,1、积分用主 Token+1,5；仅设备 Token 积分回退 appToken；仅主 Token 不发钱包请求；账单/积分流水显式 Token 请求头。","result":"passed"},{"acceptanceIds":["A1","A2","A3","A4","A5","A6","A9"],"name":"home token and navigation tests","note":"home_page_ui_test token-aware balances and usage：双 Token/仅设备 Token/仅主 Token 通道选择、首页积分入口进入记录页、记录页与钱包页返回后刷新余额；钱包返回测试断言 ¥9.90 更新为 ¥0.10。","result":"passed"},{"acceptanceIds":["A7","A8"],"name":"records account collapse tests","note":"score_records_page_test：账号卡片默认展开，每个账号可独立折叠与恢复；恢复后仍停留在接水消费页签且账单保持展开，折叠期间不重新请求概览或账单。","result":"passed"},{"acceptanceIds":["A4","A5","A12"],"name":"usage history token tests","note":"usage_history_controller_test / usage_history_page_test：双 Token 与仅设备 Token 的账单/积分流水通道；仅主 Token 不发请求并显示完成设备登录提示。","result":"passed"}],"response":{"kind":"final-result","result":{"acceptance":[{"id":"A1","reason":"home_page_ui_test 'returning from the wallet page refreshes balances'：初始 ¥9.90，模拟服务端兑换后的余额变化，返回首页后断言余额条显示 ¥0.10；首页在钱包页返回时调用 refreshBalances。","result":"passed"},{"id":"A2","reason":"drink_api_service_bill_balance_test 显式 Token 用例：钱包请求 Authorization=appToken、ApplicationType=1,1、VersionCode=3.1.9；积分请求 Authorization=主 Token、ApplicationType=1,5。","result":"passed"},{"id":"A3","reason":"显式 Token 钱包响应包含 aw 与 eps 多项，结果取 aw 的 12.5；首页与钱包页共用 parseWallets 的 aw 优先首项规则。","result":"passed"},{"id":"A4","reason":"home_page_ui_test 'device-only account falls back to app token for score'：余额、账单、积分流水均使用 appToken，积分流水标记 appToken=true；usage_history_controller_test 仅设备 Token 用例通过。","result":"passed"},{"id":"A5","reason":"home_page_ui_test 'main-only account shows wallet placeholder and sends no bills'：钱包显示 --，usageBillPageCalls=0、scoreLogCalls=0；usage_history_page_test 显示完成设备登录提示且不发请求；记录页既有 'account without app token explains instead of empty bills' 通过。","result":"passed"},{"id":"A6","reason":"home_page_ui_test 'tapping the score area opens records and refreshes balances'：点击 homeScoreEntryKey 后进入 recordsPage，返回后 balanceCalls 增加。","result":"passed"},{"id":"A7","reason":"score_records_page_test 折叠用例：每个账号有折叠按钮且默认展开；折叠后概览、页签与账单行隐藏；恢复后仍停留接水消费页签、账单保持展开，overviewCalls 与 billCalls 均未增加。","result":"passed"},{"id":"A8","reason":"同一测试中折叠账号 a 后，账号 b 的页签与概览仍可见，overviewCalls 未变化。","result":"passed"},{"id":"A9","reason":"钱包页返回测试断言余额刷新；设置菜单记录页与积分入口共用 refreshBalances/refreshUsageSummary；既有今日用水卡进入用水历史的测试继续通过。","result":"passed"},{"id":"A10","reason":"既有 'hides the section when logged out' 与 'usage history card is hidden when logged out' 测试通过；未登录分支不发余额或用水请求。","result":"passed"},{"id":"A11","reason":"既有 'a failed balance refresh keeps the previously shown values' 与 'shows placeholders while balances are unknown' 测试通过，保持旧值且首次失败显示 --。","result":"passed"},{"id":"A12","reason":"fvm flutter test --no-pub 全套 553 项通过，包含记录页分页/账单展开、钱包充值兑换、多钱包选择等既有用例。","result":"passed"},{"id":"A13","reason":"fvm flutter analyze 输出 No issues found! (ran in 1.9s)。","result":"passed"},{"id":"A14","reason":"fvm flutter test --no-pub 输出 All tests passed!，共 553 项。","result":"passed"}],"attempt":1,"iteration":1,"requestReview":{"reason":"实现覆盖原始请求的四点：钱包余额不更新（返回首页刷新、钱包通道统一）、旧接口（首页余额/用水改用账号显式 Token）、首页积分点击进入记录页、记录页账号卡片可折叠。用户后续确认的默认展开、每个账号可折叠、钱包页默认钱包、用量/账单通道一并修复，以及仅设备 Token 用户的灵活回退，均有对应实现与验收证据；未缩减范围。","result":"aligned"},"risks":["未在真机执行真实钱包兑换并返回首页的端到端验证；自动化覆盖了返回钱包页后的余额刷新、钱包首项解析与请求头选择，服务端余额变化用测试序列模拟。","未使用真实账号验证服务端多钱包响应；首页钱包解析与钱包页共用 parseWallets 首项规则，并用测试 fixture 覆盖。"],"summary":"14 项验收全部通过。首页余额按账号 Token 选择通道并在钱包页/记录页返回后刷新；积分入口可进入记录页；记录页账号卡片默认展开且可独立折叠；首页今日用水与用水历史完成 appToken/主 Token 灵活适配，仅主 Token 时显示设备登录提示且不发错误请求。","verdict":"pass"}},"verifierExecutionRef":"claude-drink798-wallet-balance-records"}}},"proposalHash":"a81baaab1dcfdf66df878bc8aee240f42fc1b75275d3a2aaa267f5a7f667551b","choices":["approved","rejected","reverify"],"results":{},"decision":{"id":"6c9aa48bddc4651e043c4de15c836a0ab3d11354b87a152f1bf2ded2eb5183b0","choice":"approved","proposalHash":"a81baaab1dcfdf66df878bc8aee240f42fc1b75275d3a2aaa267f5a7f667551b","reason":"Project authorizes automatic Archive (native.archive_confirmation: automatic)."}}],"ready":[],"joins":{},"outputs":{},"children":[],"lineage":[]},"sourceRevision":15,"sourceHash":"ac986080b8fb623593478f9b70fca842c2edc557b6405f99c1441b44ea1ff5bd","pool":{"version":3,"values":[{"choice":"approved","proposal":{"input":{"artifactRootRef":"docs","name":"wallet-balance-records","task":"我们的这个钱包余额好像不会更新，我在钱包与充值里面 兑换了积分，这里可以看到你的账号有个 1 毛钱，但是在主页的钱包余额看不到，是不是主页的钱包余额没有更新？用的老接口？我觉得主页的积分点击，也可以直接进入积分与消费记录。\n\n计费消费记录默认展开，第一个账号右边有一个倒三角形，点击就会收纳该账号，再次点击又出现。"},"outputs":{"shape.prepare":{"acceptance":[{"id":"A1","source":"brief.md","text":"双 Token 账号在钱包页把 100 积分兑换为 0.10 元后返回首页，首页钱包余额显示与钱包页默认钱包一致的 0.10 元，无需重启或重新登录。"},{"id":"A2","source":"brief.md","text":"首页余额请求中，钱包 /acc/wallet/owner 使用 appToken、ApplicationType 1,1、VersionCode 3.1.9；积分 /acc/score/acc-score 使用主 Token、ApplicationType 1,5；不再使用活动 Token 且不带 ApplicationType 的旧通道。"},{"id":"A3","source":"brief.md","text":"钱包响应包含多个 aw/eps 条目时，首页显示 parseWallets 第一项（aw 优先）的余额，与钱包页默认选中项一致；不再因缺少 eid 匹配显示 --。"},{"id":"A4","source":"brief.md","text":"仅设备 Token 的账号，首页钱包、积分、今日用水均正常显示；积分与积分流水使用 appToken 加 ApplicationType 1,1；记录页积分、账单与用水历史页均正常。"},{"id":"A5","source":"brief.md","text":"仅主 Token 的账号，首页钱包显示 -- 且不发送钱包请求；今日用水显示占位且不发送账单请求；积分正常显示并可查看积分明细；用水历史页显示完成设备登录后可查看用水记录；记录页账单页签显示完成设备登录后可查看接水记录，积分部分正常。"},{"id":"A6","source":"brief.md","text":"点击首页积分区域（数值与现金等价文本所在区域）进入积分与消费记录页；从该页返回后首页余额与今日用水刷新。"},{"id":"A7","source":"brief.md","text":"记录页每个账号卡片右侧有折叠按钮且默认展开；点击后该账号的积分概览、页签与列表隐藏，按钮切换为展开态；再次点击恢复，期间不重新发起请求，已加载分页与每笔账单展开状态保持。"},{"id":"A8","source":"brief.md","text":"多账号时折叠一个账号不影响其他账号的展开状态与数据。"},{"id":"A9","source":"brief.md","text":"从首页设置菜单进入钱包页或积分与消费记录页再返回，首页余额同步最新值；原有今日用水卡进入用水历史的入口保持可用。"},{"id":"A10","source":"brief.md","text":"未登录时首页余额区与今日用水隐藏且不发请求。"},{"id":"A11","source":"brief.md","text":"余额请求失败时保留上一次成功值；首次失败以 -- 占位，不弹错误。"},{"id":"A12","source":"brief.md","text":"既有记录页积分与账单分页、账单行展开、钱包充值兑换、多钱包选择不回归。"},{"id":"A13","source":"brief.md","text":"fvm flutter analyze 无 issue。"},{"id":"A14","source":"brief.md","text":"fvm flutter test --no-pub 全部通过。"}],"children":null,"specChanges":[]}}}},{"acceptance":[{"id":"A1","source":"brief.md","text":"双 Token 账号在钱包页把 100 积分兑换为 0.10 元后返回首页，首页钱包余额显示与钱包页默认钱包一致的 0.10 元，无需重启或重新登录。"},{"id":"A2","source":"brief.md","text":"首页余额请求中，钱包 /acc/wallet/owner 使用 appToken、ApplicationType 1,1、VersionCode 3.1.9；积分 /acc/score/acc-score 使用主 Token、ApplicationType 1,5；不再使用活动 Token 且不带 ApplicationType 的旧通道。"},{"id":"A3","source":"brief.md","text":"钱包响应包含多个 aw/eps 条目时，首页显示 parseWallets 第一项（aw 优先）的余额，与钱包页默认选中项一致；不再因缺少 eid 匹配显示 --。"},{"id":"A4","source":"brief.md","text":"仅设备 Token 的账号，首页钱包、积分、今日用水均正常显示；积分与积分流水使用 appToken 加 ApplicationType 1,1；记录页积分、账单与用水历史页均正常。"},{"id":"A5","source":"brief.md","text":"仅主 Token 的账号，首页钱包显示 -- 且不发送钱包请求；今日用水显示占位且不发送账单请求；积分正常显示并可查看积分明细；用水历史页显示完成设备登录后可查看用水记录；记录页账单页签显示完成设备登录后可查看接水记录，积分部分正常。"},{"id":"A6","source":"brief.md","text":"点击首页积分区域（数值与现金等价文本所在区域）进入积分与消费记录页；从该页返回后首页余额与今日用水刷新。"},{"id":"A7","source":"brief.md","text":"记录页每个账号卡片右侧有折叠按钮且默认展开；点击后该账号的积分概览、页签与列表隐藏，按钮切换为展开态；再次点击恢复，期间不重新发起请求，已加载分页与每笔账单展开状态保持。"},{"id":"A8","source":"brief.md","text":"多账号时折叠一个账号不影响其他账号的展开状态与数据。"},{"id":"A9","source":"brief.md","text":"从首页设置菜单进入钱包页或积分与消费记录页再返回，首页余额同步最新值；原有今日用水卡进入用水历史的入口保持可用。"},{"id":"A10","source":"brief.md","text":"未登录时首页余额区与今日用水隐藏且不发请求。"},{"id":"A11","source":"brief.md","text":"余额请求失败时保留上一次成功值；首次失败以 -- 占位，不弹错误。"},{"id":"A12","source":"brief.md","text":"既有记录页积分与账单分页、账单行展开、钱包充值兑换、多钱包选择不回归。"},{"id":"A13","source":"brief.md","text":"fvm flutter analyze 无 issue。"},{"id":"A14","source":"brief.md","text":"fvm flutter test --no-pub 全部通过。"}],"children":null,"specChanges":[]},{"addressedAcceptanceIds":["A1","A2","A3","A4","A5","A6","A7","A8","A9","A10","A11","A12","A13","A14"],"checks":[{"acceptanceIds":["A13"],"name":"fvm flutter analyze","note":"No issues found! (ran in 2.6s)","result":"passed"},{"acceptanceIds":["A1","A2","A3","A4","A5","A6","A7","A8","A9","A10","A11","A12","A14"],"name":"fvm flutter test --no-pub","note":"553 项测试全部通过（All tests passed）","result":"passed"},{"acceptanceIds":["A2","A3","A4","A5"],"name":"service token channel tests","note":"drink_api_service_bill_balance_test：显式 Token 时钱包用 appToken+1,1、积分用主 Token+1,5；仅设备 Token 积分回退 appToken；仅主 Token 不发钱包请求；账单/积分流水显式 Token 请求头。","result":"passed"},{"acceptanceIds":["A2","A3","A4","A5","A6","A9"],"name":"home token and navigation tests","note":"home_page_ui_test token-aware balances and usage：双 Token/仅设备 Token/仅主 Token 通道选择、首页积分入口进入记录页、记录页与钱包页返回后刷新余额。","result":"passed"},{"acceptanceIds":["A7","A8"],"name":"records account collapse tests","note":"score_records_page_test：账号卡片默认展开，每个账号可独立折叠与恢复，折叠期间不重新请求概览。","result":"passed"},{"acceptanceIds":["A4","A5","A12"],"name":"usage history token tests","note":"usage_history_controller_test / usage_history_page_test：双 Token 与仅设备 Token 的账单/积分流水通道；仅主 Token 不发请求并显示完成设备登录提示。","result":"passed"}],"knownLimits":["未在真机执行真实钱包兑换并返回首页的端到端验证；自动化覆盖了返回钱包页后的余额刷新调用、钱包首项解析与请求头选择。","未使用真实账号验证服务端多钱包响应；首页钱包解析与钱包页共用 parseWallets 首项规则，并用测试 fixture 覆盖。"],"requireIndependentReview":false,"summary":"首页余额按账号可用 Token 选择通道并在钱包页/记录页返回后刷新；首页积分区域可进入记录页；记录页账号卡片默认展开且可独立折叠；首页今日用水与用水历史按 appToken/主 Token 灵活适配，仅主 Token 时显示设备登录提示且不发错误请求。"},{"choice":"approved","proposal":{"activation":{"report":{"attempt":1,"candidateId":"wallet-balance-records:3","iteration":1,"reportRef":"docs/comet/changes/wallet-balance-records/verification.md","stateVersion":6}},"input":{"artifactRootRef":"docs","name":"wallet-balance-records","task":"我们的这个钱包余额好像不会更新，我在钱包与充值里面 兑换了积分，这里可以看到你的账号有个 1 毛钱，但是在主页的钱包余额看不到，是不是主页的钱包余额没有更新？用的老接口？我觉得主页的积分点击，也可以直接进入积分与消费记录。\n\n计费消费记录默认展开，第一个账号右边有一个倒三角形，点击就会收纳该账号，再次点击又出现。"},"outputs":{"verify.verifier":{"candidateId":"wallet-balance-records:3","checks":[{"acceptanceIds":["A13"],"name":"fvm flutter analyze","note":"No issues found! (ran in 1.9s)","result":"passed"},{"acceptanceIds":["A1","A2","A3","A4","A5","A6","A7","A8","A9","A10","A11","A12","A14"],"name":"fvm flutter test --no-pub","note":"553 项测试全部通过（All tests passed）","result":"passed"},{"acceptanceIds":["A2","A3","A4","A5"],"name":"service token channel tests","note":"drink_api_service_bill_balance_test：显式 Token 时钱包用 appToken+1,1、积分用主 Token+1,5；仅设备 Token 积分回退 appToken；仅主 Token 不发钱包请求；账单/积分流水显式 Token 请求头。","result":"passed"},{"acceptanceIds":["A1","A2","A3","A4","A5","A6","A9"],"name":"home token and navigation tests","note":"home_page_ui_test token-aware balances and usage：双 Token/仅设备 Token/仅主 Token 通道选择、首页积分入口进入记录页、记录页与钱包页返回后刷新余额；钱包返回测试断言 ¥9.90 更新为 ¥0.10。","result":"passed"},{"acceptanceIds":["A7","A8"],"name":"records account collapse tests","note":"score_records_page_test：账号卡片默认展开，每个账号可独立折叠与恢复；恢复后仍停留在接水消费页签且账单保持展开，折叠期间不重新请求概览或账单。","result":"passed"},{"acceptanceIds":["A4","A5","A12"],"name":"usage history token tests","note":"usage_history_controller_test / usage_history_page_test：双 Token 与仅设备 Token 的账单/积分流水通道；仅主 Token 不发请求并显示完成设备登录提示。","result":"passed"}],"response":{"kind":"final-result","result":{"acceptance":[{"id":"A1","reason":"home_page_ui_test 'returning from the wallet page refreshes balances'：初始 ¥9.90，模拟服务端兑换后的余额变化，返回首页后断言余额条显示 ¥0.10；首页在钱包页返回时调用 refreshBalances。","result":"passed"},{"id":"A2","reason":"drink_api_service_bill_balance_test 显式 Token 用例：钱包请求 Authorization=appToken、ApplicationType=1,1、VersionCode=3.1.9；积分请求 Authorization=主 Token、ApplicationType=1,5。","result":"passed"},{"id":"A3","reason":"显式 Token 钱包响应包含 aw 与 eps 多项，结果取 aw 的 12.5；首页与钱包页共用 parseWallets 的 aw 优先首项规则。","result":"passed"},{"id":"A4","reason":"home_page_ui_test 'device-only account falls back to app token for score'：余额、账单、积分流水均使用 appToken，积分流水标记 appToken=true；usage_history_controller_test 仅设备 Token 用例通过。","result":"passed"},{"id":"A5","reason":"home_page_ui_test 'main-only account shows wallet placeholder and sends no bills'：钱包显示 --，usageBillPageCalls=0、scoreLogCalls=0；usage_history_page_test 显示完成设备登录提示且不发请求；记录页既有 'account without app token explains instead of empty bills' 通过。","result":"passed"},{"id":"A6","reason":"home_page_ui_test 'tapping the score area opens records and refreshes balances'：点击 homeScoreEntryKey 后进入 recordsPage，返回后 balanceCalls 增加。","result":"passed"},{"id":"A7","reason":"score_records_page_test 折叠用例：每个账号有折叠按钮且默认展开；折叠后概览、页签与账单行隐藏；恢复后仍停留接水消费页签、账单保持展开，overviewCalls 与 billCalls 均未增加。","result":"passed"},{"id":"A8","reason":"同一测试中折叠账号 a 后，账号 b 的页签与概览仍可见，overviewCalls 未变化。","result":"passed"},{"id":"A9","reason":"钱包页返回测试断言余额刷新；设置菜单记录页与积分入口共用 refreshBalances/refreshUsageSummary；既有今日用水卡进入用水历史的测试继续通过。","result":"passed"},{"id":"A10","reason":"既有 'hides the section when logged out' 与 'usage history card is hidden when logged out' 测试通过；未登录分支不发余额或用水请求。","result":"passed"},{"id":"A11","reason":"既有 'a failed balance refresh keeps the previously shown values' 与 'shows placeholders while balances are unknown' 测试通过，保持旧值且首次失败显示 --。","result":"passed"},{"id":"A12","reason":"fvm flutter test --no-pub 全套 553 项通过，包含记录页分页/账单展开、钱包充值兑换、多钱包选择等既有用例。","result":"passed"},{"id":"A13","reason":"fvm flutter analyze 输出 No issues found! (ran in 1.9s)。","result":"passed"},{"id":"A14","reason":"fvm flutter test --no-pub 输出 All tests passed!，共 553 项。","result":"passed"}],"attempt":1,"iteration":1,"requestReview":{"reason":"实现覆盖原始请求的四点：钱包余额不更新（返回首页刷新、钱包通道统一）、旧接口（首页余额/用水改用账号显式 Token）、首页积分点击进入记录页、记录页账号卡片可折叠。用户后续确认的默认展开、每个账号可折叠、钱包页默认钱包、用量/账单通道一并修复，以及仅设备 Token 用户的灵活回退，均有对应实现与验收证据；未缩减范围。","result":"aligned"},"risks":["未在真机执行真实钱包兑换并返回首页的端到端验证；自动化覆盖了返回钱包页后的余额刷新、钱包首项解析与请求头选择，服务端余额变化用测试序列模拟。","未使用真实账号验证服务端多钱包响应；首页钱包解析与钱包页共用 parseWallets 首项规则，并用测试 fixture 覆盖。"],"summary":"14 项验收全部通过。首页余额按账号 Token 选择通道并在钱包页/记录页返回后刷新；积分入口可进入记录页；记录页账号卡片默认展开且可独立折叠；首页今日用水与用水历史完成 appToken/主 Token 灵活适配，仅主 Token 时显示设备登录提示且不发错误请求。","verdict":"pass"}},"verifierExecutionRef":"claude-drink798-wallet-balance-records"}}}},{"candidateId":"wallet-balance-records:3","checks":[{"acceptanceIds":["A13"],"name":"fvm flutter analyze","note":"No issues found! (ran in 1.9s)","result":"passed"},{"acceptanceIds":["A1","A2","A3","A4","A5","A6","A7","A8","A9","A10","A11","A12","A14"],"name":"fvm flutter test --no-pub","note":"553 项测试全部通过（All tests passed）","result":"passed"},{"acceptanceIds":["A2","A3","A4","A5"],"name":"service token channel tests","note":"drink_api_service_bill_balance_test：显式 Token 时钱包用 appToken+1,1、积分用主 Token+1,5；仅设备 Token 积分回退 appToken；仅主 Token 不发钱包请求；账单/积分流水显式 Token 请求头。","result":"passed"},{"acceptanceIds":["A1","A2","A3","A4","A5","A6","A9"],"name":"home token and navigation tests","note":"home_page_ui_test token-aware balances and usage：双 Token/仅设备 Token/仅主 Token 通道选择、首页积分入口进入记录页、记录页与钱包页返回后刷新余额；钱包返回测试断言 ¥9.90 更新为 ¥0.10。","result":"passed"},{"acceptanceIds":["A7","A8"],"name":"records account collapse tests","note":"score_records_page_test：账号卡片默认展开，每个账号可独立折叠与恢复；恢复后仍停留在接水消费页签且账单保持展开，折叠期间不重新请求概览或账单。","result":"passed"},{"acceptanceIds":["A4","A5","A12"],"name":"usage history token tests","note":"usage_history_controller_test / usage_history_page_test：双 Token 与仅设备 Token 的账单/积分流水通道；仅主 Token 不发请求并显示完成设备登录提示。","result":"passed"}],"response":{"kind":"final-result","result":{"acceptance":[{"id":"A1","reason":"home_page_ui_test 'returning from the wallet page refreshes balances'：初始 ¥9.90，模拟服务端兑换后的余额变化，返回首页后断言余额条显示 ¥0.10；首页在钱包页返回时调用 refreshBalances。","result":"passed"},{"id":"A2","reason":"drink_api_service_bill_balance_test 显式 Token 用例：钱包请求 Authorization=appToken、ApplicationType=1,1、VersionCode=3.1.9；积分请求 Authorization=主 Token、ApplicationType=1,5。","result":"passed"},{"id":"A3","reason":"显式 Token 钱包响应包含 aw 与 eps 多项，结果取 aw 的 12.5；首页与钱包页共用 parseWallets 的 aw 优先首项规则。","result":"passed"},{"id":"A4","reason":"home_page_ui_test 'device-only account falls back to app token for score'：余额、账单、积分流水均使用 appToken，积分流水标记 appToken=true；usage_history_controller_test 仅设备 Token 用例通过。","result":"passed"},{"id":"A5","reason":"home_page_ui_test 'main-only account shows wallet placeholder and sends no bills'：钱包显示 --，usageBillPageCalls=0、scoreLogCalls=0；usage_history_page_test 显示完成设备登录提示且不发请求；记录页既有 'account without app token explains instead of empty bills' 通过。","result":"passed"},{"id":"A6","reason":"home_page_ui_test 'tapping the score area opens records and refreshes balances'：点击 homeScoreEntryKey 后进入 recordsPage，返回后 balanceCalls 增加。","result":"passed"},{"id":"A7","reason":"score_records_page_test 折叠用例：每个账号有折叠按钮且默认展开；折叠后概览、页签与账单行隐藏；恢复后仍停留接水消费页签、账单保持展开，overviewCalls 与 billCalls 均未增加。","result":"passed"},{"id":"A8","reason":"同一测试中折叠账号 a 后，账号 b 的页签与概览仍可见，overviewCalls 未变化。","result":"passed"},{"id":"A9","reason":"钱包页返回测试断言余额刷新；设置菜单记录页与积分入口共用 refreshBalances/refreshUsageSummary；既有今日用水卡进入用水历史的测试继续通过。","result":"passed"},{"id":"A10","reason":"既有 'hides the section when logged out' 与 'usage history card is hidden when logged out' 测试通过；未登录分支不发余额或用水请求。","result":"passed"},{"id":"A11","reason":"既有 'a failed balance refresh keeps the previously shown values' 与 'shows placeholders while balances are unknown' 测试通过，保持旧值且首次失败显示 --。","result":"passed"},{"id":"A12","reason":"fvm flutter test --no-pub 全套 553 项通过，包含记录页分页/账单展开、钱包充值兑换、多钱包选择等既有用例。","result":"passed"},{"id":"A13","reason":"fvm flutter analyze 输出 No issues found! (ran in 1.9s)。","result":"passed"},{"id":"A14","reason":"fvm flutter test --no-pub 输出 All tests passed!，共 553 项。","result":"passed"}],"attempt":1,"iteration":1,"requestReview":{"reason":"实现覆盖原始请求的四点：钱包余额不更新（返回首页刷新、钱包通道统一）、旧接口（首页余额/用水改用账号显式 Token）、首页积分点击进入记录页、记录页账号卡片可折叠。用户后续确认的默认展开、每个账号可折叠、钱包页默认钱包、用量/账单通道一并修复，以及仅设备 Token 用户的灵活回退，均有对应实现与验收证据；未缩减范围。","result":"aligned"},"risks":["未在真机执行真实钱包兑换并返回首页的端到端验证；自动化覆盖了返回钱包页后的余额刷新、钱包首项解析与请求头选择，服务端余额变化用测试序列模拟。","未使用真实账号验证服务端多钱包响应；首页钱包解析与钱包页共用 parseWallets 首项规则，并用测试 fixture 覆盖。"],"summary":"14 项验收全部通过。首页余额按账号 Token 选择通道并在钱包页/记录页返回后刷新；积分入口可进入记录页；记录页账号卡片默认展开且可独立折叠；首页今日用水与用水历史完成 appToken/主 Token 灵活适配，仅主 Token 时显示设备登录提示且不发错误请求。","verdict":"pass"}},"verifierExecutionRef":"claude-drink798-wallet-balance-records"},{"archiveDirRef":"docs/comet/archive/2026-12-13-wallet-balance-records","blockers":[],"candidateId":"wallet-balance-records:3","capabilityPeers":[],"ready":true,"reportRef":"docs/comet/changes/wallet-balance-records/verification.md","reportStateVersion":6,"requiresReverification":false,"specPreview":[],"stateVersion":7},{"archiveRef":"2026-12-13-wallet-balance-records","specCount":0,"stateVersion":7,"transactionId":"e4ce7613-e676-4d4b-8b8f-7cb0a328114b"},{"sequence":2,"value":{"choice":"approved","proposal":{"input":{"artifactRootRef":"docs","name":"wallet-balance-records","task":"我们的这个钱包余额好像不会更新，我在钱包与充值里面 兑换了积分，这里可以看到你的账号有个 1 毛钱，但是在主页的钱包余额看不到，是不是主页的钱包余额没有更新？用的老接口？我觉得主页的积分点击，也可以直接进入积分与消费记录。\n\n计费消费记录默认展开，第一个账号右边有一个倒三角形，点击就会收纳该账号，再次点击又出现。"},"outputs":{"shape.prepare":{"acceptance":[{"id":"A1","source":"brief.md","text":"双 Token 账号在钱包页把 100 积分兑换为 0.10 元后返回首页，首页钱包余额显示与钱包页默认钱包一致的 0.10 元，无需重启或重新登录。"},{"id":"A2","source":"brief.md","text":"首页余额请求中，钱包 /acc/wallet/owner 使用 appToken、ApplicationType 1,1、VersionCode 3.1.9；积分 /acc/score/acc-score 使用主 Token、ApplicationType 1,5；不再使用活动 Token 且不带 ApplicationType 的旧通道。"},{"id":"A3","source":"brief.md","text":"钱包响应包含多个 aw/eps 条目时，首页显示 parseWallets 第一项（aw 优先）的余额，与钱包页默认选中项一致；不再因缺少 eid 匹配显示 --。"},{"id":"A4","source":"brief.md","text":"仅设备 Token 的账号，首页钱包、积分、今日用水均正常显示；积分与积分流水使用 appToken 加 ApplicationType 1,1；记录页积分、账单与用水历史页均正常。"},{"id":"A5","source":"brief.md","text":"仅主 Token 的账号，首页钱包显示 -- 且不发送钱包请求；今日用水显示占位且不发送账单请求；积分正常显示并可查看积分明细；用水历史页显示完成设备登录后可查看用水记录；记录页账单页签显示完成设备登录后可查看接水记录，积分部分正常。"},{"id":"A6","source":"brief.md","text":"点击首页积分区域（数值与现金等价文本所在区域）进入积分与消费记录页；从该页返回后首页余额与今日用水刷新。"},{"id":"A7","source":"brief.md","text":"记录页每个账号卡片右侧有折叠按钮且默认展开；点击后该账号的积分概览、页签与列表隐藏，按钮切换为展开态；再次点击恢复，期间不重新发起请求，已加载分页与每笔账单展开状态保持。"},{"id":"A8","source":"brief.md","text":"多账号时折叠一个账号不影响其他账号的展开状态与数据。"},{"id":"A9","source":"brief.md","text":"从首页设置菜单进入钱包页或积分与消费记录页再返回，首页余额同步最新值；原有今日用水卡进入用水历史的入口保持可用。"},{"id":"A10","source":"brief.md","text":"未登录时首页余额区与今日用水隐藏且不发请求。"},{"id":"A11","source":"brief.md","text":"余额请求失败时保留上一次成功值；首次失败以 -- 占位，不弹错误。"},{"id":"A12","source":"brief.md","text":"既有记录页积分与账单分页、账单行展开、钱包充值兑换、多钱包选择不回归。"},{"id":"A13","source":"brief.md","text":"fvm flutter analyze 无 issue。"},{"id":"A14","source":"brief.md","text":"fvm flutter test --no-pub 全部通过。"}],"children":null,"specChanges":[]}}}}},{"sequence":1,"value":{"acceptance":[{"id":"A1","source":"brief.md","text":"双 Token 账号在钱包页把 100 积分兑换为 0.10 元后返回首页，首页钱包余额显示与钱包页默认钱包一致的 0.10 元，无需重启或重新登录。"},{"id":"A2","source":"brief.md","text":"首页余额请求中，钱包 /acc/wallet/owner 使用 appToken、ApplicationType 1,1、VersionCode 3.1.9；积分 /acc/score/acc-score 使用主 Token、ApplicationType 1,5；不再使用活动 Token 且不带 ApplicationType 的旧通道。"},{"id":"A3","source":"brief.md","text":"钱包响应包含多个 aw/eps 条目时，首页显示 parseWallets 第一项（aw 优先）的余额，与钱包页默认选中项一致；不再因缺少 eid 匹配显示 --。"},{"id":"A4","source":"brief.md","text":"仅设备 Token 的账号，首页钱包、积分、今日用水均正常显示；积分与积分流水使用 appToken 加 ApplicationType 1,1；记录页积分、账单与用水历史页均正常。"},{"id":"A5","source":"brief.md","text":"仅主 Token 的账号，首页钱包显示 -- 且不发送钱包请求；今日用水显示占位且不发送账单请求；积分正常显示并可查看积分明细；用水历史页显示完成设备登录后可查看用水记录；记录页账单页签显示完成设备登录后可查看接水记录，积分部分正常。"},{"id":"A6","source":"brief.md","text":"点击首页积分区域（数值与现金等价文本所在区域）进入积分与消费记录页；从该页返回后首页余额与今日用水刷新。"},{"id":"A7","source":"brief.md","text":"记录页每个账号卡片右侧有折叠按钮且默认展开；点击后该账号的积分概览、页签与列表隐藏，按钮切换为展开态；再次点击恢复，期间不重新发起请求，已加载分页与每笔账单展开状态保持。"},{"id":"A8","source":"brief.md","text":"多账号时折叠一个账号不影响其他账号的展开状态与数据。"},{"id":"A9","source":"brief.md","text":"从首页设置菜单进入钱包页或积分与消费记录页再返回，首页余额同步最新值；原有今日用水卡进入用水历史的入口保持可用。"},{"id":"A10","source":"brief.md","text":"未登录时首页余额区与今日用水隐藏且不发请求。"},{"id":"A11","source":"brief.md","text":"余额请求失败时保留上一次成功值；首次失败以 -- 占位，不弹错误。"},{"id":"A12","source":"brief.md","text":"既有记录页积分与账单分页、账单行展开、钱包充值兑换、多钱包选择不回归。"},{"id":"A13","source":"brief.md","text":"fvm flutter analyze 无 issue。"},{"id":"A14","source":"brief.md","text":"fvm flutter test --no-pub 全部通过。"}],"children":null,"specChanges":[]}},{"sequence":3,"value":{"addressedAcceptanceIds":["A1","A2","A3","A4","A5","A6","A7","A8","A9","A10","A11","A12","A13","A14"],"checks":[{"acceptanceIds":["A13"],"name":"fvm flutter analyze","note":"No issues found! (ran in 2.6s)","result":"passed"},{"acceptanceIds":["A1","A2","A3","A4","A5","A6","A7","A8","A9","A10","A11","A12","A14"],"name":"fvm flutter test --no-pub","note":"553 项测试全部通过（All tests passed）","result":"passed"},{"acceptanceIds":["A2","A3","A4","A5"],"name":"service token channel tests","note":"drink_api_service_bill_balance_test：显式 Token 时钱包用 appToken+1,1、积分用主 Token+1,5；仅设备 Token 积分回退 appToken；仅主 Token 不发钱包请求；账单/积分流水显式 Token 请求头。","result":"passed"},{"acceptanceIds":["A2","A3","A4","A5","A6","A9"],"name":"home token and navigation tests","note":"home_page_ui_test token-aware balances and usage：双 Token/仅设备 Token/仅主 Token 通道选择、首页积分入口进入记录页、记录页与钱包页返回后刷新余额。","result":"passed"},{"acceptanceIds":["A7","A8"],"name":"records account collapse tests","note":"score_records_page_test：账号卡片默认展开，每个账号可独立折叠与恢复，折叠期间不重新请求概览。","result":"passed"},{"acceptanceIds":["A4","A5","A12"],"name":"usage history token tests","note":"usage_history_controller_test / usage_history_page_test：双 Token 与仅设备 Token 的账单/积分流水通道；仅主 Token 不发请求并显示完成设备登录提示。","result":"passed"}],"knownLimits":["未在真机执行真实钱包兑换并返回首页的端到端验证；自动化覆盖了返回钱包页后的余额刷新调用、钱包首项解析与请求头选择。","未使用真实账号验证服务端多钱包响应；首页钱包解析与钱包页共用 parseWallets 首项规则，并用测试 fixture 覆盖。"],"requireIndependentReview":false,"summary":"首页余额按账号可用 Token 选择通道并在钱包页/记录页返回后刷新；首页积分区域可进入记录页；记录页账号卡片默认展开且可独立折叠；首页今日用水与用水历史按 appToken/主 Token 灵活适配，仅主 Token 时显示设备登录提示且不发错误请求。"}},{"sequence":5,"value":{"choice":"approved","proposal":{"activation":{"report":{"attempt":1,"candidateId":"wallet-balance-records:3","iteration":1,"reportRef":"docs/comet/changes/wallet-balance-records/verification.md","stateVersion":6}},"input":{"artifactRootRef":"docs","name":"wallet-balance-records","task":"我们的这个钱包余额好像不会更新，我在钱包与充值里面 兑换了积分，这里可以看到你的账号有个 1 毛钱，但是在主页的钱包余额看不到，是不是主页的钱包余额没有更新？用的老接口？我觉得主页的积分点击，也可以直接进入积分与消费记录。\n\n计费消费记录默认展开，第一个账号右边有一个倒三角形，点击就会收纳该账号，再次点击又出现。"},"outputs":{"verify.verifier":{"candidateId":"wallet-balance-records:3","checks":[{"acceptanceIds":["A13"],"name":"fvm flutter analyze","note":"No issues found! (ran in 1.9s)","result":"passed"},{"acceptanceIds":["A1","A2","A3","A4","A5","A6","A7","A8","A9","A10","A11","A12","A14"],"name":"fvm flutter test --no-pub","note":"553 项测试全部通过（All tests passed）","result":"passed"},{"acceptanceIds":["A2","A3","A4","A5"],"name":"service token channel tests","note":"drink_api_service_bill_balance_test：显式 Token 时钱包用 appToken+1,1、积分用主 Token+1,5；仅设备 Token 积分回退 appToken；仅主 Token 不发钱包请求；账单/积分流水显式 Token 请求头。","result":"passed"},{"acceptanceIds":["A1","A2","A3","A4","A5","A6","A9"],"name":"home token and navigation tests","note":"home_page_ui_test token-aware balances and usage：双 Token/仅设备 Token/仅主 Token 通道选择、首页积分入口进入记录页、记录页与钱包页返回后刷新余额；钱包返回测试断言 ¥9.90 更新为 ¥0.10。","result":"passed"},{"acceptanceIds":["A7","A8"],"name":"records account collapse tests","note":"score_records_page_test：账号卡片默认展开，每个账号可独立折叠与恢复；恢复后仍停留在接水消费页签且账单保持展开，折叠期间不重新请求概览或账单。","result":"passed"},{"acceptanceIds":["A4","A5","A12"],"name":"usage history token tests","note":"usage_history_controller_test / usage_history_page_test：双 Token 与仅设备 Token 的账单/积分流水通道；仅主 Token 不发请求并显示完成设备登录提示。","result":"passed"}],"response":{"kind":"final-result","result":{"acceptance":[{"id":"A1","reason":"home_page_ui_test 'returning from the wallet page refreshes balances'：初始 ¥9.90，模拟服务端兑换后的余额变化，返回首页后断言余额条显示 ¥0.10；首页在钱包页返回时调用 refreshBalances。","result":"passed"},{"id":"A2","reason":"drink_api_service_bill_balance_test 显式 Token 用例：钱包请求 Authorization=appToken、ApplicationType=1,1、VersionCode=3.1.9；积分请求 Authorization=主 Token、ApplicationType=1,5。","result":"passed"},{"id":"A3","reason":"显式 Token 钱包响应包含 aw 与 eps 多项，结果取 aw 的 12.5；首页与钱包页共用 parseWallets 的 aw 优先首项规则。","result":"passed"},{"id":"A4","reason":"home_page_ui_test 'device-only account falls back to app token for score'：余额、账单、积分流水均使用 appToken，积分流水标记 appToken=true；usage_history_controller_test 仅设备 Token 用例通过。","result":"passed"},{"id":"A5","reason":"home_page_ui_test 'main-only account shows wallet placeholder and sends no bills'：钱包显示 --，usageBillPageCalls=0、scoreLogCalls=0；usage_history_page_test 显示完成设备登录提示且不发请求；记录页既有 'account without app token explains instead of empty bills' 通过。","result":"passed"},{"id":"A6","reason":"home_page_ui_test 'tapping the score area opens records and refreshes balances'：点击 homeScoreEntryKey 后进入 recordsPage，返回后 balanceCalls 增加。","result":"passed"},{"id":"A7","reason":"score_records_page_test 折叠用例：每个账号有折叠按钮且默认展开；折叠后概览、页签与账单行隐藏；恢复后仍停留接水消费页签、账单保持展开，overviewCalls 与 billCalls 均未增加。","result":"passed"},{"id":"A8","reason":"同一测试中折叠账号 a 后，账号 b 的页签与概览仍可见，overviewCalls 未变化。","result":"passed"},{"id":"A9","reason":"钱包页返回测试断言余额刷新；设置菜单记录页与积分入口共用 refreshBalances/refreshUsageSummary；既有今日用水卡进入用水历史的测试继续通过。","result":"passed"},{"id":"A10","reason":"既有 'hides the section when logged out' 与 'usage history card is hidden when logged out' 测试通过；未登录分支不发余额或用水请求。","result":"passed"},{"id":"A11","reason":"既有 'a failed balance refresh keeps the previously shown values' 与 'shows placeholders while balances are unknown' 测试通过，保持旧值且首次失败显示 --。","result":"passed"},{"id":"A12","reason":"fvm flutter test --no-pub 全套 553 项通过，包含记录页分页/账单展开、钱包充值兑换、多钱包选择等既有用例。","result":"passed"},{"id":"A13","reason":"fvm flutter analyze 输出 No issues found! (ran in 1.9s)。","result":"passed"},{"id":"A14","reason":"fvm flutter test --no-pub 输出 All tests passed!，共 553 项。","result":"passed"}],"attempt":1,"iteration":1,"requestReview":{"reason":"实现覆盖原始请求的四点：钱包余额不更新（返回首页刷新、钱包通道统一）、旧接口（首页余额/用水改用账号显式 Token）、首页积分点击进入记录页、记录页账号卡片可折叠。用户后续确认的默认展开、每个账号可折叠、钱包页默认钱包、用量/账单通道一并修复，以及仅设备 Token 用户的灵活回退，均有对应实现与验收证据；未缩减范围。","result":"aligned"},"risks":["未在真机执行真实钱包兑换并返回首页的端到端验证；自动化覆盖了返回钱包页后的余额刷新、钱包首项解析与请求头选择，服务端余额变化用测试序列模拟。","未使用真实账号验证服务端多钱包响应；首页钱包解析与钱包页共用 parseWallets 首项规则，并用测试 fixture 覆盖。"],"summary":"14 项验收全部通过。首页余额按账号 Token 选择通道并在钱包页/记录页返回后刷新；积分入口可进入记录页；记录页账号卡片默认展开且可独立折叠；首页今日用水与用水历史完成 appToken/主 Token 灵活适配，仅主 Token 时显示设备登录提示且不发错误请求。","verdict":"pass"}},"verifierExecutionRef":"claude-drink798-wallet-balance-records"}}}}},{"sequence":4,"value":{"candidateId":"wallet-balance-records:3","checks":[{"acceptanceIds":["A13"],"name":"fvm flutter analyze","note":"No issues found! (ran in 1.9s)","result":"passed"},{"acceptanceIds":["A1","A2","A3","A4","A5","A6","A7","A8","A9","A10","A11","A12","A14"],"name":"fvm flutter test --no-pub","note":"553 项测试全部通过（All tests passed）","result":"passed"},{"acceptanceIds":["A2","A3","A4","A5"],"name":"service token channel tests","note":"drink_api_service_bill_balance_test：显式 Token 时钱包用 appToken+1,1、积分用主 Token+1,5；仅设备 Token 积分回退 appToken；仅主 Token 不发钱包请求；账单/积分流水显式 Token 请求头。","result":"passed"},{"acceptanceIds":["A1","A2","A3","A4","A5","A6","A9"],"name":"home token and navigation tests","note":"home_page_ui_test token-aware balances and usage：双 Token/仅设备 Token/仅主 Token 通道选择、首页积分入口进入记录页、记录页与钱包页返回后刷新余额；钱包返回测试断言 ¥9.90 更新为 ¥0.10。","result":"passed"},{"acceptanceIds":["A7","A8"],"name":"records account collapse tests","note":"score_records_page_test：账号卡片默认展开，每个账号可独立折叠与恢复；恢复后仍停留在接水消费页签且账单保持展开，折叠期间不重新请求概览或账单。","result":"passed"},{"acceptanceIds":["A4","A5","A12"],"name":"usage history token tests","note":"usage_history_controller_test / usage_history_page_test：双 Token 与仅设备 Token 的账单/积分流水通道；仅主 Token 不发请求并显示完成设备登录提示。","result":"passed"}],"response":{"kind":"final-result","result":{"acceptance":[{"id":"A1","reason":"home_page_ui_test 'returning from the wallet page refreshes balances'：初始 ¥9.90，模拟服务端兑换后的余额变化，返回首页后断言余额条显示 ¥0.10；首页在钱包页返回时调用 refreshBalances。","result":"passed"},{"id":"A2","reason":"drink_api_service_bill_balance_test 显式 Token 用例：钱包请求 Authorization=appToken、ApplicationType=1,1、VersionCode=3.1.9；积分请求 Authorization=主 Token、ApplicationType=1,5。","result":"passed"},{"id":"A3","reason":"显式 Token 钱包响应包含 aw 与 eps 多项，结果取 aw 的 12.5；首页与钱包页共用 parseWallets 的 aw 优先首项规则。","result":"passed"},{"id":"A4","reason":"home_page_ui_test 'device-only account falls back to app token for score'：余额、账单、积分流水均使用 appToken，积分流水标记 appToken=true；usage_history_controller_test 仅设备 Token 用例通过。","result":"passed"},{"id":"A5","reason":"home_page_ui_test 'main-only account shows wallet placeholder and sends no bills'：钱包显示 --，usageBillPageCalls=0、scoreLogCalls=0；usage_history_page_test 显示完成设备登录提示且不发请求；记录页既有 'account without app token explains instead of empty bills' 通过。","result":"passed"},{"id":"A6","reason":"home_page_ui_test 'tapping the score area opens records and refreshes balances'：点击 homeScoreEntryKey 后进入 recordsPage，返回后 balanceCalls 增加。","result":"passed"},{"id":"A7","reason":"score_records_page_test 折叠用例：每个账号有折叠按钮且默认展开；折叠后概览、页签与账单行隐藏；恢复后仍停留接水消费页签、账单保持展开，overviewCalls 与 billCalls 均未增加。","result":"passed"},{"id":"A8","reason":"同一测试中折叠账号 a 后，账号 b 的页签与概览仍可见，overviewCalls 未变化。","result":"passed"},{"id":"A9","reason":"钱包页返回测试断言余额刷新；设置菜单记录页与积分入口共用 refreshBalances/refreshUsageSummary；既有今日用水卡进入用水历史的测试继续通过。","result":"passed"},{"id":"A10","reason":"既有 'hides the section when logged out' 与 'usage history card is hidden when logged out' 测试通过；未登录分支不发余额或用水请求。","result":"passed"},{"id":"A11","reason":"既有 'a failed balance refresh keeps the previously shown values' 与 'shows placeholders while balances are unknown' 测试通过，保持旧值且首次失败显示 --。","result":"passed"},{"id":"A12","reason":"fvm flutter test --no-pub 全套 553 项通过，包含记录页分页/账单展开、钱包充值兑换、多钱包选择等既有用例。","result":"passed"},{"id":"A13","reason":"fvm flutter analyze 输出 No issues found! (ran in 1.9s)。","result":"passed"},{"id":"A14","reason":"fvm flutter test --no-pub 输出 All tests passed!，共 553 项。","result":"passed"}],"attempt":1,"iteration":1,"requestReview":{"reason":"实现覆盖原始请求的四点：钱包余额不更新（返回首页刷新、钱包通道统一）、旧接口（首页余额/用水改用账号显式 Token）、首页积分点击进入记录页、记录页账号卡片可折叠。用户后续确认的默认展开、每个账号可折叠、钱包页默认钱包、用量/账单通道一并修复，以及仅设备 Token 用户的灵活回退，均有对应实现与验收证据；未缩减范围。","result":"aligned"},"risks":["未在真机执行真实钱包兑换并返回首页的端到端验证；自动化覆盖了返回钱包页后的余额刷新、钱包首项解析与请求头选择，服务端余额变化用测试序列模拟。","未使用真实账号验证服务端多钱包响应；首页钱包解析与钱包页共用 parseWallets 首项规则，并用测试 fixture 覆盖。"],"summary":"14 项验收全部通过。首页余额按账号 Token 选择通道并在钱包页/记录页返回后刷新；积分入口可进入记录页；记录页账号卡片默认展开且可独立折叠；首页今日用水与用水历史完成 appToken/主 Token 灵活适配，仅主 Token 时显示设备登录提示且不发错误请求。","verdict":"pass"}},"verifierExecutionRef":"claude-drink798-wallet-balance-records"}},{"sequence":6,"value":{"archiveDirRef":"docs/comet/archive/2026-12-13-wallet-balance-records","blockers":[],"candidateId":"wallet-balance-records:3","capabilityPeers":[],"ready":true,"reportRef":"docs/comet/changes/wallet-balance-records/verification.md","reportStateVersion":6,"requiresReverification":false,"specPreview":[],"stateVersion":7}},{"sequence":7,"value":{"archiveRef":"2026-12-13-wallet-balance-records","specCount":0,"stateVersion":7,"transactionId":"e4ce7613-e676-4d4b-8b8f-7cb0a328114b"}},{"sequence":8,"value":{"archiveRef":"2026-12-13-wallet-balance-records","change":"wallet-balance-records","runId":"wallet-balance-records","specs":[],"stateVersion":8,"transactionId":"e4ce7613-e676-4d4b-8b8f-7cb0a328114b"}}],"nodes":[{"key":"shape.prepare","value":1,"left":null,"right":null,"height":1},{"key":"shape.confirm","value":0,"left":null,"right":0,"height":2},{"key":"build.builder","value":2,"left":null,"right":null,"height":1},{"key":"shape.confirm","value":0,"left":2,"right":0,"height":2},{"key":"shape.prepare","value":1,"left":null,"right":null,"height":1},{"key":"verify.verifier","value":4,"left":null,"right":null,"height":1},{"key":"verify.confirm","value":3,"left":4,"right":5,"height":2},{"key":"shape.confirm","value":0,"left":2,"right":6,"height":3},{"key":"archive.prepare","value":5,"left":null,"right":null,"height":1},{"key":"build.builder","value":2,"left":8,"right":null,"height":2},{"key":"shape.confirm","value":0,"left":9,"right":6,"height":3},{"key":"archive.execute","value":6,"left":null,"right":null,"height":1},{"key":"build.builder","value":2,"left":null,"right":null,"height":1},{"key":"archive.prepare","value":5,"left":11,"right":12,"height":2},{"key":"shape.confirm","value":0,"left":13,"right":6,"height":3},{"key":"shape.prepare","value":8,"left":null,"right":null,"height":1},{"key":"shape.confirm","value":7,"left":null,"right":15,"height":2},{"key":"build.builder","value":9,"left":null,"right":null,"height":1},{"key":"shape.confirm","value":7,"left":17,"right":15,"height":2},{"key":"shape.prepare","value":8,"left":null,"right":null,"height":1},{"key":"verify.verifier","value":11,"left":null,"right":null,"height":1},{"key":"verify.confirm","value":10,"left":19,"right":20,"height":2},{"key":"shape.confirm","value":7,"left":17,"right":21,"height":3},{"key":"archive.prepare","value":12,"left":null,"right":null,"height":1},{"key":"build.builder","value":9,"left":23,"right":null,"height":2},{"key":"shape.confirm","value":7,"left":24,"right":21,"height":3},{"key":"archive.execute","value":13,"left":null,"right":null,"height":1},{"key":"build.builder","value":9,"left":null,"right":null,"height":1},{"key":"archive.prepare","value":12,"left":26,"right":27,"height":2},{"key":"shape.confirm","value":7,"left":28,"right":21,"height":3},{"key":"archive.finalize","value":14,"left":null,"right":null,"height":1},{"key":"archive.execute","value":13,"left":null,"right":30,"height":2},{"key":"archive.prepare","value":12,"left":31,"right":27,"height":3},{"key":"shape.confirm","value":7,"left":32,"right":21,"height":4},{"key":"shape.prepare","value":8,"left":null,"right":null,"height":1},{"key":"build.builder","value":9,"left":null,"right":null,"height":1},{"key":"verify.verifier","value":11,"left":null,"right":null,"height":1},{"key":"shape.prepare","value":8,"left":null,"right":36,"height":2},{"key":"shape.confirm","value":7,"left":35,"right":37,"height":3}],"maps":[null,1,3,7,10,14,16,18,22,25,29,33,34,38],"bindings":[{"path":["actions","0","input","outputs"],"map":0},{"path":["actions","1","input","outputs"],"map":1},{"path":["actions","2","input","outputs"],"map":2},{"path":["actions","3","input","outputs"],"map":3},{"path":["actions","4","input","outputs"],"map":4},{"path":["actions","5","input","outputs"],"map":5},{"path":["actionContexts","wallet-balance-records:1","results"],"map":0},{"path":["actionContexts","wallet-balance-records:3","results"],"map":6},{"path":["actionContexts","wallet-balance-records:4","results"],"map":7},{"path":["actionContexts","wallet-balance-records:6","results"],"map":8},{"path":["actionContexts","wallet-balance-records:7","results"],"map":9},{"path":["actionContexts","wallet-balance-records:8","results"],"map":10},{"path":["outputs"],"map":11},{"path":["waits","0","results"],"map":12},{"path":["waits","1","results"],"map":13}]},"storageHash":"c35ef8011ef471d69b1b108aa48882b554b2aabfb595bc3f2ac50adfee2b8225"}

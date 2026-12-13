@@ -9,6 +9,7 @@ import 'drink_api_signer.dart';
 import '../models/account.dart';
 import '../models/account_balance.dart';
 import '../models/device_status.dart';
+import '../models/wallet.dart';
 
 /// 饮水操作的结果。
 ///
@@ -975,15 +976,83 @@ class DrinkApiService {
   /// 两个接口并行请求，形状对照 life-798 已核验实现（无签名、仅
   /// Authorization）。未登录不发请求；某侧失败该侧为 null，全部失败
   /// 返回 null。解析失败不抛错。
-  Future<AccountBalance?> accountBalance() async {
+  ///
+  /// 传入 [mainToken] / [appToken] 时按账号实际 Token 选择通道：
+  /// 钱包只用 `appToken`，积分主 Token 优先、缺失时回退 `appToken`。
+  /// 不传时保留活动 Token 的旧行为，供无账号服务的兼容路径使用。
+  Future<AccountBalance?> accountBalance({
+    String? mainToken,
+    String? appToken,
+  }) async {
     if (!await isLoggedIn()) return null;
-    final walletFuture = _fetchWalletYuan();
-    final scoreFuture = _fetchScore();
+    final explicit = mainToken != null || appToken != null;
+    final walletFuture =
+        explicit ? _explicitWalletFuture(appToken) : _fetchWalletYuan();
+    final scoreFuture =
+        explicit
+            ? _explicitScoreFuture(mainToken: mainToken, appToken: appToken)
+            : _fetchScore();
     final walletYuan = await walletFuture;
     final score = await scoreFuture;
     final balance = AccountBalance(walletYuan: walletYuan, score: score);
     if (balance.walletYuan == null && balance.score == null) return null;
     return balance;
+  }
+
+  Future<double?> _explicitWalletFuture(String? appToken) {
+    if (appToken == null || appToken.isEmpty) {
+      return Future<double?>.value(null);
+    }
+    return _fetchWalletYuanForToken(appToken);
+  }
+
+  Future<int?> _explicitScoreFuture({
+    required String? mainToken,
+    required String? appToken,
+  }) {
+    if (mainToken != null && mainToken.isNotEmpty) {
+      return _fetchScoreForToken(mainToken, appToken: false);
+    }
+    if (appToken != null && appToken.isNotEmpty) {
+      return _fetchScoreForToken(appToken, appToken: true);
+    }
+    return Future<int?>.value(null);
+  }
+
+  /// 钱包余额（指定应用 Token）：按钱包页默认选中项取第一项。
+  ///
+  /// 服务端形状为 `data.aw`（主钱包）与 `data.eps[]`（分端点钱包）；
+  /// 顺序与 [parseWallets] 一致，因此与钱包页默认钱包相同。
+  Future<double?> _fetchWalletYuanForToken(String appToken) async {
+    try {
+      final Response response = await _dio.get(
+        "$_baseUrl/acc/wallet/owner",
+        options: _tokenOptions(appToken, appToken: true),
+      );
+      final body = response.data;
+      if (body is! Map) return null;
+      final wallets = parseWallets(_stringKeyMap(body));
+      if (wallets == null || wallets.isEmpty) return null;
+      return wallets.first.balance;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// 可用积分（指定 Token）：主 Token 用 `1,5`，应用 Token 用 `1,1`。
+  Future<int?> _fetchScoreForToken(
+    String token, {
+    required bool appToken,
+  }) async {
+    try {
+      Response response = await _dio.get(
+        "$_baseUrl/acc/score/acc-score",
+        options: _tokenOptions(token, appToken: appToken),
+      );
+      return _parseScore(response.data);
+    } catch (_) {
+      return null;
+    }
   }
 
   Future<double?> _fetchWalletYuan() async {
@@ -1006,14 +1075,18 @@ class DrinkApiService {
         "$_baseUrl/acc/score/acc-score",
         options: await _authOptions(),
       );
-      final data = _successData(response.data);
-      if (data == null) return null;
-      final score = data['validScore'];
-      // 服务端可能把整数积分发成 JSON double（4200.0），一并接受。
-      return score is num ? score.toInt() : int.tryParse('$score');
+      return _parseScore(response.data);
     } catch (_) {
       return null;
     }
+  }
+
+  int? _parseScore(dynamic body) {
+    final data = _successData(body);
+    if (data == null) return null;
+    final score = data['validScore'];
+    // 服务端可能把整数积分发成 JSON double（4200.0），一并接受。
+    return score is num ? score.toInt() : int.tryParse('$score');
   }
 
   /// 钱包余额：优先取端点 ID 匹配账户 eid 的唯一条目，否则仅当
@@ -1052,15 +1125,24 @@ class DrinkApiService {
 
   /// 账单列表分页：`/bill/lst-owner?page=n&size=20`。
   ///
+  /// 传入 [token] 时按该 Token 请求；账单接口应传应用 Token 并置
+  /// [appToken] 为 true。不传时保留活动 Token 的旧行为。
+  ///
   /// 服务端已验证的返回形状是 `data` 直接为数组；同时兼容部分环境返回
   /// `data.records/items/list` 包装。只有形状无法识别或请求失败时返回 null，
   /// 空数组表示成功但没有记录。
-  Future<BillListPage?> billListPage({int page = 0}) async {
+  Future<BillListPage?> billListPage({
+    int page = 0,
+    String? token,
+    bool appToken = false,
+  }) async {
     try {
       Response response = await _dio.get(
         "$_baseUrl/bill/lst-owner",
         queryParameters: {"page": page, "size": _billPageSize},
-        options: await _authOptions(),
+        options: token == null
+            ? await _authOptions()
+            : _tokenOptions(token, appToken: appToken),
       );
       final body = response.data;
       if (body is! Map || body['code'] != 0) return null;
@@ -1096,14 +1178,22 @@ class DrinkApiService {
 
   /// 积分消费流水：`/acc/score/score-lst?page=0&size=200&hasCount=1`。
   ///
+  /// 传入 [token] 时按该 Token 请求；主 Token 用 `1,5`，应用 Token 需置
+  /// [appToken] 为 true。不传时保留活动 Token 的旧行为。
+  ///
   /// 返回原始记录，由模型层筛选 `type=107` 并用 `data.sn` 对齐账单。
   /// 失败或形状异常返回 null，调用方据此区分「没有积分记录」与「查询失败」。
-  Future<List<Map<String, dynamic>>?> scoreLogList() async {
+  Future<List<Map<String, dynamic>>?> scoreLogList({
+    String? token,
+    bool appToken = false,
+  }) async {
     try {
       Response response = await _dio.get(
         "$_baseUrl/acc/score/score-lst",
         queryParameters: const {"page": 0, "size": 200, "hasCount": 1},
-        options: await _authOptions(),
+        options: token == null
+            ? await _authOptions()
+            : _tokenOptions(token, appToken: appToken),
       );
       final body = response.data;
       if (body is! Map || body['code'] != 0) return null;

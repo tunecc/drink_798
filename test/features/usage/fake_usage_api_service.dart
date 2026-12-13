@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:drink_water_app/core/models/account.dart';
 import 'package:drink_water_app/core/services/account_service.dart';
 import 'package:drink_water_app/core/services/drink_api_service.dart';
 
@@ -24,6 +25,10 @@ class FakeUsageApiService extends DrinkApiService {
   int billPageCalls = 0;
   int scoreLogCalls = 0;
   int loginCalls = 0;
+  String? lastBillToken;
+  bool? lastBillAppToken;
+  String? lastScoreLogToken;
+  bool? lastScoreLogAppToken;
   final List<int> requestedPages = [];
 
   /// 第一页账单请求挂起，用于账号切换竞态测试。
@@ -39,9 +44,15 @@ class FakeUsageApiService extends DrinkApiService {
   }
 
   @override
-  Future<BillListPage?> billListPage({int page = 0}) async {
+  Future<BillListPage?> billListPage({
+    int page = 0,
+    String? token,
+    bool appToken = false,
+  }) async {
     billPageCalls++;
     requestedPages.add(page);
+    lastBillToken = token;
+    lastBillAppToken = appToken;
     if (page == 0) firstPageStarted?.complete();
     if (firstPageGate != null && page == 0) {
       return firstPageGate!.future;
@@ -58,8 +69,13 @@ class FakeUsageApiService extends DrinkApiService {
   }
 
   @override
-  Future<List<Map<String, dynamic>>?> scoreLogList() async {
+  Future<List<Map<String, dynamic>>?> scoreLogList({
+    String? token,
+    bool appToken = false,
+  }) async {
     scoreLogCalls++;
+    lastScoreLogToken = token;
+    lastScoreLogAppToken = appToken;
     if (scoreLogFailure) return null;
     return scoreLogs;
   }
@@ -67,10 +83,20 @@ class FakeUsageApiService extends DrinkApiService {
 
 /// 可切换账号与会话 epoch 的 AccountService 替身。
 class FakeUsageAccountService extends AccountService {
-  FakeUsageAccountService({this.accountId = 'account-1', this.epoch = 0});
+  FakeUsageAccountService({
+    this.accountId = 'account-1',
+    this.epoch = 0,
+    this.account,
+  });
 
   String? accountId;
   int epoch;
+
+  /// 非 null 时模拟一个带 Token 的当前账号；null 保留旧的兼容通道。
+  final Account? account;
+
+  @override
+  Account? get current => account;
 
   @override
   String? get currentAccountId => accountId;
