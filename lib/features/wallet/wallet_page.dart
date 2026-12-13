@@ -7,6 +7,8 @@ import 'package:ionicons/ionicons.dart';
 import '../../core/models/wallet.dart';
 import '../../core/models/water_usage.dart';
 import '../account/account_page.dart';
+import '../home/home_palette.dart';
+import '../shared/water_ui.dart';
 import 'wallet_controller.dart';
 
 /// 钱包页测试锚点。
@@ -82,95 +84,58 @@ class _WalletPageState extends State<WalletPage> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Scaffold(
+    final p = HomePalette.of(context);
+    return WaterPageScaffold(
       key: walletPageKey,
-      appBar: AppBar(
-        title: const Text('钱包与充值'),
-        actions: [
-          Obx(
-            () => IconButton(
-              tooltip: '刷新',
-              onPressed:
-                  _controller.isLoading.value ||
-                      _controller.busy ||
-                      _controller.queryingOrder.value
-                  ? null
-                  : _controller.load,
-              icon: const Icon(Ionicons.refresh_outline),
-            ),
+      title: '钱包与充值',
+      actions: [
+        Obx(
+          () => IconButton(
+            tooltip: '刷新',
+            onPressed:
+                _controller.isLoading.value ||
+                        _controller.busy ||
+                        _controller.queryingOrder.value
+                    ? null
+                    : _controller.load,
+            icon: const Icon(Ionicons.refresh_outline),
           ),
-        ],
-      ),
+        ),
+      ],
       body: Obx(() {
         if (_controller.missingAppToken.value) {
-          return _buildMissingAppToken(theme);
+          return _buildMissingAppToken(p);
         }
         if (_controller.isLoading.value && _controller.wallets.isEmpty) {
-          return const Center(child: CircularProgressIndicator());
+          return Center(child: CircularProgressIndicator(color: p.brandInk));
         }
         return RefreshIndicator(
+          color: p.brandInk,
+          backgroundColor: p.card,
           onRefresh: _controller.refreshData,
           child: ListView(
             physics: const AlwaysScrollableScrollPhysics(),
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 28),
             children: [
-              if (_controller.account != null)
-                Text(
-                  '当前账号：${_controller.account!.displayName}',
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
-                  ),
-                ),
-              const SizedBox(height: 10),
-              if (_controller.walletError.value != null)
-                _buildError(
-                  theme,
-                  _controller.walletError.value!,
-                  onRetry: _controller.retryBalances,
-                  retryKey: walletRetryKey,
-                ),
-              if (_controller.wallets.isEmpty &&
-                  _controller.walletError.value == null &&
-                  !_controller.isLoading.value)
-                Text(
-                  '暂无可充值钱包',
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
-                  ),
-                ),
-              for (final wallet in _controller.wallets)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 8),
-                  child: _buildWalletCard(theme, wallet),
-                ),
-              if (_controller.selectedWallet != null) ...[
-                const SizedBox(height: 10),
-                _buildProducts(theme),
+              if (_controller.account != null) ...[
+                _buildAccountSummary(p),
                 const SizedBox(height: 12),
-                _buildRechargeButton(),
+              ],
+              _buildWallets(p),
+              if (_controller.selectedWallet != null) ...[
+                const SizedBox(height: 14),
+                _buildRechargeSection(p),
               ],
               if (_controller.pendingOrderId.value != null) ...[
                 const SizedBox(height: 14),
-                _buildPendingOrder(theme),
+                _buildPendingOrder(p),
               ],
               if (_controller.message.value.isNotEmpty) ...[
                 const SizedBox(height: 14),
-                Container(
-                  key: walletMessageKey,
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: theme.colorScheme.surfaceContainerHighest,
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Text(
-                    _controller.message.value,
-                    style: theme.textTheme.bodySmall,
-                  ),
-                ),
+                _buildMessage(p),
               ],
-              const SizedBox(height: 18),
-              _buildExchangeSection(theme),
+              const SizedBox(height: 16),
+              _buildExchangeSection(p),
             ],
           ),
         );
@@ -178,261 +143,345 @@ class _WalletPageState extends State<WalletPage> {
     );
   }
 
-  Widget _buildMissingAppToken(ThemeData theme) {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(32),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(
-              Ionicons.key_outline,
-              size: 44,
-              color: theme.colorScheme.onSurfaceVariant,
-            ),
-            const SizedBox(height: 14),
-            Text('需要用水登录', style: theme.textTheme.titleMedium),
-            const SizedBox(height: 6),
-            Text(
-              '钱包与充值使用设备登录信息。请先在账号管理完成设备登录（应用 Token）。',
-              textAlign: TextAlign.center,
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
-            ),
-            const SizedBox(height: 16),
-            FilledButton.icon(
-              key: walletAccountsKey,
-              onPressed: () async {
-                await Get.to(() => const AccountPage());
-                if (mounted) await _controller.load();
-              },
-              icon: const Icon(Ionicons.people_outline, size: 18),
-              label: const Text('前往账号管理'),
-            ),
-          ],
-        ),
+  Widget _buildMissingAppToken(HomePalette p) {
+    return WaterStatusView(
+      icon: Ionicons.key_outline,
+      title: '需要用水登录',
+      message: '钱包与充值使用设备登录信息。请先在账号管理完成设备登录（应用 Token）。',
+      action: FilledButton.icon(
+        key: walletAccountsKey,
+        style: waterFilledButtonStyle(p),
+        onPressed: () async {
+          await Get.to(() => const AccountPage());
+          if (mounted) await _controller.load();
+        },
+        icon: const Icon(Ionicons.people_outline, size: 18),
+        label: const Text('前往账号管理'),
       ),
     );
   }
 
-  Widget _buildError(
-    ThemeData theme,
-    String message, {
-    required Future<void> Function() onRetry,
-    required Key retryKey,
-  }) {
-    return Container(
-      margin: const EdgeInsets.only(bottom: 10),
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-      decoration: BoxDecoration(
-        color: theme.colorScheme.errorContainer,
-        borderRadius: BorderRadius.circular(12),
-      ),
+  /// 顶部摘要：当前账号 + 选中钱包的可用余额。
+  Widget _buildAccountSummary(HomePalette p) {
+    final account = _controller.account!;
+    final wallet = _controller.selectedWallet;
+    return WaterCard(
+      padding: const EdgeInsets.fromLTRB(14, 13, 14, 13),
       child: Row(
         children: [
+          const WaterIconBadge(icon: Ionicons.person_outline, size: 42),
+          const SizedBox(width: 12),
           Expanded(
-            child: Text(
-              message,
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: theme.colorScheme.onErrorContainer,
-              ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  '当前账号',
+                  style: TextStyle(fontSize: 11.5, color: p.inkSecondary),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  account.displayName,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w700,
+                    color: p.ink,
+                  ),
+                ),
+                if (wallet != null) ...[
+                  const SizedBox(height: 3),
+                  Text(
+                    '可用余额 ${wallet.balanceText} · '
+                    '${_controller.wallets.length} 个钱包',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w600,
+                      color: p.brandInk,
+                    ),
+                  ),
+                ],
+              ],
             ),
-          ),
-          TextButton(
-            key: retryKey,
-            onPressed: onRetry,
-            child: const Text('重试'),
           ),
         ],
       ),
     );
   }
 
-  Widget _buildWalletCard(ThemeData theme, WalletAccount wallet) {
-    final selected = _controller.selectedWalletKey.value == wallet.identity;
-    return Material(
-      key: walletCardKey(wallet.endpointId, wallet.ownerId),
-      color: selected
-          ? theme.colorScheme.primaryContainer.withValues(alpha: 0.55)
-          : (theme.cardTheme.color ?? theme.colorScheme.surface),
-      borderRadius: BorderRadius.circular(14),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(14),
-        onTap: _controller.busy
-            ? null
-            : () => _controller.selectWallet(wallet.identity),
-        child: Container(
-          padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(
-              color: selected
-                  ? theme.colorScheme.primary
-                  : theme.colorScheme.outlineVariant,
-            ),
-          ),
-          child: Row(
-            children: [
-              Icon(
-                selected
-                    ? Ionicons.radio_button_on_outline
-                    : Ionicons.radio_button_off_outline,
-                size: 20,
-                color: selected
-                    ? theme.colorScheme.primary
-                    : theme.colorScheme.onSurfaceVariant,
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Text(
-                  wallet.name,
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    fontWeight: FontWeight.w600,
-                  ),
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
-              const SizedBox(width: 8),
-              Text(
-                wallet.balanceText,
-                style: theme.textTheme.titleSmall?.copyWith(
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildProducts(ThemeData theme) {
-    final error = _controller.productsError.value;
+  Widget _buildWallets(HomePalette p) {
+    final error = _controller.walletError.value;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          '充值产品',
-          style: theme.textTheme.titleSmall?.copyWith(
-            fontWeight: FontWeight.w700,
-          ),
+        WaterSectionHeader(
+          title: '我的钱包',
+          trailing:
+              _controller.wallets.isEmpty
+                  ? null
+                  : Text(
+                    '${_controller.wallets.length} 个',
+                    style: TextStyle(fontSize: 11.5, color: p.inkSecondary),
+                  ),
         ),
         const SizedBox(height: 8),
-        if (_controller.productsLoading.value)
-          const Center(
-            child: Padding(
-              padding: EdgeInsets.symmetric(vertical: 10),
-              child: SizedBox(
-                width: 22,
-                height: 22,
-                child: CircularProgressIndicator(strokeWidth: 2.4),
-              ),
-            ),
-          )
-        else if (error != null)
-          _buildError(
-            theme,
-            error,
-            onRetry: _controller.retryProducts,
-            retryKey: walletProductsRetryKey,
-          )
-        else if (_controller.products.isEmpty)
-          Text(
-            '该钱包暂无充值产品',
-            style: theme.textTheme.bodySmall?.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
-            ),
-          )
+        if (error != null) ...[
+          WaterInlineError(
+            message: error,
+            retryKey: walletRetryKey,
+            onRetry: _controller.retryBalances,
+          ),
+          const SizedBox(height: 8),
+        ],
+        if (_controller.wallets.isEmpty &&
+            error == null &&
+            !_controller.isLoading.value)
+          const WaterHint(text: '暂无可充值钱包', icon: Ionicons.card_outline)
         else
-          for (final product in _controller.products)
+          for (final wallet in _controller.wallets)
             Padding(
               padding: const EdgeInsets.only(bottom: 8),
-              child: _buildProductCard(theme, product),
+              child: _buildWalletCard(p, wallet),
             ),
       ],
     );
   }
 
-  Widget _buildProductCard(ThemeData theme, RechargeProduct product) {
-    final selected = _controller.selectedProductId.value == product.id;
-    return Material(
-      key: walletProductKey(product.id),
-      color: selected
-          ? theme.colorScheme.primaryContainer.withValues(alpha: 0.45)
-          : (theme.cardTheme.color ?? theme.colorScheme.surface),
-      borderRadius: BorderRadius.circular(14),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(14),
-        onTap: _controller.busy
-            ? null
-            : () => _controller.selectProduct(product.id),
-        child: Container(
-          padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(
-              color: selected
-                  ? theme.colorScheme.primary
-                  : theme.colorScheme.outlineVariant,
-            ),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(
-                    child: Text(
-                      product.displayName,
-                      style: theme.textTheme.bodyMedium?.copyWith(
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Wrap(
-                    spacing: 6,
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    children: [
-                      Text(
-                        product.priceText,
-                        style: theme.textTheme.titleSmall?.copyWith(
-                          fontWeight: FontWeight.w700,
-                          color: theme.colorScheme.primary,
-                        ),
-                      ),
-                      if (product.hasDiscount)
-                        Text(
-                          product.originalPriceText ?? '',
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            color: theme.colorScheme.onSurfaceVariant,
-                            decoration: TextDecoration.lineThrough,
-                          ),
-                        ),
-                    ],
-                  ),
-                ],
-              ),
-              if (product.displayDescription != null) ...[
-                const SizedBox(height: 4),
+  Widget _buildWalletCard(HomePalette p, WalletAccount wallet) {
+    final selected = _controller.selectedWalletKey.value == wallet.identity;
+    return WaterCard(
+      key: walletCardKey(wallet.endpointId, wallet.ownerId),
+      selected: selected,
+      padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+      onTap:
+          _controller.busy
+              ? null
+              : () => _controller.selectWallet(wallet.identity),
+      child: Row(
+        children: [
+          WaterSelectionMark(selected: selected),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
                 Text(
-                  product.displayDescription!,
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
+                  wallet.name,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
+                    color: p.ink,
                   ),
                 ),
+                if (selected) ...[
+                  const SizedBox(height: 2),
+                  Text(
+                    '充值目标钱包',
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w600,
+                      color: p.brandInk,
+                    ),
+                  ),
+                ],
               ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              Text(
+                '余额',
+                style: TextStyle(fontSize: 10.5, color: p.inkSecondary),
+              ),
+              Text(
+                wallet.balanceText,
+                style: TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w700,
+                  color: p.ink,
+                ),
+              ),
             ],
           ),
-        ),
+        ],
       ),
     );
   }
 
-  Widget _buildRechargeButton() {
+  Widget _buildRechargeSection(HomePalette p) {
+    final selectedProduct = _controller.selectedProduct;
+    return WaterCard(
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const WaterSectionHeader(title: '充值产品'),
+          const SizedBox(height: 3),
+          Text(
+            '选择面额后确认充值，支付结果会自动核对。',
+            style: TextStyle(fontSize: 11.5, color: p.inkSecondary),
+          ),
+          const SizedBox(height: 12),
+          _buildProducts(p),
+          if (selectedProduct != null) ...[
+            const SizedBox(height: 12),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+              decoration: BoxDecoration(
+                color: p.tint.withValues(alpha: p.isDark ? 1 : 0.55),
+                borderRadius: BorderRadius.circular(HomeT.radiusChip),
+              ),
+              child: Row(
+                children: [
+                  Icon(Ionicons.checkmark_circle, size: 16, color: p.brandInk),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Text(
+                      '已选 ${selectedProduct.displayName} · '
+                      '${selectedProduct.priceText}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w600,
+                        color: p.ink,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+          const SizedBox(height: 12),
+          _buildRechargeButton(p),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildProducts(HomePalette p) {
+    final error = _controller.productsError.value;
+    if (_controller.productsLoading.value) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 10),
+          child: SizedBox(
+            width: 22,
+            height: 22,
+            child: CircularProgressIndicator(
+              strokeWidth: 2.4,
+              color: p.brandInk,
+            ),
+          ),
+        ),
+      );
+    }
+    if (error != null) {
+      return WaterInlineError(
+        message: error,
+        retryKey: walletProductsRetryKey,
+        onRetry: _controller.retryProducts,
+      );
+    }
+    if (_controller.products.isEmpty) {
+      return const WaterHint(text: '该钱包暂无充值产品', icon: Ionicons.card_outline);
+    }
+
+    final compact = HomePalette.isCompact(context);
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        const gap = 10.0;
+        final tileWidth =
+            compact ? constraints.maxWidth : (constraints.maxWidth - gap) / 2;
+        return Wrap(
+          spacing: gap,
+          runSpacing: gap,
+          children: [
+            for (final product in _controller.products)
+              SizedBox(width: tileWidth, child: _buildProductCard(p, product)),
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _buildProductCard(HomePalette p, RechargeProduct product) {
+    final selected = _controller.selectedProductId.value == product.id;
+    return WaterCard(
+      key: walletProductKey(product.id),
+      selected: selected,
+      elevated: false,
+      radius: HomeT.radiusTile,
+      padding: const EdgeInsets.fromLTRB(12, 11, 12, 11),
+      onTap:
+          _controller.busy ? null : () => _controller.selectProduct(product.id),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: Text(
+                  product.displayName,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                    color: p.ink,
+                    height: 1.3,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 6),
+              WaterSelectionMark(selected: selected, size: 18),
+            ],
+          ),
+          const SizedBox(height: 6),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(
+              product.priceText,
+              style: TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.w700,
+                color: p.brandInk,
+              ),
+            ),
+          ),
+          if (product.hasDiscount)
+            Text(
+              product.originalPriceText ?? '',
+              style: TextStyle(
+                fontSize: 11,
+                color: p.inkSecondary,
+                decoration: TextDecoration.lineThrough,
+              ),
+            ),
+          if (product.displayDescription != null) ...[
+            const SizedBox(height: 4),
+            Text(
+              product.displayDescription!,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(fontSize: 11, color: p.inkSecondary),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _buildRechargeButton(HomePalette p) {
     final enabled =
         _controller.selectedProduct != null &&
         _controller.pendingOrderId.value == null &&
@@ -442,15 +491,17 @@ class _WalletPageState extends State<WalletPage> {
       width: double.infinity,
       child: FilledButton.icon(
         key: walletRechargeKey,
+        style: waterFilledButtonStyle(p),
         onPressed: enabled ? _confirmRecharge : null,
-        icon: _controller.rechargeInProgress.value
-            ? const SizedBox(
-                width: 16,
-                height: 16,
-                child: CircularProgressIndicator(strokeWidth: 2),
-              )
-            : const Icon(Ionicons.card_outline, size: 18),
-        label: const Text('充值'),
+        icon:
+            _controller.rechargeInProgress.value
+                ? const SizedBox(
+                  width: 16,
+                  height: 16,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
+                : const Icon(Ionicons.card_outline, size: 18),
+        label: Text(_controller.rechargeInProgress.value ? '充值处理中…' : '充值'),
       ),
     );
   }
@@ -459,23 +510,57 @@ class _WalletPageState extends State<WalletPage> {
     final wallet = _controller.selectedWallet;
     final product = _controller.selectedProduct;
     if (wallet == null || product == null) return;
-    final confirmed = await showDialog<bool>(
+    final p = HomePalette.of(context);
+    final confirmed = await showWaterSheet<bool>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('确认充值'),
-        content: Text(
-          '${product.displayName} · ${product.priceText}\n'
-          '充值到「${wallet.name}」',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: const Text('取消'),
+      title: '确认充值',
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          WaterDetailRow(label: '充值产品', value: product.displayName),
+          WaterDetailRow(
+            label: '支付金额',
+            value: product.priceText,
+            emphasized: true,
           ),
-          FilledButton(
-            key: walletRechargeConfirmKey,
-            onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: const Text('确认充值'),
+          WaterDetailRow(label: '到账钱包', value: wallet.name),
+          const SizedBox(height: 8),
+          Container(
+            padding: const EdgeInsets.all(10),
+            decoration: BoxDecoration(
+              color: p.tint.withValues(alpha: p.isDark ? 1 : 0.55),
+              borderRadius: BorderRadius.circular(HomeT.radiusChip),
+            ),
+            child: Text(
+              '确认后将创建充值订单并拉起支付宝；如已付款，请勿重复充值。',
+              style: TextStyle(
+                fontSize: 11.5,
+                height: 1.4,
+                color: p.inkSecondary,
+              ),
+            ),
+          ),
+          const SizedBox(height: 16),
+          Row(
+            children: [
+              Expanded(
+                child: OutlinedButton(
+                  style: waterOutlinedButtonStyle(p, vertical: 13),
+                  onPressed: () => Navigator.of(context).pop(false),
+                  child: const Text('取消'),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: FilledButton(
+                  key: walletRechargeConfirmKey,
+                  style: waterFilledButtonStyle(p, vertical: 13),
+                  onPressed: () => Navigator.of(context).pop(true),
+                  child: const Text('确认充值'),
+                ),
+              ),
+            ],
           ),
         ],
       ),
@@ -483,47 +568,60 @@ class _WalletPageState extends State<WalletPage> {
     if (confirmed == true) await _controller.recharge();
   }
 
-  Widget _buildPendingOrder(ThemeData theme) {
-    return Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: theme.colorScheme.secondaryContainer,
-        borderRadius: BorderRadius.circular(12),
-      ),
+  Widget _buildPendingOrder(HomePalette p) {
+    return WaterCard(
+      padding: const EdgeInsets.all(14),
+      color: p.tint.withValues(alpha: p.isDark ? 1 : 0.62),
+      elevated: false,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            '待确认充值订单',
-            style: theme.textTheme.bodyMedium?.copyWith(
-              fontWeight: FontWeight.w700,
-            ),
+          Row(
+            children: [
+              const WaterIconBadge(icon: Ionicons.receipt_outline, size: 34),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  '待确认充值订单',
+                  style: TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w700,
+                    color: p.ink,
+                  ),
+                ),
+              ),
+            ],
           ),
-          const SizedBox(height: 4),
+          const SizedBox(height: 8),
           Text(
             '订单号：${_controller.pendingOrderId.value}',
-            style: theme.textTheme.bodySmall,
+            style: TextStyle(fontSize: 12, color: p.ink),
           ),
           const SizedBox(height: 2),
           Text(
             '如已付款，请勿重复充值；可点击下方按钮查询结果。',
-            style: theme.textTheme.bodySmall?.copyWith(
-              color: theme.colorScheme.onSecondaryContainer,
+            style: TextStyle(
+              fontSize: 11.5,
+              height: 1.4,
+              color: p.inkSecondary,
             ),
           ),
           const SizedBox(height: 8),
           OutlinedButton.icon(
             key: walletPendingQueryKey,
-            onPressed: _controller.queryingOrder.value
-                ? null
-                : _controller.queryPendingOrder,
-            icon: _controller.queryingOrder.value
-                ? const SizedBox(
-                    width: 15,
-                    height: 15,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
-                : const Icon(Ionicons.search_outline, size: 17),
+            style: waterOutlinedButtonStyle(p, vertical: 10),
+            onPressed:
+                _controller.queryingOrder.value
+                    ? null
+                    : _controller.queryPendingOrder,
+            icon:
+                _controller.queryingOrder.value
+                    ? const SizedBox(
+                      width: 15,
+                      height: 15,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                    : const Icon(Ionicons.search_outline, size: 17),
             label: const Text('查询本次充值结果'),
           ),
         ],
@@ -531,7 +629,33 @@ class _WalletPageState extends State<WalletPage> {
     );
   }
 
-  Widget _buildExchangeSection(ThemeData theme) {
+  Widget _buildMessage(HomePalette p) {
+    return WaterCard(
+      key: walletMessageKey,
+      padding: const EdgeInsets.all(12),
+      color: p.tint.withValues(alpha: p.isDark ? 1 : 0.62),
+      elevated: false,
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(
+            Ionicons.information_circle_outline,
+            size: 18,
+            color: p.brandInk,
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              _controller.message.value,
+              style: TextStyle(fontSize: 12, height: 1.4, color: p.ink),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildExchangeSection(HomePalette p) {
     final busy = _controller.exchangeInProgress.value;
     final available = _controller.availableScore.value;
     final total = _totalScore();
@@ -543,120 +667,171 @@ class _WalletPageState extends State<WalletPage> {
         !busy &&
         !_controller.rechargeInProgress.value;
 
-    return Card(
-      margin: EdgeInsets.zero,
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              '积分兑换',
-              style: theme.textTheme.titleSmall?.copyWith(
-                fontWeight: FontWeight.w700,
-              ),
+    return WaterCard(
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          WaterSectionHeader(
+            title: '积分兑换',
+            trailing: Text(
+              '每次 ${exchangeTiers.map((unit) => '$unit').join(' / ')} 积分',
+              style: TextStyle(fontSize: 10.5, color: p.inkSecondary),
             ),
-            const SizedBox(height: 8),
-            if (_controller.scoreLoading.value)
-              const Text('可用积分加载中…')
-            else if (_controller.scoreError.value != null)
-              Row(
+          ),
+          const SizedBox(height: 10),
+          if (_controller.scoreLoading.value)
+            Row(
+              children: [
+                SizedBox(
+                  width: 16,
+                  height: 16,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2.2,
+                    color: p.brandInk,
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Text(
+                  '可用积分加载中…',
+                  style: TextStyle(fontSize: 12, color: p.inkSecondary),
+                ),
+              ],
+            )
+          else if (_controller.scoreError.value != null)
+            WaterInlineError(
+              message: _controller.scoreError.value!,
+              retryKey: walletScoreRetryKey,
+              onRetry: _controller.retryBalances,
+            )
+          else if (available == null)
+            Text(
+              '可用积分加载失败',
+              style: TextStyle(fontSize: 12, color: p.destructive),
+            )
+          else
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              decoration: BoxDecoration(
+                color: p.tint.withValues(alpha: p.isDark ? 1 : 0.55),
+                borderRadius: BorderRadius.circular(HomeT.radiusChip),
+              ),
+              child: Row(
                 children: [
+                  Icon(Ionicons.flash_outline, size: 16, color: p.brandInk),
+                  const SizedBox(width: 6),
                   Expanded(
                     child: Text(
-                      _controller.scoreError.value!,
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: theme.colorScheme.error,
+                      '可用积分 $available（${formatUsageYuan(available)}）',
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                        color: p.ink,
                       ),
                     ),
                   ),
-                  TextButton(
-                    key: walletScoreRetryKey,
-                    onPressed: _controller.retryBalances,
-                    child: const Text('重试'),
-                  ),
                 ],
-              )
-            else if (available == null)
-              Text(
-                '可用积分加载失败',
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: theme.colorScheme.error,
-                ),
-              )
-            else
-              Text(
-                '可用积分 $available（${formatUsageYuan(available)}）',
-                style: theme.textTheme.bodyMedium,
               ),
-            const SizedBox(height: 10),
-            SegmentedButton<int>(
-              segments: [
-                for (final unit in exchangeTiers)
-                  ButtonSegment<int>(
-                    value: unit,
-                    label: Text(
-                      '$unit 积分',
-                      key: walletExchangeUnitKey(unit),
-                    ),
-                  ),
-              ],
-              selected: {_unitScore},
-              showSelectedIcon: false,
-              onSelectionChanged: busy
-                  ? null
-                  : (selection) {
-                      setState(() => _unitScore = selection.first);
-                    },
             ),
-            const SizedBox(height: 10),
-            Row(
-              children: [
-                Expanded(
-                  child: TextField(
-                    key: walletExchangeQuantityKey,
-                    controller: _quantityController,
-                    enabled: !busy,
-                    onChanged: (_) => setState(() {}),
-                    keyboardType: TextInputType.number,
-                    decoration: InputDecoration(
-                      labelText: '兑换份数',
-                      border: const OutlineInputBorder(),
-                      errorText: total == null
-                          ? '份数无效或积分不足'
-                          : null,
-                    ),
-                  ),
+          const SizedBox(height: 12),
+          WaterPillTabs<int>(
+            options: [
+              for (final unit in exchangeTiers)
+                WaterPillOption<int>(
+                  value: unit,
+                  label: '$unit 积分',
+                  key: walletExchangeUnitKey(unit),
                 ),
-                const SizedBox(width: 12),
+            ],
+            selected: _unitScore,
+            onChanged:
+                busy
+                    ? null
+                    : (selection) {
+                      setState(() => _unitScore = selection);
+                    },
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            key: walletExchangeQuantityKey,
+            controller: _quantityController,
+            enabled: !busy,
+            onChanged: (_) => setState(() {}),
+            keyboardType: TextInputType.number,
+            style: TextStyle(fontSize: 14, color: p.ink),
+            decoration: InputDecoration(
+              labelText: '兑换份数',
+              hintText: '输入兑换份数',
+              labelStyle: TextStyle(color: p.inkSecondary),
+              floatingLabelStyle: TextStyle(color: p.brandInk),
+              filled: true,
+              fillColor: p.isDark ? p.selected : p.tint.withValues(alpha: 0.45),
+              contentPadding: const EdgeInsets.symmetric(
+                horizontal: 14,
+                vertical: 14,
+              ),
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(HomeT.radiusTile),
+                borderSide: BorderSide(color: p.hairline),
+              ),
+              enabledBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(HomeT.radiusTile),
+                borderSide: BorderSide(color: p.hairline),
+              ),
+              focusedBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(HomeT.radiusTile),
+                borderSide: BorderSide(color: p.brandInk, width: 1.6),
+              ),
+              errorText: total == null ? '份数无效或积分不足' : null,
+              errorStyle: TextStyle(fontSize: 11, color: p.destructive),
+            ),
+          ),
+          const SizedBox(height: 10),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            decoration: BoxDecoration(
+              color: p.tint.withValues(alpha: p.isDark ? 1 : 0.55),
+              borderRadius: BorderRadius.circular(HomeT.radiusChip),
+            ),
+            child: Row(
+              children: [
+                Text(
+                  '合计',
+                  style: TextStyle(fontSize: 12, color: p.inkSecondary),
+                ),
+                const SizedBox(width: 8),
                 Expanded(
                   child: Text(
                     total == null
-                        ? '合计 --'
-                        : '合计 $total 积分\n兑换 ${formatUsageYuan(total)}',
-                    style: theme.textTheme.bodySmall,
+                        ? '--'
+                        : '$total 积分 · ${formatUsageYuan(total)}',
+                    textAlign: TextAlign.right,
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                      color: p.ink,
+                    ),
                   ),
                 ),
               ],
             ),
-            const SizedBox(height: 10),
-            SizedBox(
-              width: double.infinity,
-              child: FilledButton(
-                key: walletExchangeSubmitKey,
-                onPressed: canExchange ? _confirmExchange : null,
-                child: Text(busy ? '兑换进行中…' : '兑换到当前钱包'),
-              ),
+          ),
+          const SizedBox(height: 12),
+          SizedBox(
+            width: double.infinity,
+            child: FilledButton(
+              key: walletExchangeSubmitKey,
+              style: waterFilledButtonStyle(p),
+              onPressed: canExchange ? _confirmExchange : null,
+              child: Text(busy ? '兑换进行中…' : '兑换到当前钱包'),
             ),
-            const SizedBox(height: 6),
-            Text(
-              '兑换只提交一次；结果不明确时请先核对官方记录，勿重复兑换。',
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
-            ),
-          ],
-        ),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            '兑换只提交一次；结果不明确时请先核对官方记录，勿重复兑换。',
+            style: TextStyle(fontSize: 11, height: 1.4, color: p.inkSecondary),
+          ),
+        ],
       ),
     );
   }
@@ -665,23 +840,58 @@ class _WalletPageState extends State<WalletPage> {
     final total = _totalScore();
     final wallet = _controller.selectedWallet;
     if (total == null || wallet == null) return;
-    final confirmed = await showDialog<bool>(
+    final p = HomePalette.of(context);
+    final confirmed = await showWaterSheet<bool>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('确认兑换'),
-        content: Text(
-          '合计消耗 $total 积分，兑换 ${formatUsageYuan(total)}，'
-          '兑换至「${wallet.name}」。',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: const Text('取消'),
+      title: '确认兑换',
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          WaterDetailRow(label: '兑换档位', value: '$_unitScore 积分 × $_quantity 份'),
+          WaterDetailRow(label: '消耗积分', value: '$total 积分'),
+          WaterDetailRow(
+            label: '兑换金额',
+            value: formatUsageYuan(total),
+            emphasized: true,
           ),
-          FilledButton(
-            key: walletExchangeConfirmKey,
-            onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: const Text('确认兑换'),
+          WaterDetailRow(label: '到账钱包', value: wallet.name),
+          const SizedBox(height: 8),
+          Container(
+            padding: const EdgeInsets.all(10),
+            decoration: BoxDecoration(
+              color: p.tint.withValues(alpha: p.isDark ? 1 : 0.55),
+              borderRadius: BorderRadius.circular(HomeT.radiusChip),
+            ),
+            child: Text(
+              '兑换只提交一次；结果不明确时请先核对官方记录，勿重复兑换。',
+              style: TextStyle(
+                fontSize: 11.5,
+                height: 1.4,
+                color: p.inkSecondary,
+              ),
+            ),
+          ),
+          const SizedBox(height: 16),
+          Row(
+            children: [
+              Expanded(
+                child: OutlinedButton(
+                  style: waterOutlinedButtonStyle(p, vertical: 13),
+                  onPressed: () => Navigator.of(context).pop(false),
+                  child: const Text('取消'),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: FilledButton(
+                  key: walletExchangeConfirmKey,
+                  style: waterFilledButtonStyle(p, vertical: 13),
+                  onPressed: () => Navigator.of(context).pop(true),
+                  child: const Text('确认兑换'),
+                ),
+              ),
+            ],
           ),
         ],
       ),

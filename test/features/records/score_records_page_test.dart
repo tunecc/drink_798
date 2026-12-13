@@ -7,8 +7,10 @@ import 'package:ionicons/ionicons.dart';
 
 import 'package:drink_water_app/core/services/drink_api_service.dart';
 import 'package:drink_water_app/core/theme/app_theme.dart';
+import 'package:drink_water_app/features/home/home_palette.dart';
 import 'package:drink_water_app/features/records/score_records_controller.dart';
 import 'package:drink_water_app/features/records/score_records_page.dart';
+import 'package:drink_water_app/features/shared/water_ui.dart';
 import 'package:drink_water_app/features/wallet/wallet_controller.dart';
 import 'package:drink_water_app/features/wallet/wallet_page.dart';
 
@@ -30,49 +32,51 @@ void main() {
     FakeRecordsApiService? api,
     bool settle = true,
   }) async {
-    final service = api ?? FakeRecordsApiService(
-      overviews: {
-        'main-a': {
-          'accScoreRsp': {'validScore': 2380, 'totalScore': 66595},
-        },
-        'main-b': {
-          'accScoreRsp': {'validScore': 100},
-        },
-      },
-      scoreLogs: {
-        'main-a': [
-          {
-            'id': 'log-a',
-            'type': 107,
-            'ctime': now.millisecondsSinceEpoch ~/ 1000,
-            'data': {'spend': 200, 'sn': 'bill-a1'},
+    final service =
+        api ??
+        FakeRecordsApiService(
+          overviews: {
+            'main-a': {
+              'accScoreRsp': {'validScore': 2380, 'totalScore': 66595},
+            },
+            'main-b': {
+              'accScoreRsp': {'validScore': 100},
+            },
           },
-        ],
-        'main-b': const [],
-      },
-      billPages: {
-        'app-a': {
-          0: [
-            recordsBill(
-              id: 'bill-a1',
-              at: DateTime(2026, 12, 13, 9),
-              payment: 0,
-            ),
-          ],
-        },
-      },
-      billDetails: {
-        'bill-a1': {
-          'id': 'bill-a1',
-          'type': 91,
-          'cata': 6,
-          'status': 3,
-          'payment': 0,
-          'promo': {'type': 4},
-          'discount': 0.32,
-        },
-      },
-    );
+          scoreLogs: {
+            'main-a': [
+              {
+                'id': 'log-a',
+                'type': 107,
+                'ctime': now.millisecondsSinceEpoch ~/ 1000,
+                'data': {'spend': 200, 'sn': 'bill-a1'},
+              },
+            ],
+            'main-b': const [],
+          },
+          billPages: {
+            'app-a': {
+              0: [
+                recordsBill(
+                  id: 'bill-a1',
+                  at: DateTime(2026, 12, 13, 9),
+                  payment: 0,
+                ),
+              ],
+            },
+          },
+          billDetails: {
+            'bill-a1': {
+              'id': 'bill-a1',
+              'type': 91,
+              'cata': 6,
+              'status': 3,
+              'payment': 0,
+              'promo': {'type': 4},
+              'discount': 0.32,
+            },
+          },
+        );
     final controller = ScoreRecordsController(
       apiService: service,
       accountService: FakeRecordsAccountService(
@@ -122,6 +126,31 @@ void main() {
     expect(find.text('≈¥66.60'), findsOneWidget);
     expect(find.text('接水积分消费'), findsOneWidget);
     expect(find.text('-200'), findsOneWidget);
+    expect(
+      tester.widget<Text>(find.text('积分总览')).style?.color,
+      HomeT.inkLight,
+      reason: '摘要卡使用首页水主题墨色',
+    );
+  });
+
+  testWidgets('account collapse animates its height instead of jumping', (
+    tester,
+  ) async {
+    await pumpPage(tester);
+    final cardA = find.byKey(recordsAccountCardKey('a'));
+    final expandedHeight = tester.getSize(cardA).height;
+
+    await tester.tap(find.byKey(recordsAccountToggleKey('a')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 90));
+    final midHeight = tester.getSize(cardA).height;
+    expect(midHeight, lessThan(expandedHeight));
+    expect(midHeight, greaterThan(0));
+
+    await tester.pumpAndSettle();
+    final collapsedHeight = tester.getSize(cardA).height;
+    expect(collapsedHeight, lessThan(midHeight));
+    expect(find.byKey(recordsCollapsedScoreKey('a')), findsOneWidget);
   });
 
   testWidgets('account cards start expanded and collapse independently', (
@@ -137,8 +166,12 @@ void main() {
         },
       },
       billPages: {
-        'app-a': {0: [recordsBill(id: 'bill-a1', at: now)]},
-        'app-b': {0: [recordsBill(id: 'bill-b1', at: now)]},
+        'app-a': {
+          0: [recordsBill(id: 'bill-a1', at: now)],
+        },
+        'app-b': {
+          0: [recordsBill(id: 'bill-b1', at: now)],
+        },
       },
     );
     await pumpPage(tester, api: api);
@@ -335,11 +368,7 @@ void main() {
   testWidgets('collapsed score fits a 320 wide screen at textScale 1.3', (
     tester,
   ) async {
-    await pumpPage(
-      tester,
-      size: const Size(320, 568),
-      textScale: 1.3,
-    );
+    await pumpPage(tester, size: const Size(320, 568), textScale: 1.3);
 
     await tester.tap(find.byKey(recordsAccountToggleKey('a')));
     await tester.pumpAndSettle();
@@ -360,9 +389,19 @@ void main() {
     tester,
   ) async {
     final controller = await pumpPage(tester);
+    final cardA = find.byKey(recordsAccountCardKey('a'));
+    final tabsBefore = tester.widget<WaterPillTabs<bool>>(
+      find.descendant(of: cardA, matching: find.byType(WaterPillTabs<bool>)),
+    );
+    expect(tabsBefore.selected, isFalse);
 
     await tester.tap(find.byKey(recordsBillsTabKey('a')));
     await tester.pumpAndSettle();
+
+    final tabsAfter = tester.widget<WaterPillTabs<bool>>(
+      find.descendant(of: cardA, matching: find.byType(WaterPillTabs<bool>)),
+    );
+    expect(tabsAfter.selected, isTrue, reason: 'pill 选中态跟随点击切换');
 
     expect(find.byKey(recordsBillRowKey('a', 'bill-a1')), findsOneWidget);
     expect(find.text('今日'), findsOneWidget);
@@ -445,5 +484,31 @@ void main() {
     );
     expect(tester.takeException(), isNull);
     expect(find.byKey(recordsAccountCardKey('a')), findsOneWidget);
+    expect(
+      tester.widget<Text>(find.text('积分总览')).style?.color,
+      HomeT.inkDark,
+      reason: '深色模式使用水主题墨色，而不是默认 Material 灰',
+    );
+  });
+
+  testWidgets('compact dark bills and expanded detail stay inside the screen', (
+    tester,
+  ) async {
+    await pumpPage(
+      tester,
+      size: const Size(320, 568),
+      brightness: Brightness.dark,
+      textScale: 1.3,
+    );
+    await tester.ensureVisible(find.byKey(recordsBillsTabKey('a')));
+    await tester.tap(find.byKey(recordsBillsTabKey('a')));
+    await tester.pumpAndSettle();
+
+    await tester.ensureVisible(find.byKey(recordsBillRowKey('a', 'bill-a1')));
+    await tester.tap(find.byKey(recordsBillRowKey('a', 'bill-a1')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('积分抵扣'), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 }

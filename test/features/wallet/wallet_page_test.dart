@@ -4,6 +4,8 @@ import 'package:get/get.dart';
 
 import 'package:drink_water_app/core/models/wallet.dart';
 import 'package:drink_water_app/core/theme/app_theme.dart';
+import 'package:drink_water_app/features/home/home_palette.dart';
+import 'package:drink_water_app/features/shared/water_ui.dart';
 import 'package:drink_water_app/features/wallet/wallet_controller.dart';
 import 'package:drink_water_app/features/wallet/wallet_page.dart';
 
@@ -100,6 +102,84 @@ void main() {
     expect(find.byKey(walletPendingQueryKey), findsNothing);
   });
 
+  testWidgets('wallet and product selection animate their themed check mark', (
+    tester,
+  ) async {
+    await pumpPage(tester);
+    final walletCard = find.byKey(walletCardKey('ep-1', 'owner-1'));
+    final productCard = find.byKey(walletProductKey('p1'));
+
+    WaterSelectionMark markIn(Finder card) => tester.widget<WaterSelectionMark>(
+      find.descendant(of: card, matching: find.byType(WaterSelectionMark)),
+    );
+
+    expect(markIn(walletCard).selected, isTrue);
+    expect(markIn(productCard).selected, isFalse);
+
+    await tester.tap(productCard);
+    await tester.pump(const Duration(milliseconds: 100));
+
+    expect(markIn(productCard).selected, isTrue);
+    final animated = tester.widget<AnimatedContainer>(
+      find
+          .descendant(of: productCard, matching: find.byType(AnimatedContainer))
+          .first,
+    );
+    expect(animated.duration, const Duration(milliseconds: 200));
+  });
+
+  testWidgets('recharge confirmation is a bottom sheet with the full summary', (
+    tester,
+  ) async {
+    await pumpPage(tester);
+    await tester.tap(find.byKey(walletProductKey('p1')));
+    await tester.pump();
+
+    await tester.tap(find.byKey(walletRechargeKey));
+    await tester.pumpAndSettle();
+
+    final sheet = find.byType(BottomSheet);
+    expect(sheet, findsOneWidget);
+    expect(find.text('支付金额'), findsOneWidget);
+    expect(find.text('到账钱包'), findsOneWidget);
+    expect(
+      find.descendant(of: sheet, matching: find.text('¥9.90')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: sheet, matching: find.text('主钱包')),
+      findsOneWidget,
+    );
+    expect(find.byKey(walletRechargeConfirmKey), findsOneWidget);
+
+    await tester.tap(find.text('取消'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(walletRechargeConfirmKey), findsNothing);
+  });
+
+  testWidgets('exchange confirmation uses the same sheet and submits once', (
+    tester,
+  ) async {
+    final controller = await pumpPage(tester);
+    await tester.ensureVisible(find.byKey(walletExchangeSubmitKey));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(walletExchangeSubmitKey));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(BottomSheet), findsOneWidget);
+    expect(find.text('兑换档位'), findsOneWidget);
+    expect(find.text('消耗积分'), findsOneWidget);
+    expect(find.text('兑换金额'), findsOneWidget);
+    expect(find.text('100 积分 × 1 份'), findsOneWidget);
+
+    await tester.tap(find.byKey(walletExchangeConfirmKey));
+    await tester.pumpAndSettle();
+
+    expect(controller.message.value, contains('兑换'));
+    expect(controller.exchangeInProgress.value, isFalse);
+  });
+
   testWidgets('missing app token explains and offers account management', (
     tester,
   ) async {
@@ -107,6 +187,17 @@ void main() {
     expect(find.text('需要用水登录'), findsOneWidget);
     expect(find.byKey(walletAccountsKey), findsOneWidget);
     expect(find.byKey(walletCardKey('ep-1', 'owner-1')), findsNothing);
+  });
+
+  testWidgets('dark mode uses water palette ink instead of Material grey', (
+    tester,
+  ) async {
+    await pumpPage(tester, brightness: Brightness.dark);
+    expect(
+      tester.widget<Text>(find.text('当前账号')).style?.color,
+      HomeT.inkSecondaryDark,
+    );
+    expect(tester.widget<Text>(find.text('主钱包')).style?.color, HomeT.inkDark);
   });
 
   testWidgets('compact dark layout with large text does not overflow', (
@@ -120,5 +211,26 @@ void main() {
     );
     expect(tester.takeException(), isNull);
     expect(find.byKey(walletPageKey), findsOneWidget);
+  });
+
+  testWidgets('compact dark recharge sheet keeps its summary on screen', (
+    tester,
+  ) async {
+    await pumpPage(
+      tester,
+      size: const Size(320, 568),
+      brightness: Brightness.dark,
+      textScale: 1.3,
+    );
+    await tester.ensureVisible(find.byKey(walletProductKey('p1')));
+    await tester.tap(find.byKey(walletProductKey('p1')));
+    await tester.pump();
+    await tester.ensureVisible(find.byKey(walletRechargeKey));
+    await tester.tap(find.byKey(walletRechargeKey));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(walletRechargeConfirmKey), findsOneWidget);
+    expect(find.text('支付金额'), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 }
