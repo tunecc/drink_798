@@ -11,6 +11,7 @@ import 'package:drink_water_app/core/theme/app_theme.dart';
 import 'package:drink_water_app/features/account/account_page.dart';
 import 'package:drink_water_app/features/home/home_controller.dart';
 import 'package:drink_water_app/features/home/home_page.dart';
+import 'package:drink_water_app/features/shared/water_notice.dart';
 
 import 'fake_home_api_service.dart';
 
@@ -79,11 +80,18 @@ Future<(AccountService, FakeHomeApiService)> _pumpHomeShell(
   return (accountService, fakeApi);
 }
 
+/// 先把时间推过结算上报的轮询窗口（每 2 秒一次，最多 5 次），再把轻提示
+/// 收干净；退场动画要到时长之后的那一帧才算结束，固定多推 1 毫秒。
 Future<void> _dismissSnack(WidgetTester tester) async {
   for (var i = 0; i < 2; i++) {
     await tester.pump(const Duration(seconds: 6));
     await tester.pump(const Duration(milliseconds: 900));
   }
+  final done = WaterNotice.dismissAll();
+  await tester.pump();
+  await tester.pump(WaterNotice.exitDuration + const Duration(milliseconds: 1));
+  await tester.pump();
+  await done;
 }
 
 void main() {

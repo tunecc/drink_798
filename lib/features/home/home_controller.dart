@@ -19,7 +19,7 @@ import '../../core/utils/account_prefs_keys.dart';
 import '../../core/utils/device_order.dart';
 import '../scanner/scanner_page.dart';
 import 'device_failure_dialog.dart';
-import 'home_prompt_colors.dart';
+import '../shared/water_notice.dart';
 
 /// 失败提示的呈现内容。
 class DrinkFailurePrompt {
@@ -37,7 +37,7 @@ class DrinkFailurePrompt {
   final bool isSessionExpired;
 
   /// 是否为已知、用户可自行处理的业务拒绝（欠费、需支付、签约等）。
-  /// 这类提示继续用 snackbar；其余设备失败弹出带诊断信息的对话框。
+  /// 这类提示继续用轻提示（[WaterNotice]）；其余设备失败弹出带诊断信息的对话框。
   final bool isKnownActionable;
 }
 
@@ -529,13 +529,7 @@ class HomeController extends GetxController {
       // 检查是否登录失效
       if (devices.isNotEmpty && devices[0]["name"] == "登录已过期") {
         if (!silent) {
-          Get.snackbar(
-            '提示',
-            '登录已过期，请在账号管理中重新检测或切换账号',
-            snackPosition: SnackPosition.BOTTOM,
-            backgroundColor: HomePromptColors.warning,
-            colorText: HomePromptColors.label,
-          );
+          WaterNotice.warning('登录已过期，请在账号管理中重新检测或切换账号');
         }
         // 账号失效不跳登录页：保留首页，账号管理入口才能继续操作。
         _clearReloadQueue();
@@ -566,7 +560,7 @@ class HomeController extends GetxController {
     } catch (e) {
       failed = true;
       if (!_sessionChanged(epoch, accountId) && !silent) {
-        _err('加载设备失败');
+        WaterNotice.error('加载设备失败');
       }
     } finally {
       _loadInFlight = false;
@@ -875,13 +869,7 @@ class HomeController extends GetxController {
   /// 进入 / 退出拖拽排序模式
   void toggleReorderMode() {
     if (isDrinking.value) {
-      Get.snackbar(
-        '提示',
-        '正在接水中，请先结算',
-        snackPosition: SnackPosition.BOTTOM,
-        backgroundColor: HomePromptColors.notice,
-        colorText: HomePromptColors.label,
-      );
+      WaterNotice.notice('正在接水中，请先结算');
       return;
     }
     if (deviceList.isEmpty) return;
@@ -920,13 +908,7 @@ class HomeController extends GetxController {
   /// 选择设备
   Future<void> selectDevice(int index) async {
     if (isDrinking.value) {
-      Get.snackbar(
-        '提示',
-        '正在接水中，请先结算',
-        snackPosition: SnackPosition.BOTTOM,
-        backgroundColor: HomePromptColors.notice,
-        colorText: HomePromptColors.label,
-      );
+      WaterNotice.notice('正在接水中，请先结算');
       return;
     }
     if (index < 0 || index >= deviceList.length) return;
@@ -1058,13 +1040,7 @@ class HomeController extends GetxController {
   /// 不存在支付方式回退；登录态过期不重试。
   Future<void> startDrinking() async {
     if (currentDevice == null) {
-      Get.snackbar(
-        '提示',
-        '请先选择设备',
-        snackPosition: SnackPosition.BOTTOM,
-        backgroundColor: HomePromptColors.notice,
-        colorText: HomePromptColors.label,
-      );
+      WaterNotice.notice('请先选择设备');
       return;
     }
     if (_starting) return;
@@ -1077,11 +1053,11 @@ class HomeController extends GetxController {
       if (precheck.success && precheck.status != null) {
         final status = precheck.status!;
         if (status.isOffline) {
-          _err('设备离线，请稍后再试');
+          WaterNotice.error('设备离线，请稍后再试');
           return;
         }
         if (status.isDisabled) {
-          _err('设备已被禁用，请联系管理员');
+          WaterNotice.error('设备已被禁用，请联系管理员');
           return;
         }
         if (!status.isAvailable) {
@@ -1089,7 +1065,7 @@ class HomeController extends GetxController {
           _awaitingIdleAfterStop = false;
           isDrinking.value = true;
           _startStatusCheck();
-          _notice('设备正在使用中，可点击结算结束本次使用');
+          WaterNotice.notice('设备正在使用中，可点击结算结束本次使用');
           return;
         }
       }
@@ -1103,7 +1079,7 @@ class HomeController extends GetxController {
         // 专用提示，与启动被拒的码位提示分开：明确本次没有开始接水，
         // 服务端原因非空时附在括号里。
         final reason = switchSync.message;
-        _err(
+        WaterNotice.error(
           reason == null || reason.isEmpty
               ? '积分抵扣开关同步失败，本次未开始接水'
               : '积分抵扣开关同步失败（$reason），本次未开始接水',
@@ -1124,7 +1100,7 @@ class HomeController extends GetxController {
         isDrinking.value = true;
         _sessionStartedAt = startedAt;
         _startStatusCheck();
-        _ok('开始接水');
+        WaterNotice.success('开始接水');
         return;
       }
 
@@ -1165,7 +1141,7 @@ class HomeController extends GetxController {
             isDrinking.value = true;
             _sessionStartedAt = startedAt;
             _startStatusCheck();
-            _ok('开始接水');
+            WaterNotice.success('开始接水');
             return;
           }
         }
@@ -1182,7 +1158,7 @@ class HomeController extends GetxController {
         fallbackOutcome: fallbackOutcome,
       );
     } catch (e) {
-      _err('操作失败');
+      WaterNotice.error('操作失败');
     } finally {
       _starting = false;
     }
@@ -1201,7 +1177,7 @@ class HomeController extends GetxController {
 
       if (result.success) {
         _awaitingIdleAfterStop = true;
-        _ok('已结算');
+        WaterNotice.success('已结算');
         // 结算已完成：先刷新余额，再等出账后上报消费明细。
         unawaited(_loadBalances());
         unawaited(_loadUsageSummary());
@@ -1273,7 +1249,7 @@ class HomeController extends GetxController {
           if (consumption != null) {
             timer.cancel();
             _reportTimer = null;
-            _notice(_consumptionPrompt(consumption));
+            _showConsumption(consumption);
             await _loadBalances();
             unawaited(_loadUsageSummary());
             return;
@@ -1296,37 +1272,39 @@ class HomeController extends GetxController {
     });
   }
 
-  /// 消费明细的提示文案：无费用、积分抵扣、钱包支付三种信息按需出现；
+  /// 消费明细的账单式通知：无费用、积分抵扣、钱包支付三种信息按需出现；
   /// 开启预估水量时附带按当前比例换算的估算水量。
-  String _consumptionPrompt(SettlementConsumption consumption) {
-    if (consumption.noCharge) return '本次未产生费用';
-    final total = consumption.totalYuan.toStringAsFixed(2);
-    final buffer = StringBuffer();
-    if (consumption.scoreYuan <= 0) {
-      buffer.write('本次消费 ¥$total');
-    } else {
-      final score = consumption.scoreYuan.toStringAsFixed(2);
-      if (consumption.walletYuan <= 0) {
-        buffer.write('本次消费 ¥$total（积分抵扣 ¥$score）');
-      } else {
-        final wallet = consumption.walletYuan.toStringAsFixed(2);
-        buffer.write('本次消费 ¥$total（积分抵扣 ¥$score · 钱包支付 ¥$wallet）');
-      }
+  void _showConsumption(SettlementConsumption consumption) {
+    if (consumption.noCharge) {
+      WaterNotice.consumption(noCharge: true);
+      return;
     }
+    final score = consumption.scoreYuan > 0
+        ? consumption.scoreYuan.toStringAsFixed(2)
+        : null;
+    // 钱包支付只在积分抵扣之外另有支付时才报，和旧文案括号里的内容一致。
+    final wallet = score != null && consumption.walletYuan > 0
+        ? consumption.walletYuan.toStringAsFixed(2)
+        : null;
 
     final estimate = waterEstimate.value;
     final water = estimate.waterMillilitresForMilli(
       (consumption.totalYuan * 1000).round(),
     );
-    if (estimate.visible && water > 0) {
-      buffer.write(' · 水量约 ${formatEstimatedWater(water)}');
-    }
-    return buffer.toString();
+    WaterNotice.consumption(
+      noCharge: false,
+      totalYuan: consumption.totalYuan.toStringAsFixed(2),
+      scoreYuan: score,
+      walletYuan: wallet,
+      estimatedWater: estimate.visible && water > 0
+          ? formatEstimatedWater(water)
+          : null,
+    );
   }
 
   /// 按服务端返回码呈现失败原因。
   ///
-  /// 登录态过期和已知可操作的支付拒绝继续用 snackbar；其他设备失败弹出
+  /// 登录态过期和已知可操作的支付拒绝继续用轻提示；其他设备失败弹出
   /// 带脱敏诊断信息的对话框，便于用户把实际原因反馈回来。
   Future<void> _fail(
     DrinkResult result, {
@@ -1340,15 +1318,13 @@ class HomeController extends GetxController {
   }) async {
     final prompt = drinkFailurePrompt(result, fallback: fallback);
     if (prompt.isSessionExpired || prompt.isKnownActionable) {
-      Get.snackbar(
-        prompt.title,
-        prompt.message,
-        snackPosition: SnackPosition.BOTTOM,
-        backgroundColor: prompt.isSessionExpired
-            ? HomePromptColors.warning
-            : HomePromptColors.error,
-        colorText: HomePromptColors.label,
-      );
+      // 轻提示不显示标题行：登录过期时标题带有正文之外的信息，并进正文；
+      // 其余标题只是“失败”，正文本身已经说明原因。
+      if (prompt.isSessionExpired) {
+        WaterNotice.warning('${prompt.title}，${prompt.message}');
+      } else {
+        WaterNotice.error(prompt.message);
+      }
       return;
     }
 
@@ -1519,25 +1495,13 @@ class HomeController extends GetxController {
 
         if (success) {
           _removedDeviceIds.remove(deviceId);
-          _ok('设备添加成功');
+          WaterNotice.success('设备添加成功');
           loadDevices();
         } else {
-          Get.snackbar(
-            '失败',
-            '添加设备失败',
-            snackPosition: SnackPosition.BOTTOM,
-            backgroundColor: HomePromptColors.error,
-            colorText: HomePromptColors.label,
-          );
+          WaterNotice.error('添加设备失败');
         }
       } catch (e) {
-        Get.snackbar(
-          '错误',
-          '添加设备时出错',
-          snackPosition: SnackPosition.BOTTOM,
-          backgroundColor: HomePromptColors.error,
-          colorText: HomePromptColors.label,
-        );
+        WaterNotice.error('添加设备时出错');
       }
     }
   }
@@ -1589,10 +1553,10 @@ class HomeController extends GetxController {
         }
         await _saveDeviceOrder();
         deviceList.refresh();
-        _ok('已删除设备');
+        WaterNotice.success('已删除设备');
       }
     } catch (e) {
-      _err('删除失败');
+      WaterNotice.error('删除失败');
     }
   }
 
@@ -1600,29 +1564,4 @@ class HomeController extends GetxController {
   Future<void> logout() async {
     await AppController.to.logout();
   }
-
-  void _err(String msg) => Get.snackbar(
-    '错误',
-    msg,
-    snackPosition: SnackPosition.BOTTOM,
-    backgroundColor: HomePromptColors.error,
-    colorText: HomePromptColors.label,
-  );
-
-  void _notice(String msg) => Get.snackbar(
-    '提示',
-    msg,
-    snackPosition: SnackPosition.BOTTOM,
-    backgroundColor: HomePromptColors.notice,
-    colorText: HomePromptColors.label,
-  );
-
-  void _ok(String msg) => Get.snackbar(
-    '成功',
-    msg,
-    snackPosition: SnackPosition.BOTTOM,
-    backgroundColor: HomePromptColors.success,
-    colorText: HomePromptColors.label,
-    duration: const Duration(seconds: 1),
-  );
 }

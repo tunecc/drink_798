@@ -13,6 +13,7 @@ import 'package:drink_water_app/core/services/drink_api_service.dart';
 import 'package:drink_water_app/core/theme/app_theme.dart';
 import 'package:drink_water_app/features/account/account_controller.dart';
 import 'package:drink_water_app/features/account/account_page.dart';
+import 'package:drink_water_app/features/shared/water_notice.dart';
 
 class _FakeProbeApi extends DrinkApiService {
   _FakeProbeApi() : super.test();
@@ -176,6 +177,38 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(copied, 'abcdefghijkl');
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('a notice floats below the header with 16px side margins', (
+    tester,
+  ) async {
+    final service = await _serviceWith([
+      _account(id: 'a1', token: 'abcdefghijkl', name: 'Alice'),
+    ], 'a1');
+    await _pumpAccountPage(tester, service: service);
+
+    await tester.tap(find.byKey(accountCopyKey('a1')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+
+    expect(find.text('主 Token已复制到剪贴板'), findsOneWidget);
+    final notice = tester.getRect(find.byKey(waterNoticeKey));
+    expect(notice.top, closeTo(WaterNotice.topOffset, 1));
+    final page = tester.getRect(find.byType(GetMaterialApp));
+    expect(notice.left, greaterThanOrEqualTo(WaterNotice.sideMargin));
+    expect(
+      notice.right,
+      lessThanOrEqualTo(page.right - WaterNotice.sideMargin),
+    );
+    // 账号管理有自己的顶栏：通知整个落在顶栏下方，不压返回键和标题。
+    final header = tester.getRect(find.byKey(accountBackKey));
+    expect(
+      header.bottom,
+      lessThanOrEqualTo(notice.top),
+      reason: '通知压住了顶栏：顶栏到 ${header.bottom}，通知从 ${notice.top} 开始',
+    );
     await tester.pump(const Duration(seconds: 5));
     await tester.pumpAndSettle();
   });

@@ -14,6 +14,7 @@ import 'package:drink_water_app/core/theme/app_theme.dart';
 import 'package:drink_water_app/features/account/account_controller.dart';
 import 'package:drink_water_app/features/account/account_page.dart';
 import 'package:drink_water_app/features/home/home_palette.dart';
+import 'package:drink_water_app/features/shared/water_notice.dart';
 
 class _FakeAccountApi extends DrinkApiService {
   _FakeAccountApi() : super.test();
@@ -496,9 +497,10 @@ void main() {
             child: FilledButton(
               key: _fakeLoginSuccessKey,
               onPressed: () async {
-                // 真实短信登录成功会先弹“登录成功”snackbar，再走回调；
-                // Get.back() 在 snackbar 打开时只会关掉 snackbar，不能用来返回。
-                Get.snackbar('成功', '登录成功');
+                // 真实短信登录成功会先弹“登录成功”轻提示，再走回调。账号页
+                // 用 Get.close(1) 而不是 Get.back() 返回，这里在提示还显示着
+                // 的时候触发回调，确认回到账号页不依赖提示是否已经收起。
+                WaterNotice.success('登录成功');
                 await store.replaceAll([
                   _account(id: 'a1', name: 'Alice'),
                   _account(id: 'a2', name: 'Carol'),

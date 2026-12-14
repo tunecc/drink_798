@@ -27,6 +27,7 @@ import 'package:drink_water_app/features/home/water_refresh_indicator.dart';
 import 'package:drink_water_app/features/records/score_records_controller.dart';
 import 'package:drink_water_app/features/records/score_records_page.dart';
 import 'package:drink_water_app/features/scanner/scanner_page.dart';
+import 'package:drink_water_app/features/shared/water_notice.dart';
 import 'package:drink_water_app/features/usage/usage_history_controller.dart';
 import 'package:drink_water_app/features/usage/usage_history_page.dart';
 import 'package:drink_water_app/features/wallet/wallet_controller.dart';
@@ -86,14 +87,23 @@ Future<FakeHomeApiService> pumpHomePage(
   return service;
 }
 
-/// GetX 的 snackbar 会排自动收起 Timer，队列里还可能压着下一条，
-/// 固定清空两轮再确认树里没有残留，和登录页装置保持一致。
+/// 轻提示会排自动收起的 Timer，队列里还可能压着下一条；统一从这里收干净，
+/// 再确认树里没有残留，和登录页装置保持一致。
+///
+/// 收之前照旧把时间推过结算上报的轮询窗口（每 2 秒一次，最多 5 次）：不少
+/// 用例结尾刚停止接水，不推完的话轮询 Timer 会活到测试结束之后。
 Future<void> dismissSnack(WidgetTester tester) async {
   for (var i = 0; i < 2; i++) {
     await tester.pump(const Duration(seconds: 6));
     await tester.pump(const Duration(milliseconds: 900));
   }
-  expect(find.byType(GetSnackBar), findsNothing);
+  // 退场动画要到时长之后的那一帧才算结束，固定多推 1 毫秒。
+  final done = WaterNotice.dismissAll();
+  await tester.pump();
+  await tester.pump(WaterNotice.exitDuration + const Duration(milliseconds: 1));
+  await tester.pump();
+  await done;
+  expect(find.byKey(waterNoticeKey), findsNothing);
 }
 
 /// 只暴露当前账号的 [AccountService] 替身；首页只读这几项身份信息。
@@ -1502,7 +1512,7 @@ void main() {
       controller.selectedDeviceIndex.value = 0;
       await controller.selectDevice(0);
 
-      // removeDevice reports success through Get.snackbar, so provide only
+      // removeDevice reports success through the shared notice, so provide only
       // the overlay context without starting the controller lifecycle.
       await tester.pumpWidget(const GetMaterialApp(home: SizedBox.shrink()));
       await tester.pump();
@@ -3070,7 +3080,7 @@ void main() {
       await tester.pump();
 
       await tester.pump(const Duration(seconds: 6));
-      // snackbar 默认 3 秒自动收起：上报落在第 5~7 秒，断言必须在收起前。
+      // 消费通知显示 5 秒才收起：上报落在第 5~7 秒，第 8 秒断言时它还在。
       await tester.pump(const Duration(seconds: 2));
 
       expect(find.textContaining('积分抵扣'), findsOneWidget);
@@ -3877,10 +3887,10 @@ void main() {
       );
       await pumpHomePage(tester, api: api);
 
-      // GetX 的 snackbar 队列有节流，条与条之间会隔帧，固定泵两轮不一定排空；
-      // 这里按"还在就继续排"循环，否则残留守布会把 Ticker 泄漏到下一个测试。
+      // 轻提示有退场动画和自动收起的 Timer；这里按"还在就继续收"循环，否则
+      // 残留的卡片会把 Ticker 泄漏到下一个测试。
       Future<void> drain() async {
-        for (var i = 0; i < 6 && find.byType(GetSnackBar).evaluate().isNotEmpty; i++) {
+        for (var i = 0; i < 6 && find.byKey(waterNoticeKey).evaluate().isNotEmpty; i++) {
           await tester.pump(const Duration(seconds: 5));
           await tester.pump(const Duration(milliseconds: 900));
         }
@@ -3903,7 +3913,7 @@ void main() {
       await tester.pump();
       expect(api.deviceListCalls, 2, reason: '过期分支残留了排队标记');
       await drain();
-      expect(find.byType(GetSnackBar), findsNothing);
+      expect(find.byKey(waterNoticeKey), findsNothing);
     });
   });
 
@@ -4324,20 +4334,21 @@ void main() {
   });
 
   group('round 5 prompts', () {
-    GetSnackBar snack(WidgetTester tester) =>
-        tester.widget<GetSnackBar>(find.byType(GetSnackBar));
+    // 提示统一成顶部的水主题卡片后，类型只由圆形图标底里的图标表达，卡面与
+    // 正文是中性的。所以量的是：图标压在自己的图标底上（非文字 3:1）、正文
+    // 压在卡面上（4.5:1），三种语义色的色相差与彩度落在图标色上。
+    Color glyphInk(WidgetTester tester) =>
+        tester.widget<Icon>(find.byKey(waterNoticeGlyphKey)).color!;
+    Color badgeFill(WidgetTester tester) =>
+        (tester.widget<Container>(find.byKey(waterNoticeIconKey)).decoration
+                as BoxDecoration)
+            .color!;
+    Color cardFill(WidgetTester tester) =>
+        (tester.widget<DecoratedBox>(find.byKey(waterNoticeKey)).decoration
+                as BoxDecoration)
+            .color!;
 
-    // GetSnackBar 没有 colorText 这个字段：Get.snackbar 的 colorText 是被揉进
-    // 标题与正文的 TextStyle 里的，所以只能读渲染出来的那段文字。
-    Color snackLabel(WidgetTester tester, String message) => textColorAt(
-      tester,
-      find.descendant(
-        of: find.byType(GetSnackBar),
-        matching: find.text(message),
-      ),
-    );
-
-    /// 色相（度）。提示条靠颜色本身表达"是哪一类"，所以三色相必须分得开。
+    /// 色相（度）。图标色要表达"是哪一类提示"，所以三色相必须分得开。
     double hueOf(Color c) {
       final max = [c.r, c.g, c.b].reduce(math.max);
       final min = [c.r, c.g, c.b].reduce(math.min);
@@ -4365,9 +4376,10 @@ void main() {
     ) async {
       // 规格那句没有模式限定词，"both colour schemes" 就得两种都量。
       for (final brightness in [Brightness.light, Brightness.dark]) {
-        final kinds = <String, ({Color bg, Color fg})>{};
+        final kinds =
+            <String, ({Color card, Color fill, Color glyph, Color ink})>{};
 
-        // 1. 会话过期 → 警告色
+        // 1. 会话过期 → 警告
         Get.reset();
         final expired = HangingDeviceListApiService(
           devices: const [
@@ -4379,8 +4391,14 @@ void main() {
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 700));
         kinds['warning'] = (
-          bg: snack(tester).backgroundColor,
-          fg: snackLabel(tester, '登录已过期，请在账号管理中重新检测或切换账号'),
+          card: cardFill(tester),
+          fill: badgeFill(tester),
+          glyph: glyphInk(tester),
+          ink: textColorIn(
+            tester,
+            waterNoticeKey,
+            '登录已过期，请在账号管理中重新检测或切换账号',
+          ),
         );
         await dismissSnack(tester);
 
@@ -4400,8 +4418,10 @@ void main() {
         await tester.tap(find.byKey(primaryActionKey));
         await tester.pump();
         kinds['error'] = (
-          bg: snack(tester).backgroundColor,
-          fg: snackLabel(tester, '账户欠费，请充值后再使用'),
+          card: cardFill(tester),
+          fill: badgeFill(tester),
+          glyph: glyphInk(tester),
+          ink: textColorIn(tester, waterNoticeKey, '账户欠费，请充值后再使用'),
         );
         await dismissSnack(tester);
 
@@ -4411,8 +4431,10 @@ void main() {
         await tester.tap(find.byKey(primaryActionKey));
         await tester.pump();
         kinds['success'] = (
-          bg: snack(tester).backgroundColor,
-          fg: snackLabel(tester, '开始接水'),
+          card: cardFill(tester),
+          fill: badgeFill(tester),
+          glyph: glyphInk(tester),
+          ink: textColorIn(tester, waterNoticeKey, '开始接水'),
         );
         // 收个尾把接水状态关掉：轮询用的是周期 Timer，不解散会活到测试结束之后。
         await tester.tap(find.byKey(primaryActionKey));
@@ -4420,30 +4442,35 @@ void main() {
 
         for (final entry in kinds.entries) {
           expect(
-            entry.value.bg.a,
+            entry.value.card.a,
             1.0,
             reason:
-                '$brightness 下 ${entry.key} 提示的底是半透明的，标签实际压在哪一档背景上说不准',
+                '$brightness 下 ${entry.key} 提示的卡面是半透明的，正文实际压在哪一档背景上说不准',
           );
           expect(
-            contrast(entry.value.fg, entry.value.bg),
+            contrastOn(entry.value.ink, entry.value.card),
             greaterThanOrEqualTo(4.5),
-            reason: '$brightness 下 ${entry.key} 提示的标签压在自己的底上读不出',
+            reason: '$brightness 下 ${entry.key} 提示的正文压在卡面上读不出',
           );
-          // 色相差要成立，先要每一块真的带色：三块灰的色相都是 0，
-          // 只比色相距离的话，两块无色的底也能蒙过这一段。
           expect(
-            chromaOf(entry.value.bg),
+            contrast(entry.value.glyph, entry.value.fill),
+            greaterThanOrEqualTo(3.0),
+            reason: '$brightness 下 ${entry.key} 提示的图标压在图标底上看不清',
+          );
+          // 色相差要成立，先要每一个都真的带色：三块灰的色相都是 0，
+          // 只比色相距离的话，三个无色的图标也能蒙过这一段。
+          expect(
+            chromaOf(entry.value.glyph),
             greaterThanOrEqualTo(0.3),
             reason:
-                '$brightness 下 ${entry.key} 的底几乎没有彩度，色相承载不了「是哪一类提示」',
+                '$brightness 下 ${entry.key} 的图标色几乎没有彩度，色相承载不了「是哪一类提示」',
           );
         }
         final names = kinds.keys.toList();
         for (var i = 0; i < names.length; i++) {
           for (var j = i + 1; j < names.length; j++) {
-            final a = hueOf(kinds[names[i]]!.bg);
-            final b = hueOf(kinds[names[j]]!.bg);
+            final a = hueOf(kinds[names[i]]!.glyph);
+            final b = hueOf(kinds[names[j]]!.glyph);
             expect(
               (a - b).abs(),
               greaterThanOrEqualTo(20.0),
@@ -4455,12 +4482,11 @@ void main() {
       }
     });
 
-    // 这三处提示在改造前根本没写底色，落到 GetX 的默认底 Colors.grey.withOpacity(0.2)：
-    // 一层两成透明的灰 wash，标签颜色还不是我们自己定的（Get.snackbar 走
-    // colorText ?? iconColor ?? Colors.black）。第 5 轮给它们各自钉上了 notice 面，
-    // 所以这里量的不再是那块默认灰，而是规格点名的"中性提示"本身：实底、4.5、
-    // 并且不带任何语义色相，不会被看成成功／警告／错误里的哪一种。
-    testWidgets('the plain blocking notice stays legible and carries no hue', (
+    // 这三处提示在改造前落到 GetX 的默认底上，第 5 轮给它们钉了一块中性的灰面。
+    // 现在卡面统一是水主题的中性表面，类型只由品牌蓝的图标表达：不会被看成
+    // 成功／警告／错误里的哪一种。这里量首页真实触发出来的那一条，确认它走的
+    // 是统一的轻提示，而不是页面另起的一块面。
+    testWidgets('the plain blocking notice stays legible on a neutral card', (
       tester,
     ) async {
       for (final brightness in [Brightness.light, Brightness.dark]) {
@@ -4472,30 +4498,24 @@ void main() {
 
         await tester.tap(find.byKey(deviceTileKey('101')));
         await tester.pump();
-        final s = snack(tester);
+        final card = cardFill(tester);
         expect(
-          s.backgroundColor.a,
-          1.0,
-          reason: '$brightness 下中性提示的底不是实底，白字压在哪一档背景上说不准',
-        );
-        // 同一类中性提示共用同一块面：三处 guard 不能各挑一个灰。
-        expect(
-          s.backgroundColor.toARGB32(),
-          HomePromptColors.notice.toARGB32(),
-          reason: '$brightness 下中性提示没走 notice 这一块面',
+          card,
+          HomePalette.of(tester.element(find.byKey(waterNoticeKey))).card,
+          reason: '$brightness 下中性提示的卡面不是水主题卡面',
         );
         expect(
-          contrast(snackLabel(tester, '正在接水中，请先结算'), s.backgroundColor),
+          contrastOn(
+            textColorIn(tester, waterNoticeKey, '正在接水中，请先结算'),
+            card,
+          ),
           greaterThanOrEqualTo(4.5),
-          reason: '$brightness 下中性提示的标签读不出',
+          reason: '$brightness 下中性提示的正文读不出',
         );
-        // 规格里那句"中性提示不带任何语义色相"：这块底必须是无彩度的，
-        // 不能让人把「请先结算」看成成功／警告／错误里的哪一种。
-        expect(
-          chromaOf(s.backgroundColor),
-          lessThan(0.15),
-          reason: '$brightness 下中性提示带上了彩度，会和三类语义提示撞色',
-        );
+        // 类型只在图标上：品牌蓝，不是三种语义色里的任何一种。
+        final glyph = tester.widget<Icon>(find.byKey(waterNoticeGlyphKey));
+        expect(glyph.icon, Ionicons.information_circle);
+        expect(glyph.color, HomePalette.of(tester.element(find.byKey(waterNoticeKey))).brandInk);
         // 关掉接水，周期轮询的 Timer 不能留到测试结束之后。
         await tester.tap(find.byKey(primaryActionKey));
         await dismissSnack(tester);
@@ -4515,26 +4535,81 @@ void main() {
         await tester.pump(const Duration(milliseconds: 700));
         await tester.tap(find.text('保存'));
         await tester.pump();
-        final s = snack(tester);
+        final card = cardFill(tester);
         expect(
-          s.backgroundColor.a,
+          card.a,
           1.0,
-          reason: '$brightness 下备注保存提示的底是半透明的',
+          reason: '$brightness 下备注保存提示的卡面是半透明的',
         );
         expect(
-          contrast(snackLabel(tester, '备注已保存'), s.backgroundColor),
+          contrastOn(textColorIn(tester, waterNoticeKey, '备注已保存'), card),
           greaterThanOrEqualTo(4.5),
-          reason: '$brightness 下备注保存提示的标签读不出',
+          reason: '$brightness 下备注保存提示的正文读不出',
         );
-        // 同一类语义必须同一块底：这条和控制器里的成功提示不能各走各的。
+        // 同一类语义必须同一种表达：这条和控制器里的成功提示不能各走各的。
+        final glyph = tester.widget<Icon>(find.byKey(waterNoticeGlyphKey));
+        expect(glyph.icon, Ionicons.checkmark_circle);
         expect(
-          hueOf(s.backgroundColor),
-          closeTo(hueOf(HomePromptColors.success), 1),
+          glyph.color,
+          brightness == Brightness.dark
+              ? HomePromptColors.successDark
+              : HomePromptColors.success,
           reason: '$brightness 下备注保存提示和成功提示不是同一类颜色',
         );
         await dismissSnack(tester);
       }
     });
+  });
+
+  group('notice placement', () {
+    // 首页的顶栏比别的页面高：状态行下面还有接水时的进度条。通知要整个落在
+    // 它们下方，也不能压到底部的主按钮。320x568 走的是紧凑布局。
+    testWidgets(
+      'a notice clears the status pill, the progress bar and the primary action',
+      (tester) async {
+        for (final size in [const Size(400, 900), const Size(320, 568)]) {
+          Get.reset();
+          await pumpHomePage(tester, size: size);
+          await tester.tap(find.byKey(primaryActionKey));
+          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 300));
+
+          final notice = tester.getRect(find.byKey(waterNoticeKey));
+          expect(notice.top, closeTo(WaterNotice.topOffset, 1), reason: '$size');
+          expect(notice.left, WaterNotice.sideMargin, reason: '$size');
+          expect(
+            notice.right,
+            size.width - WaterNotice.sideMargin,
+            reason: '$size',
+          );
+
+          final pill = tester.getRect(find.byKey(statusPillKey));
+          final progress = tester.getRect(find.byKey(statusProgressKey));
+          expect(
+            pill.bottom,
+            lessThanOrEqualTo(notice.top),
+            reason: '$size 下通知压住了状态胶囊',
+          );
+          expect(
+            progress.bottom,
+            lessThanOrEqualTo(notice.top),
+            reason:
+                '$size 下通知压住了进度条：进度条到 ${progress.bottom}，通知从 ${notice.top} 开始',
+          );
+          final action = tester.getRect(find.byKey(primaryActionKey));
+          expect(
+            notice.bottom,
+            lessThanOrEqualTo(action.top),
+            reason: '$size 下通知压住了主按钮',
+          );
+
+          // 收尾：关掉接水，周期轮询的 Timer 不能留到测试结束之后。
+          await dismissSnack(tester);
+          await tester.tap(find.byKey(primaryActionKey));
+          await dismissSnack(tester);
+        }
+      },
+    );
   });
 
   group('round 6 claims', () {

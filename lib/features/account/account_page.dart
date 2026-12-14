@@ -7,6 +7,7 @@ import '../../core/utils/account_display.dart';
 import '../../core/utils/score_money.dart';
 import '../home/home_palette.dart';
 import '../login/login_page.dart';
+import '../shared/water_notice.dart';
 import 'account_controller.dart';
 
 const accountPageKey = Key('accountPage');
@@ -287,7 +288,8 @@ class _AccountPageState extends State<AccountPage> {
 
   void _handleLoginSuccess() {
     // 登录页由账号管理压栈打开，成功后回到这里并同步新账号与当前标记。
-    // 不能用 Get.back()：登录成功会先弹 snackbar，GetX 此时只会关掉 snackbar。
+    // 用 Get.close(1) 直接返回：轻提示是根 Overlay 上的条目而不是路由，
+    // 不参与返回栈，这里的返回不会被它拦下。
     Get.close(1);
     _controller.reloadAccounts();
   }
@@ -361,12 +363,7 @@ class _AccountPageState extends State<AccountPage> {
     if (message.isEmpty) return;
     // 状态没变时（网络错误、限流、账号不存在）只能靠这条提示告诉用户检测
     // 实际执行过以及失败原因。
-    Get.snackbar(
-      '检测结果',
-      message,
-      snackPosition: SnackPosition.BOTTOM,
-      duration: const Duration(seconds: 4),
-    );
+    WaterNotice.notice(message, duration: const Duration(seconds: 4));
   }
 
   Future<void> _showImportDialog(BuildContext context) async {
@@ -410,29 +407,23 @@ class _AccountPageState extends State<AccountPage> {
       final errors = outcome.errors.isEmpty
           ? ''
           : '\n部分行未导入：\n${outcome.errors.join('\n')}';
-      Get.snackbar(
-        '成功',
+      WaterNotice.success(
         '已导入 ${outcome.savedCount} 个账号$notices$errors',
-        snackPosition: SnackPosition.BOTTOM,
         duration: Duration(
           seconds: outcome.errors.isEmpty && outcome.notices.isEmpty ? 3 : 8,
         ),
       );
     } else if (outcome.duplicateOnly) {
       // 已存在的 Token 不是无效 Token：不能提示"无效或已过期"。
-      Get.snackbar(
-        '提示',
+      WaterNotice.notice(
         '该 Token 已在账号列表中，无需重复导入',
-        snackPosition: SnackPosition.BOTTOM,
         duration: const Duration(seconds: 4),
       );
     } else {
-      Get.snackbar(
-        '导入失败',
+      WaterNotice.error(
         outcome.errors.isEmpty
             ? 'Token 无效或已过期'
             : outcome.errors.join('\n'),
-        snackPosition: SnackPosition.BOTTOM,
         duration: const Duration(seconds: 8),
       );
     }
