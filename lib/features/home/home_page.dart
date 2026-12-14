@@ -15,13 +15,13 @@ import '../../core/services/diagnostic_log.dart';
 import '../../core/utils/score_money.dart';
 import '../account/account_page.dart';
 import '../records/score_records_page.dart';
+import '../shared/water_notice.dart';
 import '../usage/usage_history_page.dart';
 import '../wallet/wallet_page.dart';
 import 'device_detail_sheet.dart';
 import 'device_failure_dialog.dart';
 import 'home_controller.dart';
 import 'home_palette.dart';
-import 'home_prompt_colors.dart';
 import 'water_refresh_indicator.dart';
 
 /// 页面结构锚点。widget 测试靠这些 key 取"实际绘制的表面与文字颜色"，
@@ -1817,14 +1817,7 @@ class _NoteEditDialogState extends State<_NoteEditDialog> {
           onPressed: () {
             widget.controller.saveDeviceNote(widget.device.id, _text.text);
             Navigator.pop(context);
-            Get.snackbar(
-              '成功',
-              '备注已保存',
-              snackPosition: SnackPosition.BOTTOM,
-              duration: const Duration(seconds: 1),
-              backgroundColor: HomePromptColors.success,
-              colorText: HomePromptColors.label,
-            );
+            WaterNotice.success('备注已保存');
           },
           child: const Text('保存'),
         ),

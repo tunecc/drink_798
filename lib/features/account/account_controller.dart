@@ -8,6 +8,7 @@ import '../../core/models/account.dart';
 import '../../core/models/account_balance.dart';
 import '../../core/services/account_service.dart';
 import '../../core/services/drink_api_service.dart';
+import '../shared/water_notice.dart';
 
 /// 单个账号卡片的余额快照。
 ///
@@ -193,19 +194,15 @@ class AccountController extends GetxController {
     final hasMain = account.token.trim().isNotEmpty;
     final token = hasMain ? account.token : account.appToken;
     if (token.trim().isEmpty) {
-      Get.snackbar(
-        '提示',
+      WaterNotice.notice(
         '该账号还没有可复制的 Token',
-        snackPosition: SnackPosition.BOTTOM,
         duration: const Duration(seconds: 2),
       );
       return;
     }
     Clipboard.setData(ClipboardData(text: token));
-    Get.snackbar(
-      '已复制',
+    WaterNotice.success(
       '${hasMain ? '主 Token' : '设备 Token'}已复制到剪贴板',
-      snackPosition: SnackPosition.BOTTOM,
       duration: const Duration(seconds: 2),
     );
   }

@@ -12,6 +12,7 @@ import 'package:drink_water_app/features/home/home_controller.dart';
 import 'package:drink_water_app/features/home/home_page.dart';
 import 'package:drink_water_app/features/login/login_controller.dart';
 import 'package:drink_water_app/features/login/login_page.dart';
+import 'package:drink_water_app/features/shared/water_notice.dart';
 
 import 'fake_account_service.dart';
 import 'fake_drink_api_service.dart';
@@ -66,14 +67,22 @@ Future<FakeDrinkApiService> pumpLoginPage(
   return service;
 }
 
-/// GetX 的 snackbar 会排一个自动收起 Timer，队列里还可能压着下一条，
-/// 只清一次会留下 pending timer，所以固定清空两轮再确认树里没有残留。
+/// 轻提示会排自动收起的 Timer，队列里还可能压着下一条，只清一次会留下
+/// pending timer；照旧先把时间推过验证码倒计时这类周期任务，再统一收干净
+/// 并确认树里没有残留。
+///
+/// 退场动画要到时长之后的那一帧才算结束，所以固定多推 1 毫秒。
 Future<void> dismissSnack(WidgetTester tester) async {
   for (var i = 0; i < 2; i++) {
     await tester.pump(const Duration(seconds: 6));
     await tester.pumpAndSettle();
   }
-  expect(find.byType(GetSnackBar), findsNothing);
+  final done = WaterNotice.dismissAll();
+  await tester.pump();
+  await tester.pump(WaterNotice.exitDuration + const Duration(milliseconds: 1));
+  await tester.pump();
+  await done;
+  expect(find.byKey(waterNoticeKey), findsNothing);
 }
 
 TextField captchaTextField(WidgetTester tester) =>
@@ -568,8 +577,8 @@ void main() {
       await tester.enterText(find.byKey(captchaFieldKey), '1234');
       await tester.tap(find.text('获取验证码'));
       await tester.pumpAndSettle();
-      // 先收起"验证码已发送"这条：GetX 的 snackbar 队列会把后一条挤到
-      // 测试结束之后才显示。
+      // 先收起"验证码已发送"这条：同一时刻只显示一条通知，后一条要等它
+      // 收起后才出现，会拖到测试结束之后。
       await dismissSnack(tester);
 
       await tester.enterText(find.byKey(const Key('smsField')), '654321');
@@ -580,8 +589,8 @@ void main() {
       expect(api.loginCalls, 1);
       expect(api.lastPhone, '13800001111');
       expect(api.lastSmsCode, '654321');
-      // 失败原因文案由 GetX snackbar 队列驱动，同一测试里连续两条的排队时机
-      // 不稳定；拒绝路径的"透出原因"已由上一条用例覆盖，这里只验证仍停在原步。
+      // 失败原因是否透出已由上一条用例覆盖；同一用例里连发两条时后一条要
+      // 排队，出现时机不稳定，这里只验证仍停在原步。
       expect(find.text('输入验证码'), findsOneWidget);
       await dismissSnack(tester);
       await tester.pump();
@@ -622,6 +631,44 @@ void main() {
         findsNWidgets(2),
         reason: 'phone and captcha panels together expose two fields',
       );
+    });
+  });
+
+  group('notice placement', () {
+    // 登录页没有顶栏，通知落在与其它页面相同的位置：安全区下方统一距离，
+    // 左右至少各留 16，并且画在页面内容之上。
+    testWidgets('a validation notice floats at the top with wide side margins', (
+      tester,
+    ) async {
+      await pumpLoginPage(tester);
+
+      await tester.tap(find.text('获取验证码'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+
+      // 输入框的占位文字也是“请输入手机号”，只认通知里的那一个。
+      expect(
+        find.descendant(
+          of: find.byKey(waterNoticeKey),
+          matching: find.text('请输入手机号'),
+        ),
+        findsOneWidget,
+      );
+      final notice = tester.getRect(find.byKey(waterNoticeKey));
+      expect(notice.top, closeTo(WaterNotice.topOffset, 1));
+      final page = tester.getRect(find.byType(GetMaterialApp));
+      expect(notice.left, greaterThanOrEqualTo(WaterNotice.sideMargin));
+      expect(
+        notice.right,
+        lessThanOrEqualTo(page.right - WaterNotice.sideMargin),
+      );
+      // 通知在页面之上：它中心那一下点到的是通知自己，于是被关掉。
+      await tester.tapAt(notice.center);
+      await tester.pump();
+      await tester.pump(WaterNotice.exitDuration + const Duration(milliseconds: 1));
+      await tester.pump();
+      expect(find.byKey(waterNoticeKey), findsNothing);
+      expect(find.text('输入验证码'), findsNothing, reason: '空手机号不该发出请求');
     });
   });
 }

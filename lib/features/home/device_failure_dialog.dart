@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 
 import '../../core/services/diagnostic_log.dart';
+import '../shared/water_notice.dart';
 import 'home_palette.dart';
 
 const deviceFailureDialogKey = Key('deviceFailureDialog');
@@ -16,8 +17,8 @@ const diagnosticsHistoryCloseKey = Key('diagnosticsHistoryClose');
 
 /// Shows a device-operation failure that carries a copyable diagnostic.
 ///
-/// Falls back to a snackbar when no navigator context exists (for example a
-/// controller exercised without a widget tree).
+/// Falls back to a transient notice when no navigator context exists (for
+/// example a controller exercised without a widget tree).
 Future<void> showDeviceFailureDialog({
   required String title,
   required String message,
@@ -26,10 +27,9 @@ Future<void> showDeviceFailureDialog({
 }) async {
   final targetContext = context ?? Get.context;
   if (targetContext == null) {
-    Get.snackbar(
-      title,
-      message,
-      snackPosition: SnackPosition.BOTTOM,
+    // 轻提示不显示标题行：这里的标题是失败原因，并进正文而不是丢掉。
+    WaterNotice.error(
+      '$title：$message',
       duration: const Duration(seconds: 6),
     );
     return;
@@ -139,10 +139,8 @@ class _DiagnosticsHistoryDialogState extends State<_DiagnosticsHistoryDialog> {
     if (text.isEmpty) return;
     await Clipboard.setData(ClipboardData(text: text));
     if (!mounted) return;
-    Get.snackbar(
-      '已复制',
+    WaterNotice.success(
       '诊断信息已复制到剪贴板',
-      snackPosition: SnackPosition.BOTTOM,
       duration: const Duration(seconds: 2),
     );
   }

@@ -8,6 +8,7 @@ import '../../core/models/account.dart';
 import '../../core/services/account_service.dart';
 import '../../core/services/drink_api_service.dart';
 import '../home/home_page.dart';
+import '../shared/water_notice.dart';
 
 /// 登录页面控制器
 class LoginController extends GetxController {
@@ -80,13 +81,7 @@ class LoginController extends GetxController {
       captchaImage.value = data;
     } catch (e) {
       if (request != _captchaRequest) return;
-      Get.snackbar(
-        '错误',
-        '获取验证码失败，请点击重试',
-        snackPosition: SnackPosition.BOTTOM,
-        backgroundColor: Colors.red,
-        colorText: Colors.white,
-      );
+      WaterNotice.error('获取验证码失败，请点击重试');
     }
   }
 
@@ -104,11 +99,11 @@ class LoginController extends GetxController {
   /// 发送短信验证码
   Future<void> sendSmsCode() async {
     if (phoneController.text.isEmpty) {
-      Get.snackbar('提示', '请输入手机号', snackPosition: SnackPosition.BOTTOM);
+      WaterNotice.notice('请输入手机号');
       return;
     }
     if (captchaController.text.isEmpty) {
-      Get.snackbar('提示', '请输入图形验证码', snackPosition: SnackPosition.BOTTOM);
+      WaterNotice.notice('请输入图形验证码');
       return;
     }
 
@@ -126,32 +121,14 @@ class LoginController extends GetxController {
 
       if (result.success) {
         isSmsSent.value = true;
-        Get.snackbar(
-          '成功',
-          '验证码已发送至 ${phoneController.text}',
-          snackPosition: SnackPosition.BOTTOM,
-          backgroundColor: Colors.green,
-          colorText: Colors.white,
-        );
+        WaterNotice.success('验证码已发送至 ${phoneController.text}');
       } else {
         // 透出服务端原因，区分「图形验证码错误」与网络/格式异常
-        Get.snackbar(
-          '失败',
-          result.message ?? '发送失败',
-          snackPosition: SnackPosition.BOTTOM,
-          backgroundColor: Colors.red,
-          colorText: Colors.white,
-        );
+        WaterNotice.error(result.message ?? '发送失败');
         refreshCaptcha();
       }
     } catch (e) {
-      Get.snackbar(
-        '错误',
-        '发送失败：$e',
-        snackPosition: SnackPosition.BOTTOM,
-        backgroundColor: Colors.red,
-        colorText: Colors.white,
-      );
+      WaterNotice.error('发送失败：$e');
     } finally {
       isSendingSms.value = false;
     }
@@ -160,11 +137,11 @@ class LoginController extends GetxController {
   /// 登录
   Future<void> login() async {
     if (phoneController.text.isEmpty) {
-      Get.snackbar('提示', '请输入手机号', snackPosition: SnackPosition.BOTTOM);
+      WaterNotice.notice('请输入手机号');
       return;
     }
     if (smsCodeController.text.isEmpty) {
-      Get.snackbar('提示', '请输入短信验证码', snackPosition: SnackPosition.BOTTOM);
+      WaterNotice.notice('请输入短信验证码');
       return;
     }
 
@@ -189,25 +166,17 @@ class LoginController extends GetxController {
           final missing = platform == TokenPlatform.app
               ? (account == null || account.token.isEmpty)
               : (account == null || account.appToken.isEmpty);
-          Get.snackbar(
-            '成功',
+          WaterNotice.success(
             missing
                 ? (platform == TokenPlatform.app
                       ? '设备登录成功！接水消费、钱包与充值已可用；查看积分请再完成积分登录'
                       : '积分登录成功！积分记录已可用；接水消费与充值请再完成设备登录')
                 : '登录成功！主 Token 与设备 Token 均已就绪',
-            snackPosition: SnackPosition.BOTTOM,
-            backgroundColor: Colors.green,
-            colorText: Colors.white,
             duration: Duration(seconds: missing ? 6 : 3),
           );
         } else {
-          Get.snackbar(
-            '提示',
+          WaterNotice.warning(
             '登录成功，但账号保存失败；请稍后在账号管理中重新导入',
-            snackPosition: SnackPosition.BOTTOM,
-            backgroundColor: Colors.orange,
-            colorText: Colors.white,
             duration: const Duration(seconds: 8),
           );
         }
@@ -215,24 +184,17 @@ class LoginController extends GetxController {
       } else {
         // 透出服务端原因。code 为 null 表示请求未完成或响应无法解析，
         // 此时 message 是具体的技术原因，不能一律说成验证码错误。
+        // 轻提示不显示标题行：“登录异常”带有正文之外的信息，并进正文。
         final detail = result.message ?? '登录失败';
-        Get.snackbar(
-          result.code == null ? '登录异常' : '登录失败',
-          result.isSessionExpired ? '登录已过期，请重试' : detail,
-          snackPosition: SnackPosition.BOTTOM,
-          backgroundColor: Colors.red,
-          colorText: Colors.white,
-          duration: const Duration(seconds: 8),
-        );
+        final message = result.isSessionExpired
+            ? '登录已过期，请重试'
+            : result.code == null
+            ? (result.message == null ? '登录异常' : '登录异常：$detail')
+            : detail;
+        WaterNotice.error(message, duration: const Duration(seconds: 8));
       }
     } catch (e) {
-      Get.snackbar(
-        '错误',
-        '登录失败：$e',
-        snackPosition: SnackPosition.BOTTOM,
-        backgroundColor: Colors.red,
-        colorText: Colors.white,
-      );
+      WaterNotice.error('登录失败：$e');
     } finally {
       isLoading.value = false;
     }
@@ -242,7 +204,7 @@ class LoginController extends GetxController {
   Future<void> loginWithToken() async {
     final raw = tokenController.text.trim();
     if (raw.isEmpty) {
-      Get.snackbar('提示', '请输入 Token', snackPosition: SnackPosition.BOTTOM);
+      WaterNotice.notice('请输入 Token');
       return;
     }
 
@@ -258,44 +220,26 @@ class LoginController extends GetxController {
           lines.add('部分行未导入：');
           lines.addAll(outcome.errors);
         }
-        Get.snackbar(
-          '成功',
+        WaterNotice.success(
           lines.join('\n'),
-          snackPosition: SnackPosition.BOTTOM,
-          backgroundColor: Colors.green,
-          colorText: Colors.white,
-          duration: Duration(
-            seconds: outcome.errors.isEmpty ? 3 : 8,
-          ),
+          duration: Duration(seconds: outcome.errors.isEmpty ? 3 : 8),
         );
         _navigateHome();
       } else if (outcome.duplicateOnly) {
-        Get.snackbar(
-          '提示',
+        WaterNotice.notice(
           '该 Token 已在账号列表中，请到账号管理切换账号',
-          snackPosition: SnackPosition.BOTTOM,
           duration: const Duration(seconds: 4),
         );
       } else {
-        Get.snackbar(
-          '失败',
+        WaterNotice.error(
           outcome.errors.isEmpty
               ? 'Token 无效或已过期，请检查后重试'
               : outcome.errors.join('\n'),
-          snackPosition: SnackPosition.BOTTOM,
-          backgroundColor: Colors.red,
-          colorText: Colors.white,
           duration: const Duration(seconds: 8),
         );
       }
     } catch (e) {
-      Get.snackbar(
-        '错误',
-        '导入失败：$e',
-        snackPosition: SnackPosition.BOTTOM,
-        backgroundColor: Colors.red,
-        colorText: Colors.white,
-      );
+      WaterNotice.error('导入失败：$e');
     } finally {
       isLoading.value = false;
     }

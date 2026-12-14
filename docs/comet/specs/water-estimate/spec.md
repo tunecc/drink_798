@@ -12,21 +12,21 @@
 
 #### Scenario: Defaults on first use
 
-验收：A28
+验收：A14
 
 - **WHEN** 应用首次运行且没有保存过设置
 - **THEN** 预估水量可见，比例为 `¥0.16 ↔ 500 ml`
 
 #### Scenario: Settings survive restart
 
-验收：A28
+验收：A14
 
 - **WHEN** 用户保存 `visible=false`、`amount=0.20`、`volume=1000`
 - **THEN** 重启应用后仍使用该设置
 
 #### Scenario: Corrupted stored settings
 
-验收：A28
+验收：A14
 
 - **WHEN** 本地保存的设置缺字段或无法解析为有效数字
 - **THEN** 对应字段回退到默认值
@@ -38,7 +38,7 @@
 
 #### Scenario: Open settings from history
 
-验收：A26
+验收：A14
 
 - **WHEN** 用户打开用水历史页并点击右上角设置入口
 - **THEN** 显示预估水量设置对话框
@@ -46,7 +46,7 @@
 
 #### Scenario: Invalid amount or volume
 
-验收：A26
+验收：A14
 
 - **WHEN** 金额为空、为零、为负数或非数字
 - **THEN** 保存按钮不可用，输入框显示错误提示
@@ -54,7 +54,7 @@
 
 #### Scenario: Restore defaults
 
-验收：A26
+验收：A14
 
 - **WHEN** 用户点击“恢复默认比例”
 - **THEN** 金额与水量输入恢复为 `0.16` 与 `500`
@@ -62,7 +62,7 @@
 
 #### Scenario: Hide estimate
 
-验收：A26
+验收：A14
 
 - **WHEN** 用户关闭“显示预估水量”并保存
 - **THEN** 所有相关界面不再显示水量文字
@@ -74,28 +74,28 @@
 
 #### Scenario: Default ratio
 
-验收：A11
+验收：A14
 
 - **WHEN** 使用默认比例且一条记录花费 `¥0.16`
 - **THEN** 估算水量显示 `500 ml`
 
 #### Scenario: Custom ratio
 
-验收：A27
+验收：A14
 
 - **WHEN** 设置为 `¥0.20 ↔ 1000 ml`，一条记录花费 `¥0.16`
 - **THEN** 估算水量显示 `800 ml`
 
 #### Scenario: Litre formatting
 
-验收：A11
+验收：A14
 
 - **WHEN** 估算水量达到 1000 ml
 - **THEN** 以 `L` 展示并保留一位小数
 
 #### Scenario: Negative or zero cost
 
-验收：A27
+验收：A14
 
 - **WHEN** 记录花费为零或无法解析
 - **THEN** 估算水量显示 `0 ml` 或不展示
@@ -103,11 +103,11 @@
 
 ### Requirement: Estimate applies to all usage surfaces
 
-估算水量 SHALL 应用于：首页“今日用水”卡、用水历史页汇总与每条记录、积分与消费记录页的按账号消费统计、接水完成后的消费提示。接水完成提示在估算可见时 SHALL 形如“本次消费 ¥x.xx · 水量约 …”，关闭估算时 SHALL 只显示消费金额；零费用时 SHALL 显示“本次未产生费用”，不附加水量。修改设置后，所有界面 SHALL 使用新比例重新计算，历史记录也 SHALL 按当前比例重新估算，实际消费金额 SHALL 保持不变。
+估算水量 SHALL 应用于：首页“今日用水”卡、用水历史页汇总与每条记录、积分与消费记录页的按账号消费统计、接水完成后的消费提示。接水完成提示 SHALL 以 water-notice 规格定义的账单式通知呈现：显示消费金额，估算可见时附带“水量约 …”一行；关闭估算时 SHALL 只显示消费金额，不出现水量；零费用时 SHALL 显示“本次未产生费用”，不附加金额与水量。修改设置后，所有界面 SHALL 使用新比例重新计算，历史记录也 SHALL 按当前比例重新估算，实际消费金额 SHALL 保持不变。
 
 #### Scenario: Home and history use new ratio
 
-验收：A27
+验收：A14
 
 - **WHEN** 用户修改比例后返回首页或用水历史页
 - **THEN** 今日卡、汇总卡与记录项显示新比例下的水量
@@ -115,7 +115,7 @@
 
 #### Scenario: Completion prompt
 
-验收：A27
+验收：A6
 
 - **WHEN** 一次接水完成并取得消费金额
 - **THEN** 估算可见时提示包含消费金额与估算水量
@@ -123,7 +123,7 @@
 
 #### Scenario: Zero-cost completion
 
-验收：A27
+验收：A6
 
 - **WHEN** 本次接水未产生费用
 - **THEN** 提示“本次未产生费用”
@@ -135,7 +135,7 @@
 
 #### Scenario: Compact layout with keyboard
 
-验收：A26
+验收：A14
 
 - **WHEN** 在 320×568 设备上打开对话框并弹出数字键盘
 - **THEN** 输入框、校验提示与保存按钮仍可滚动到并操作
@@ -143,7 +143,7 @@
 
 #### Scenario: Dark mode
 
-验收：A26
+验收：A14
 
 - **WHEN** 系统处于深色模式
 - **THEN** 设置入口与对话框使用深色主题且文字可读
