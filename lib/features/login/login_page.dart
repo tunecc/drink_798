@@ -3,7 +3,12 @@ import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 
 import '../../core/models/account.dart';
+import '../../core/theme/water_motion.dart';
 import '../../core/widgets/app_form_fields.dart';
+import '../home/home_palette.dart';
+import '../shared/water_dialog.dart';
+import '../shared/water_motion.dart';
+import '../shared/water_ui.dart';
 import 'login_controller.dart';
 
 class LoginPage extends StatefulWidget {
@@ -12,8 +17,6 @@ class LoginPage extends StatefulWidget {
   /// 从账号管理发起登录时，用它把成功结果交回原页面；
   /// 首次登录仍沿用全局控制器默认跳转首页。
   final VoidCallback? onLoginSuccess;
-
-  static const _bandHeight = 168.0;
 
   @override
   State<LoginPage> createState() => _LoginPageState();
@@ -44,44 +47,28 @@ class _LoginPageState extends State<LoginPage> {
   @override
   Widget build(BuildContext context) {
     final controller = _controller;
-    final theme = Theme.of(context);
-    final scaffoldColor = theme.scaffoldBackgroundColor;
+    final p = HomePalette.of(context);
 
-    return Scaffold(
-      body: Stack(
-        children: [
-          Positioned(
-            top: 0,
-            left: 0,
-            right: 0,
-            height: LoginPage._bandHeight,
-            child: Container(
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  colors: [
-                    theme.colorScheme.primary.withValues(alpha: 0.16),
-                    scaffoldColor.withValues(alpha: 0),
-                  ],
-                ),
-              ),
-            ),
-          ),
-          SafeArea(
-            child: Column(
-              children: [
-                const _LoginHeader(),
-                Expanded(
-                  child: SingleChildScrollView(
-                    padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
+    return DecoratedBox(
+      decoration: BoxDecoration(gradient: p.idleBackground),
+      child: Scaffold(
+        backgroundColor: Colors.transparent,
+        body: SafeArea(
+          child: Column(
+            children: [
+              const _LoginHeader(),
+              Expanded(
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.fromLTRB(20, 4, 20, 20),
+                  child: WaterCard(
+                    padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
                     child: _LoginFormPanel(controller: controller),
                   ),
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }
@@ -93,20 +80,20 @@ class _LoginHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    final p = HomePalette.of(context);
     return Padding(
-      padding: const EdgeInsets.fromLTRB(24, 24, 24, 16),
+      padding: const EdgeInsets.fromLTRB(20, 14, 20, 8),
       child: Row(
         children: [
           Container(
             padding: const EdgeInsets.all(10),
             decoration: BoxDecoration(
-              color: theme.colorScheme.primary.withValues(alpha: 0.12),
-              borderRadius: BorderRadius.circular(14),
+              color: p.tint,
+              borderRadius: BorderRadius.circular(HomeT.radiusTile),
             ),
             child: Icon(
               Icons.water_drop_rounded,
-              color: theme.colorScheme.primary,
+              color: p.brandInk,
               size: 28,
             ),
           ),
@@ -117,15 +104,17 @@ class _LoginHeader extends StatelessWidget {
               children: [
                 Text(
                   '智能饮水',
-                  style: theme.textTheme.headlineSmall?.copyWith(
-                    fontWeight: FontWeight.bold,
-                    color: theme.colorScheme.onSurface,
+                  style: TextStyle(
+                    fontSize: 24,
+                    fontWeight: FontWeight.w700,
+                    color: p.ink,
                   ),
                 ),
                 Text(
                   '欢迎使用，让生活更便捷',
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
+                  style: TextStyle(
+                    fontSize: 14,
+                    color: p.inkSecondary,
                   ),
                 ),
               ],
@@ -146,13 +135,44 @@ class _LoginFormPanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final reduce = WaterMotion.reduceMotionOf(context);
     return Obx(() {
+      final String step;
+      final Widget form;
       if (controller.isTokenLogin.value) {
-        return _TokenForm(controller: controller);
+        step = 'token';
+        form = _TokenForm(controller: controller);
+      } else if (controller.isSmsSent.value) {
+        step = 'sms';
+        form = _SmsCodeForm(controller: controller);
+      } else {
+        step = 'phone';
+        form = _PhoneForm(controller: controller);
       }
-      return controller.isSmsSent.value
-          ? _SmsCodeForm(controller: controller)
-          : _PhoneForm(controller: controller);
+      return AnimatedSwitcher(
+        duration: reduce ? Duration.zero : WaterMotion.normal,
+        switchInCurve: WaterMotion.enter,
+        switchOutCurve: WaterMotion.exit,
+        transitionBuilder: (child, animation) {
+          if (reduce) return child;
+          final offset = Tween<Offset>(
+            begin: const Offset(0, 0.04),
+            end: Offset.zero,
+          ).animate(animation);
+          return FadeTransition(
+            opacity: animation,
+            child: SlideTransition(position: offset, child: child),
+          );
+        },
+        layoutBuilder: (currentChild, previousChildren) => Stack(
+          alignment: Alignment.topLeft,
+          children: [
+            ...previousChildren,
+            if (currentChild != null) currentChild,
+          ],
+        ),
+        child: KeyedSubtree(key: ValueKey(step), child: form),
+      );
     });
   }
 }
@@ -167,26 +187,35 @@ class _PhoneForm extends StatelessWidget {
     final accounts = controller.accountService;
     if (!await accounts.isRiskNoticeAccepted()) {
       if (!context.mounted) return;
-      final accepted = await showDialog<bool>(
+      final accepted = await showWaterDialog<bool>(
         context: context,
-        builder: (dialogContext) => AlertDialog(
-          title: const Text('Token 导入风险提示'),
-          content: const Text(
-            'Token 等同于账号密码，请仅导入你自己的账号。\n'
-            'Token 仅保存在本机，不会上传到其他服务器。\n'
-            '请勿在公共设备上保存 Token。',
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(dialogContext).pop(false),
-              child: const Text('取消'),
+        builder: (dialogContext) {
+          final p = HomePalette.of(dialogContext);
+          return WaterDialog(
+            title: 'Token 导入风险提示',
+            content: Text(
+              'Token 等同于账号密码，请仅导入你自己的账号。\n'
+              'Token 仅保存在本机，不会上传到其他服务器。\n'
+              '请勿在公共设备上保存 Token。',
+              style: waterDialogBodyStyle(p),
             ),
-            FilledButton(
-              onPressed: () => Navigator.of(dialogContext).pop(true),
-              child: const Text('我知道了'),
-            ),
-          ],
-        ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(dialogContext).pop(false),
+                style: waterDialogPrimaryTextStyle(p),
+                child: const Text('取消'),
+              ),
+              FilledButton(
+                style: waterDialogFilledStyle(p),
+                onPressed: () {
+                  WaterHaptics.success();
+                  Navigator.of(dialogContext).pop(true);
+                },
+                child: const Text('我知道了'),
+              ),
+            ],
+          );
+        },
       );
       if (accepted != true) return;
       await accounts.acceptRiskNotice();
@@ -265,7 +294,7 @@ class _CaptchaRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    final p = HomePalette.of(context);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -295,52 +324,54 @@ class _CaptchaRow extends StatelessWidget {
               ),
             ),
             const SizedBox(width: 12),
-            GestureDetector(
-              key: const Key('captchaImage'),
-              behavior: HitTestBehavior.opaque,
-              onTap: controller.refreshCaptcha,
-              child: Container(
-                width: _imageWidth,
-                height: _imageHeight,
-                decoration: BoxDecoration(
-                  color: theme.colorScheme.onSurface.withValues(alpha: 0.06),
-                  borderRadius: BorderRadius.circular(
-                    AppTextField.cornerRadius,
-                  ),
-                  border: Border.all(
-                    color: theme.colorScheme.onSurfaceVariant.withValues(
-                      alpha: 0.38,
+            WaterPressable(
+              child: GestureDetector(
+                key: const Key('captchaImage'),
+                behavior: HitTestBehavior.opaque,
+                onTap: () {
+                  WaterHaptics.light();
+                  controller.refreshCaptcha();
+                },
+                child: Container(
+                  width: _imageWidth,
+                  height: _imageHeight,
+                  decoration: BoxDecoration(
+                    color: p.page,
+                    borderRadius: BorderRadius.circular(
+                      AppTextField.cornerRadius,
                     ),
+                    border: Border.all(color: p.hairline),
                   ),
-                ),
-                clipBehavior: Clip.antiAlias,
-                child: Stack(
-                  children: [
-                    Center(
-                      child: Obx(() {
-                        final image = controller.captchaImage.value;
-                        if (image == null || image.isEmpty) {
-                          return const SizedBox(
-                            width: 18,
-                            height: 18,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2,
-                            ),
-                          );
-                        }
-                        return Image.memory(image, fit: BoxFit.contain);
-                      }),
-                    ),
-                    Positioned(
-                      right: 2,
-                      bottom: 2,
-                      child: Icon(
-                        Icons.refresh,
-                        size: 14,
-                        color: theme.colorScheme.onSurfaceVariant,
+                  clipBehavior: Clip.antiAlias,
+                  child: Stack(
+                    children: [
+                      Center(
+                        child: Obx(() {
+                          final image = controller.captchaImage.value;
+                          if (image == null || image.isEmpty) {
+                            return SizedBox(
+                              width: 18,
+                              height: 18,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: p.brandInk,
+                              ),
+                            );
+                          }
+                          return Image.memory(image, fit: BoxFit.contain);
+                        }),
                       ),
-                    ),
-                  ],
+                      Positioned(
+                        right: 2,
+                        bottom: 2,
+                        child: Icon(
+                          Icons.refresh,
+                          size: 14,
+                          color: p.inkSecondary,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ),
@@ -496,7 +527,36 @@ class _PlatformSelector extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    final p = HomePalette.of(context);
+    ChoiceChip chip({
+      required Key key,
+      required String label,
+      required bool selected,
+      required VoidCallback onTap,
+    }) => ChoiceChip(
+      key: key,
+      label: Text(
+        label,
+        style: TextStyle(
+          fontSize: 13,
+          fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+          color: selected ? p.brandInk : p.inkSecondary,
+        ),
+      ),
+      selected: selected,
+      showCheckmark: false,
+      backgroundColor: p.page,
+      selectedColor: p.tint,
+      side: BorderSide(color: selected ? p.brandInk : p.hairline, width: 1),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(HomeT.radiusTile),
+      ),
+      onSelected: (_) {
+        WaterHaptics.selection();
+        onTap();
+      },
+    );
+
     return Obx(() {
       final platform = controller.loginPlatform.value;
       return Column(
@@ -507,22 +567,20 @@ class _PlatformSelector extends StatelessWidget {
           Row(
             children: [
               Expanded(
-                child: ChoiceChip(
+                child: chip(
                   key: const Key('platformApp'),
-                  label: const Text('设备登录'),
+                  label: '设备登录',
                   selected: platform == TokenPlatform.app,
-                  onSelected: (_) =>
-                      controller.selectPlatform(TokenPlatform.app),
+                  onTap: () => controller.selectPlatform(TokenPlatform.app),
                 ),
               ),
               const SizedBox(width: 12),
               Expanded(
-                child: ChoiceChip(
+                child: chip(
                   key: const Key('platformMain'),
-                  label: const Text('积分登录'),
+                  label: '积分登录',
                   selected: platform == TokenPlatform.main,
-                  onSelected: (_) =>
-                      controller.selectPlatform(TokenPlatform.main),
+                  onTap: () => controller.selectPlatform(TokenPlatform.main),
                 ),
               ),
             ],
@@ -532,8 +590,10 @@ class _PlatformSelector extends StatelessWidget {
             platform == TokenPlatform.app
                 ? '设备登录：接水消费、钱包、充值、兑换'
                 : '积分登录：积分概览与积分明细',
-            style: theme.textTheme.bodySmall?.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
+            style: TextStyle(
+              fontSize: 12,
+              color: p.inkSecondary,
+              height: 1.4,
             ),
           ),
         ],
@@ -549,12 +609,15 @@ class _BackButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    final p = HomePalette.of(context);
     return IconButton(
-      onPressed: onPressed,
+      onPressed: () {
+        WaterHaptics.light();
+        onPressed();
+      },
       style: IconButton.styleFrom(
-        backgroundColor: theme.colorScheme.onSurface.withValues(alpha: 0.06),
-        foregroundColor: theme.colorScheme.onSurface,
+        backgroundColor: p.tint,
+        foregroundColor: p.brandInk,
       ),
       icon: const Icon(Icons.arrow_back_rounded),
     );

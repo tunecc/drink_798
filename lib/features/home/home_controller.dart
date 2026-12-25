@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/widgets.dart';
 import 'package:get/get.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -18,6 +19,7 @@ import '../../core/utils/account_display.dart';
 import '../../core/utils/account_prefs_keys.dart';
 import '../../core/utils/device_order.dart';
 import '../scanner/scanner_page.dart';
+import '../shared/water_motion.dart';
 import 'device_failure_dialog.dart';
 import '../shared/water_notice.dart';
 
@@ -1473,7 +1475,17 @@ class HomeController extends GetxController {
   /// 二维码末段先经 `qr/use` 换取真实设备 ID（官方扫码入口走同一接口），
   /// 解析失败时回退二维码末段本身，尽量保持添加能力。
   Future<void> scanAndAddDevice() async {
-    final result = await Get.to(() => const ScannerPage());
+    final navContext = Get.context;
+    final route =
+        navContext == null
+            ? null
+            : waterRoute<Object?>(navContext, const ScannerPage());
+    final navigator =
+        navContext == null ? null : Navigator.of(navContext);
+    final result =
+        route != null && navigator != null
+            ? await navigator.push<Object?>(route)
+            : await Get.to(() => const ScannerPage());
 
     if (result != null && result is String) {
       // 提取设备ID

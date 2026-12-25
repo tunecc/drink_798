@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 
 import '../../core/services/diagnostic_log.dart';
+import '../shared/water_dialog.dart';
 import '../shared/water_notice.dart';
 import 'home_palette.dart';
 
@@ -34,7 +35,7 @@ Future<void> showDeviceFailureDialog({
     );
     return;
   }
-  await showDialog<void>(
+  await showWaterDialog<void>(
     context: targetContext,
     barrierDismissible: true,
     builder: (_) => _DeviceFailureDialog(
@@ -74,27 +75,31 @@ class _DeviceFailureDialogState extends State<_DeviceFailureDialog> {
     final p = HomePalette.of(context);
     final hasDiagnostic = widget.diagnosticText.trim().isNotEmpty;
 
-    return AlertDialog(
+    return WaterDialog(
       key: deviceFailureDialogKey,
-      backgroundColor: p.card,
-      title: Text(widget.title),
-      content: SingleChildScrollView(
-        child: Text(
-          widget.message,
-          style: TextStyle(color: p.ink, height: 1.45),
+      titleWidget: Text(
+        widget.title,
+        style: TextStyle(
+          fontSize: 18,
+          fontWeight: FontWeight.w700,
+          color: p.ink,
         ),
+      ),
+      content: Text(
+        widget.message,
+        style: waterDialogBodyStyle(p),
       ),
       actions: [
         TextButton(
           key: deviceFailureCopyKey,
           onPressed: hasDiagnostic && !_copied ? _copy : null,
-          style: TextButton.styleFrom(foregroundColor: p.brandInk),
+          style: waterDialogPrimaryTextStyle(p),
           child: Text(_copied ? '已复制' : '复制诊断信息'),
         ),
         FilledButton(
           key: deviceFailureCloseKey,
           onPressed: () => Navigator.of(context).pop(),
-          style: FilledButton.styleFrom(backgroundColor: p.brandInk),
+          style: waterDialogFilledStyle(p),
           child: const Text('关闭'),
         ),
       ],
@@ -109,7 +114,7 @@ Future<void> showDiagnosticsHistoryDialog({
 }) async {
   final targetContext = context ?? Get.context;
   if (targetContext == null) return;
-  await showDialog<void>(
+  await showWaterDialog<void>(
     context: targetContext,
     builder: (_) => _DiagnosticsHistoryDialog(log: log),
   );
@@ -157,10 +162,16 @@ class _DiagnosticsHistoryDialogState extends State<_DiagnosticsHistoryDialog> {
   Widget build(BuildContext context) {
     final p = HomePalette.of(context);
 
-    return AlertDialog(
+    return WaterDialog(
       key: diagnosticsHistoryDialogKey,
-      backgroundColor: p.card,
-      title: const Text('故障诊断'),
+      titleWidget: Text(
+        '故障诊断',
+        style: TextStyle(
+          fontSize: 18,
+          fontWeight: FontWeight.w700,
+          color: p.ink,
+        ),
+      ),
       content: SizedBox(
         width: double.maxFinite,
         child: FutureBuilder<List<DeviceFailureDiagnostic>>(
@@ -184,7 +195,11 @@ class _DiagnosticsHistoryDialogState extends State<_DiagnosticsHistoryDialog> {
               child: SingleChildScrollView(
                 child: SelectableText(
                   diagnosticsCopyText(entries),
-                  style: const TextStyle(fontSize: 12, height: 1.4),
+                  style: TextStyle(
+                    fontSize: 12,
+                    height: 1.4,
+                    color: p.ink,
+                  ),
                 ),
               ),
             );
@@ -202,17 +217,13 @@ class _DiagnosticsHistoryDialogState extends State<_DiagnosticsHistoryDialog> {
                 TextButton(
                   key: diagnosticsHistoryClearKey,
                   onPressed: entries.isEmpty ? null : _clear,
-                  style: TextButton.styleFrom(
-                    foregroundColor: p.destructive,
-                  ),
+                  style: waterDialogDestructiveTextStyle(p),
                   child: const Text('清空'),
                 ),
                 TextButton(
                   key: diagnosticsHistoryCopyKey,
                   onPressed: entries.isEmpty ? null : () => _copy(entries),
-                  style: TextButton.styleFrom(
-                    foregroundColor: p.brandInk,
-                  ),
+                  style: waterDialogPrimaryTextStyle(p),
                   child: const Text('复制全部'),
                 ),
               ],
@@ -222,7 +233,7 @@ class _DiagnosticsHistoryDialogState extends State<_DiagnosticsHistoryDialog> {
         FilledButton(
           key: diagnosticsHistoryCloseKey,
           onPressed: () => Navigator.of(context).pop(),
-          style: FilledButton.styleFrom(backgroundColor: p.brandInk),
+          style: waterDialogFilledStyle(p),
           child: const Text('关闭'),
         ),
       ],

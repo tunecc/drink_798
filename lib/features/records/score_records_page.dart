@@ -7,14 +7,19 @@ import 'package:ionicons/ionicons.dart';
 import '../../core/models/score_records.dart';
 import '../../core/models/water_estimate.dart';
 import '../../core/models/water_usage.dart';
+import '../../core/theme/water_motion.dart';
 import '../account/account_page.dart';
 import '../home/home_palette.dart';
+import '../shared/water_animated_number.dart';
+import '../shared/water_motion.dart';
+import '../shared/water_skeleton.dart';
 import '../shared/water_ui.dart';
 import '../wallet/wallet_page.dart';
 import 'score_records_controller.dart';
 
 /// 记录页测试锚点。
 const recordsPageKey = Key('scoreRecordsPage');
+const recordsSkeletonKey = Key('scoreRecordsSkeleton');
 const recordsEmptyKey = Key('scoreRecordsEmpty');
 const recordsRetryKey = Key('scoreRecordsRetry');
 const recordsRefreshKey = Key('scoreRecordsRefresh');
@@ -89,7 +94,8 @@ class _ScoreRecordsPageState extends State<ScoreRecordsPage> {
           key: recordsWalletKey,
           tooltip: '钱包与充值',
           onPressed: () async {
-            await Get.to(() => const WalletPage());
+            WaterHaptics.light();
+            await waterPush(context, const WalletPage());
             // 充值/兑换可能改变余额与消费记录，返回后重新加载。
             if (mounted) await _controller.load();
           },
@@ -109,7 +115,12 @@ class _ScoreRecordsPageState extends State<ScoreRecordsPage> {
           return _buildEmpty(p);
         }
         if (_controller.isLoading.value && _controller.states.isEmpty) {
-          return Center(child: CircularProgressIndicator(color: p.brandInk));
+          return WaterListSkeleton(
+            key: recordsSkeletonKey,
+            itemCount: 3,
+            summaryHeight: 70,
+            itemHeight: 104,
+          );
         }
         if (_controller.pageError.value != null && _controller.states.isEmpty) {
           return _buildPageError(p);
@@ -130,51 +141,57 @@ class _ScoreRecordsPageState extends State<ScoreRecordsPage> {
             physics: const AlwaysScrollableScrollPhysics(),
             padding: const EdgeInsets.fromLTRB(16, 4, 16, 28),
             children: [
-              WaterCard(
-                padding: const EdgeInsets.fromLTRB(14, 13, 14, 13),
-                child: Row(
-                  children: [
-                    const WaterIconBadge(
-                      icon: Ionicons.water_outline,
-                      size: 42,
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            '积分总览',
-                            style: TextStyle(
-                              fontSize: 15,
-                              fontWeight: FontWeight.w700,
-                              color: p.ink,
-                            ),
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            '已获取 $ready/${states.length} 个账号 · '
-                            '可用积分合计 $scoreTotal',
-                            style: TextStyle(
-                              fontSize: 12,
-                              height: 1.4,
-                              color: p.inkSecondary,
-                            ),
-                          ),
-                        ],
+              WaterStaggeredEntrance(
+                index: 0,
+                child: WaterCard(
+                  padding: const EdgeInsets.fromLTRB(14, 13, 14, 13),
+                  child: Row(
+                    children: [
+                      const WaterIconBadge(
+                        icon: Ionicons.water_outline,
+                        size: 42,
                       ),
-                    ),
-                  ],
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              '积分总览',
+                              style: TextStyle(
+                                fontSize: 15,
+                                fontWeight: FontWeight.w700,
+                                color: p.ink,
+                              ),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              '已获取 $ready/${states.length} 个账号 · '
+                              '可用积分合计 $scoreTotal',
+                              style: TextStyle(
+                                fontSize: 12,
+                                height: 1.4,
+                                color: p.inkSecondary,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
               const SizedBox(height: 12),
-              for (final state in states)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 12),
-                  child: _AccountRecordsCard(
-                    key: recordsAccountCardKey(state.account.id),
-                    controller: _controller,
-                    state: state,
+              for (final (index, state) in states.indexed)
+                WaterStaggeredEntrance(
+                  index: index + 1,
+                  child: Padding(
+                    padding: const EdgeInsets.only(bottom: 12),
+                    child: _AccountRecordsCard(
+                      key: recordsAccountCardKey(state.account.id),
+                      controller: _controller,
+                      state: state,
+                    ),
                   ),
                 ),
             ],
@@ -193,7 +210,8 @@ class _ScoreRecordsPageState extends State<ScoreRecordsPage> {
       action: FilledButton(
         style: waterFilledButtonStyle(p),
         onPressed: () async {
-          await Get.to(() => const AccountPage());
+          WaterHaptics.light();
+          await waterPush(context, const AccountPage());
           if (mounted) await _controller.load();
         },
         child: const Text('前往账号管理'),
@@ -291,12 +309,13 @@ class _AccountRecordsCardState extends State<_AccountRecordsCard> {
                 visualDensity: VisualDensity.compact,
                 style: IconButton.styleFrom(foregroundColor: p.inkSecondary),
                 onPressed: () {
+                  WaterHaptics.selection();
                   setState(() => _collapsed = !_collapsed);
                 },
                 icon: AnimatedRotation(
                   turns: _collapsed ? 0 : 0.25,
-                  duration: const Duration(milliseconds: 200),
-                  curve: Curves.easeOutCubic,
+                  duration: WaterMotion.resolve(context, WaterMotion.fast),
+                  curve: WaterMotion.standard,
                   child: const Icon(Ionicons.chevron_forward_outline, size: 20),
                 ),
               ),
@@ -304,8 +323,8 @@ class _AccountRecordsCardState extends State<_AccountRecordsCard> {
           ),
           // 收起/展开用同一根高度动画，避免内容瞬间跳变。
           AnimatedSize(
-            duration: const Duration(milliseconds: 220),
-            curve: Curves.easeOutCubic,
+            duration: WaterMotion.resolve(context, WaterMotion.normal),
+            curve: WaterMotion.standard,
             alignment: Alignment.topCenter,
             child:
                 _collapsed
@@ -340,9 +359,12 @@ class _AccountRecordsCardState extends State<_AccountRecordsCard> {
                           ),
                           const SizedBox(height: 10),
                           AnimatedSwitcher(
-                            duration: const Duration(milliseconds: 180),
-                            switchInCurve: Curves.easeOut,
-                            switchOutCurve: Curves.easeIn,
+                            duration: WaterMotion.resolve(
+                              context,
+                              WaterMotion.fast,
+                            ),
+                            switchInCurve: WaterMotion.enter,
+                            switchOutCurve: WaterMotion.exit,
                             child: KeyedSubtree(
                               key: ValueKey<bool>(_showBills),
                               child:
@@ -373,8 +395,9 @@ class _AccountRecordsCardState extends State<_AccountRecordsCard> {
         children: [
           Text('可用积分', style: muted),
           const SizedBox(width: 5),
-          Text(
-            '${overview.validScore}',
+          WaterAnimatedNumber(
+            value: overview.validScore.toDouble(),
+            formatter: (v) => v.round().toString(),
             style: TextStyle(
               fontSize: 14,
               fontWeight: FontWeight.w700,

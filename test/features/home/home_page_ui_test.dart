@@ -28,6 +28,7 @@ import 'package:drink_water_app/features/records/score_records_controller.dart';
 import 'package:drink_water_app/features/records/score_records_page.dart';
 import 'package:drink_water_app/features/scanner/scanner_page.dart';
 import 'package:drink_water_app/features/shared/water_notice.dart';
+import 'package:drink_water_app/features/shared/water_ui.dart';
 import 'package:drink_water_app/features/usage/usage_history_controller.dart';
 import 'package:drink_water_app/features/usage/usage_history_page.dart';
 import 'package:drink_water_app/features/wallet/wallet_controller.dart';
@@ -794,7 +795,7 @@ void main() {
 
       expect(api.deviceListCalls, 2, reason: '第二轮不应再发设备请求');
       expect(
-        find.byType(CircularProgressIndicator),
+        find.byKey(homeSkeletonKey),
         findsNothing,
         reason: '静默刷新不切整屏 loading',
       );
@@ -1560,11 +1561,12 @@ void main() {
       final api = HangingDeviceListApiService();
       await pumpHomePage(tester, api: api);
 
-      expect(find.byType(CircularProgressIndicator), findsOneWidget);
+      expect(find.byKey(homeSkeletonKey), findsOneWidget);
+      expect(find.byType(CircularProgressIndicator), findsNothing);
 
       api.release();
       await tester.pump(const Duration(milliseconds: 900));
-      expect(find.byType(CircularProgressIndicator), findsNothing);
+      expect(find.byKey(homeSkeletonKey), findsNothing);
     });
 
     testWidgets('refresh while a request is in flight starts no second one', (
@@ -1572,13 +1574,13 @@ void main() {
     ) async {
       final api = HangingDeviceListApiService();
       await pumpHomePage(tester, api: api);
-      expect(find.byType(CircularProgressIndicator), findsOneWidget);
+      expect(find.byKey(homeSkeletonKey), findsOneWidget);
 
       Get.find<HomeController>().loadDevices();
       await tester.pump();
 
       // 回归点：在途时再点刷新会并发第二条请求，两条结果谁后到谁覆盖列表。
-      expect(find.byType(CircularProgressIndicator), findsOneWidget);
+      expect(find.byKey(homeSkeletonKey), findsOneWidget);
       expect(api.deviceListCalls, 1);
 
       api.release();
@@ -4871,6 +4873,86 @@ void main() {
         find.descendant(of: card, matching: find.text('¥0.00')),
         findsNothing,
       );
+    });
+  });
+
+  group('清水主题动效与统一弹层', () {
+    testWidgets('device management sheet uses water rows without ListTile', (
+      tester,
+    ) async {
+      await pumpHomePage(tester);
+      await tester.tap(find.text('管理设备'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 700));
+
+      expect(find.byKey(deviceManageSheetKey), findsOneWidget);
+      expect(find.byType(ListTile), findsNothing);
+      expect(find.byType(WaterSheetRow), findsNWidgets(2));
+
+      final grabber = tester.widget<Container>(find.byKey(sheetGrabberKey));
+      final grabberColor = (grabber.decoration! as BoxDecoration).color!;
+      final palette = HomePalette.of(
+        tester.element(find.byKey(deviceManageSheetKey)),
+      );
+      expect(grabberColor, palette.tint);
+      expect(contrast(grabberColor, palette.card), greaterThanOrEqualTo(1.15));
+
+      await tester.tapAt(const Offset(200, 60));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 700));
+      expect(find.byKey(deviceManageSheetKey), findsNothing);
+    });
+
+    testWidgets('primary action fires haptic feedback on start and settle', (
+      tester,
+    ) async {
+      final haptics = <String>[];
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(SystemChannels.platform, (call) async {
+            if (call.method == 'HapticFeedback.vibrate') {
+              haptics.add(call.arguments as String? ?? '');
+            }
+            return null;
+          });
+      addTearDown(
+        () => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .setMockMethodCallHandler(SystemChannels.platform, null),
+      );
+
+      await pumpHomePage(tester);
+      await tester.tap(find.byKey(primaryActionKey));
+      await tester.pump();
+      expect(haptics, contains('HapticFeedbackType.mediumImpact'));
+
+      final controller = Get.find<HomeController>();
+      controller.isDrinking.value = true;
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.tap(find.byKey(primaryActionKey));
+      await tester.pump();
+      expect(
+        haptics.where((value) => value == 'HapticFeedbackType.mediumImpact'),
+        hasLength(greaterThanOrEqualTo(2)),
+      );
+
+      // 收尾：沿用已有用例的做法让提示计时器自然结束。
+      await dismissSnack(tester);
+    });
+
+    testWidgets('primary action press scales the button wrapper', (
+      tester,
+    ) async {
+      await pumpHomePage(tester);
+      final gesture = await tester.startGesture(
+        tester.getCenter(find.byKey(primaryActionKey)),
+      );
+      await tester.pump(const Duration(milliseconds: 160));
+      final scales = tester
+          .widgetList<AnimatedScale>(find.byType(AnimatedScale))
+          .map((widget) => widget.scale)
+          .toList();
+      expect(scales.any((scale) => scale < 1), isTrue);
+      await gesture.cancel();
+      await tester.pumpAndSettle();
     });
   });
 }

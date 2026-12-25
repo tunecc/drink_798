@@ -4,6 +4,7 @@ import 'package:ionicons/ionicons.dart';
 import '../../core/models/device_model.dart';
 import '../../core/models/device_part.dart';
 import '../../core/utils/device_mode_label.dart';
+import '../shared/water_motion.dart';
 import 'home_palette.dart';
 
 /// 设备详情弹层的根表面。测试靠它确认弹层已经打开。
@@ -33,90 +34,71 @@ class DeviceDetailSheet extends StatelessWidget {
     final p = HomePalette.of(context);
     final maxHeight = MediaQuery.sizeOf(context).height * 0.6;
 
-    return Material(
+    return Container(
       key: deviceDetailSheetKey,
-      color: p.card,
-      borderRadius: const BorderRadius.only(
-        topLeft: Radius.circular(HomeT.radiusCard),
-        topRight: Radius.circular(HomeT.radiusCard),
-      ),
-      child: SafeArea(
-        top: false,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Center(
-                child: Container(
-                  width: 40,
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: p.tint,
-                    borderRadius: BorderRadius.circular(2),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(0, 0, 0, 4),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    '设备详情',
+                    style: TextStyle(
+                      fontSize: 17,
+                      fontWeight: FontWeight.w700,
+                      color: p.ink,
+                    ),
                   ),
                 ),
-              ),
-              const SizedBox(height: 14),
-              Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      '设备详情',
+                _CloseButton(p: p),
+              ],
+            ),
+            const SizedBox(height: 8),
+            ConstrainedBox(
+              constraints: BoxConstraints(maxHeight: maxHeight),
+              child: SingleChildScrollView(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    _DeviceHeading(device: device, p: p),
+                    const SizedBox(height: 16),
+                    _InfoRow(label: '地址', value: device.address, p: p),
+                    _InfoRow(
+                      label: '设备编号',
+                      value: device.id.isEmpty ? null : device.id,
+                      p: p,
+                    ),
+                    _StatusRow(label: '状态', device: device, p: p),
+                    if (_serverMemo(device) != null)
+                      _InfoRow(
+                        label: '设备备注',
+                        value: _serverMemo(device),
+                        p: p,
+                      ),
+                    const SizedBox(height: 20),
+                    Text(
+                      '通道',
                       style: TextStyle(
-                        fontSize: 17,
+                        fontSize: 14,
                         fontWeight: FontWeight.w700,
                         color: p.ink,
                       ),
                     ),
-                  ),
-                  _CloseButton(p: p),
-                ],
-              ),
-              const SizedBox(height: 8),
-              ConstrainedBox(
-                constraints: BoxConstraints(maxHeight: maxHeight),
-                child: SingleChildScrollView(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      _DeviceHeading(device: device, p: p),
-                      const SizedBox(height: 16),
-                      _InfoRow(label: '地址', value: device.address, p: p),
-                      _InfoRow(
-                        label: '设备编号',
-                        value: device.id.isEmpty ? null : device.id,
-                        p: p,
-                      ),
-                      _StatusRow(label: '状态', device: device, p: p),
-                      if (_serverMemo(device) != null)
-                        _InfoRow(
-                          label: '设备备注',
-                          value: _serverMemo(device),
-                          p: p,
-                        ),
-                      const SizedBox(height: 20),
-                      Text(
-                        '通道',
-                        style: TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w700,
-                          color: p.ink,
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      if (device.hasParts)
-                        ..._buildParts(device)
-                      else
-                        _EmptyParts(p: p),
-                      const SizedBox(height: 8),
-                    ],
-                  ),
+                    const SizedBox(height: 8),
+                    if (device.hasParts)
+                      ..._buildParts(device)
+                    else
+                      _EmptyParts(p: p),
+                    const SizedBox(height: 8),
+                  ],
                 ),
               ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );
@@ -151,13 +133,18 @@ class _CloseButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      key: deviceDetailCloseKey,
-      onTap: () => Navigator.pop(context),
-      behavior: HitTestBehavior.opaque,
-      child: Padding(
-        padding: const EdgeInsets.all(8),
-        child: Icon(Ionicons.close_outline, size: 20, color: p.neutralGlyph),
+    return WaterPressable(
+      child: GestureDetector(
+        key: deviceDetailCloseKey,
+        onTap: () {
+          WaterHaptics.light();
+          Navigator.pop(context);
+        },
+        behavior: HitTestBehavior.opaque,
+        child: Padding(
+          padding: const EdgeInsets.all(8),
+          child: Icon(Ionicons.close_outline, size: 20, color: p.neutralGlyph),
+        ),
       ),
     );
   }

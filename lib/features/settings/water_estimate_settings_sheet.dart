@@ -2,6 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:ionicons/ionicons.dart';
 
 import '../../core/models/water_estimate.dart';
+import '../home/home_palette.dart';
+import '../shared/water_motion.dart';
+import '../shared/water_ui.dart';
 
 /// 设置弹层的测试锚点。
 const waterEstimateSettingsKey = Key('waterEstimateSettings');
@@ -12,20 +15,17 @@ const waterEstimateSaveKey = Key('waterEstimateSave');
 const waterEstimateResetKey = Key('waterEstimateReset');
 
 /// 打开预估水量设置；保存时返回新设置，取消返回 null。
+///
+/// 与其他底部弹层一样经 [showWaterSheet] 打开，圆角、拖拽条、遮罩与
+/// 进出场时长保持一致。
 Future<WaterEstimate?> showWaterEstimateSettingsSheet(
   BuildContext context, {
   required WaterEstimate initial,
 }) {
-  return showModalBottomSheet<WaterEstimate>(
+  return showWaterSheet<WaterEstimate>(
     context: context,
-    isScrollControlled: true,
-    showDragHandle: true,
-    builder: (sheetContext) => Padding(
-      padding: EdgeInsets.only(
-        bottom: MediaQuery.viewInsetsOf(sheetContext).bottom,
-      ),
-      child: WaterEstimateSettingsSheet(initial: initial),
-    ),
+    showGrabber: true,
+    child: WaterEstimateSettingsSheet(initial: initial),
   );
 }
 
@@ -118,50 +118,116 @@ class _WaterEstimateSettingsSheetState extends State<WaterEstimateSettingsSheet>
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    final p = HomePalette.of(context);
+    final fieldBorder = OutlineInputBorder(
+      borderRadius: BorderRadius.circular(HomeT.radiusChip),
+      borderSide: BorderSide(color: p.hairline),
+    );
+    final focusedBorder = OutlineInputBorder(
+      borderRadius: BorderRadius.circular(HomeT.radiusChip),
+      borderSide: BorderSide(color: p.brandInk, width: 1.6),
+    );
+    final labelStyle = TextStyle(color: p.inkSecondary, fontSize: 13);
+    final errorStyle = TextStyle(color: p.destructive, fontSize: 12);
 
     return SafeArea(
       key: waterEstimateSettingsKey,
       top: false,
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(20, 4, 20, 20),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(0, 0, 0, 4),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,
           children: [
             Row(
               children: [
-                Icon(
-                  Ionicons.water_outline,
-                  size: 22,
-                  color: theme.colorScheme.primary,
+                Container(
+                  padding: const EdgeInsets.all(8),
+                  decoration: BoxDecoration(
+                    color: p.tint,
+                    borderRadius: BorderRadius.circular(HomeT.radiusChip),
+                  ),
+                  child: Icon(
+                    Ionicons.water_outline,
+                    size: 20,
+                    color: p.brandInk,
+                  ),
                 ),
-                const SizedBox(width: 8),
-                Text(
-                  '预估水量设置',
-                  style: theme.textTheme.titleLarge?.copyWith(
-                    fontWeight: FontWeight.w700,
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    '预估水量设置',
+                    style: TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.w700,
+                      color: p.ink,
+                    ),
                   ),
                 ),
               ],
             ),
-            const SizedBox(height: 6),
+            const SizedBox(height: 8),
             Text(
               '仅用于把消费金额换算成估算水量，不影响真实计费与结算。',
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
+              style: TextStyle(fontSize: 12, color: p.inkSecondary, height: 1.4),
+            ),
+            const SizedBox(height: 12),
+            WaterPressable(
+              child: Material(
+                color: p.tint,
+                borderRadius: BorderRadius.circular(HomeT.radiusTile),
+                clipBehavior: Clip.antiAlias,
+                child: InkWell(
+                  key: waterEstimateVisibleKey,
+                  onTap: () {
+                    WaterHaptics.selection();
+                    setState(() => _visible = !_visible);
+                  },
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 10,
+                    ),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                '显示预估水量',
+                                style: TextStyle(
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.w600,
+                                  color: p.ink,
+                                ),
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                '关闭后首页、用水历史与记录页不再显示水量',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  color: p.inkSecondary,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        Switch(
+                          value: _visible,
+                          onChanged: (value) {
+                            WaterHaptics.selection();
+                            setState(() => _visible = value);
+                          },
+                          activeTrackColor: p.brandInk,
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
               ),
             ),
             const SizedBox(height: 12),
-            SwitchListTile(
-              key: waterEstimateVisibleKey,
-              contentPadding: EdgeInsets.zero,
-              title: const Text('显示预估水量'),
-              subtitle: const Text('关闭后首页、用水历史与记录页不再显示水量'),
-              value: _visible,
-              onChanged: (value) => setState(() => _visible = value),
-            ),
-            const SizedBox(height: 8),
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -173,17 +239,28 @@ class _WaterEstimateSettingsSheetState extends State<WaterEstimateSettingsSheet>
                     keyboardType: const TextInputType.numberWithOptions(
                       decimal: true,
                     ),
+                    style: TextStyle(color: p.ink),
                     decoration: InputDecoration(
                       labelText: '金额',
                       suffixText: '元',
-                      border: const OutlineInputBorder(),
+                      labelStyle: labelStyle,
+                      suffixStyle: labelStyle,
+                      errorStyle: errorStyle,
                       errorText: _amount == null ? '请输入大于 0 的数字' : null,
+                      filled: true,
+                      fillColor: p.page,
+                      border: fieldBorder,
+                      enabledBorder: fieldBorder,
+                      focusedBorder: focusedBorder,
                     ),
                   ),
                 ),
-                const Padding(
-                  padding: EdgeInsets.symmetric(horizontal: 10, vertical: 16),
-                  child: Text('≈'),
+                Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 16,
+                  ),
+                  child: Text('≈', style: TextStyle(color: p.inkSecondary)),
                 ),
                 Expanded(
                   child: TextField(
@@ -193,11 +270,19 @@ class _WaterEstimateSettingsSheetState extends State<WaterEstimateSettingsSheet>
                     keyboardType: const TextInputType.numberWithOptions(
                       decimal: true,
                     ),
+                    style: TextStyle(color: p.ink),
                     decoration: InputDecoration(
                       labelText: '水量',
                       suffixText: 'ml',
-                      border: const OutlineInputBorder(),
+                      labelStyle: labelStyle,
+                      suffixStyle: labelStyle,
+                      errorStyle: errorStyle,
                       errorText: _volume == null ? '请输入大于 0 的数字' : null,
+                      filled: true,
+                      fillColor: p.page,
+                      border: fieldBorder,
+                      enabledBorder: fieldBorder,
+                      focusedBorder: focusedBorder,
                     ),
                   ),
                 ),
@@ -208,9 +293,7 @@ class _WaterEstimateSettingsSheetState extends State<WaterEstimateSettingsSheet>
                 padding: const EdgeInsets.only(top: 8),
                 child: Text(
                   '换算比例过大或过小，请调整金额或水量。',
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: theme.colorScheme.error,
-                  ),
+                  style: TextStyle(fontSize: 12, color: p.destructive),
                 ),
               ),
             const SizedBox(height: 8),
@@ -218,27 +301,41 @@ class _WaterEstimateSettingsSheetState extends State<WaterEstimateSettingsSheet>
               '默认 ¥0.16 ≈ 500 ml。设置适用于全部账号和设备，只影响水量展示，'
               '不改变实际消费金额；历史水量按当前比例重新估算。'
               '冷热水单价不同的设备混用时，建议关闭预估水量。',
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
+              style: TextStyle(fontSize: 12, color: p.inkSecondary, height: 1.4),
             ),
             const SizedBox(height: 18),
             Row(
               children: [
                 TextButton(
                   key: waterEstimateResetKey,
-                  onPressed: _reset,
+                  onPressed: () {
+                    WaterHaptics.light();
+                    _reset();
+                  },
+                  style: TextButton.styleFrom(foregroundColor: p.brandInk),
                   child: const Text('恢复默认比例'),
                 ),
                 const Spacer(),
                 TextButton(
                   onPressed: () => Navigator.of(context).pop(),
+                  style: TextButton.styleFrom(foregroundColor: p.brandInk),
                   child: const Text('取消'),
                 ),
                 const SizedBox(width: 8),
                 FilledButton(
                   key: waterEstimateSaveKey,
-                  onPressed: _valid ? _save : null,
+                  onPressed: _valid
+                      ? () {
+                          WaterHaptics.success();
+                          _save();
+                        }
+                      : null,
+                  style: FilledButton.styleFrom(
+                    backgroundColor: p.isDark
+                        ? p.brandInk
+                        : HomeT.accentStart,
+                    foregroundColor: p.isDark ? p.page : Colors.white,
+                  ),
                   child: const Text('保存'),
                 ),
               ],

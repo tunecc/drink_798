@@ -8,9 +8,13 @@ import '../../core/models/water_estimate.dart';
 import '../../core/models/water_usage.dart';
 import 'usage_history_controller.dart';
 import '../settings/water_estimate_settings_sheet.dart';
+import '../shared/water_animated_number.dart';
+import '../shared/water_motion.dart';
+import '../shared/water_skeleton.dart';
 
 /// 页面与列表锚点：widget 测试用这些 key 定位状态与交互元素。
 const usageHistoryPageKey = Key('usageHistoryPage');
+const usageSkeletonKey = Key('usageHistorySkeleton');
 const usageEstimateEntryKey = Key('usageEstimateEntry');
 const usageSummaryCardKey = Key('usageSummaryCard');
 const usageLoggedOutKey = Key('usageLoggedOut');
@@ -63,6 +67,7 @@ class _UsageHistoryPageState extends State<UsageHistoryPage> {
   }
 
   Future<void> _openEstimateSettings() async {
+    WaterHaptics.light();
     final result = await showWaterEstimateSettingsSheet(
       context,
       initial: _controller.estimate.value,
@@ -108,7 +113,12 @@ class _UsageHistoryPageState extends State<UsageHistoryPage> {
           return _buildInitialError(theme);
         }
         if (_controller.isLoading.value && _controller.records.isEmpty) {
-          return const Center(child: CircularProgressIndicator());
+          return const WaterListSkeleton(
+            key: usageSkeletonKey,
+            itemCount: 4,
+            summaryHeight: 120,
+            itemHeight: 88,
+          );
         }
 
         final summary = _controller.summary.value;
@@ -133,10 +143,13 @@ class _UsageHistoryPageState extends State<UsageHistoryPage> {
                   ),
                 ),
                 const SizedBox(height: 10),
-                for (final record in _controller.records)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 10),
-                    child: _buildRecordTile(theme, record),
+                for (final (index, record) in _controller.records.indexed)
+                  WaterStaggeredEntrance(
+                    index: index,
+                    child: Padding(
+                      padding: const EdgeInsets.only(bottom: 10),
+                      child: _buildRecordTile(theme, record),
+                    ),
                   ),
               ],
               _buildLoadMore(theme),
@@ -294,16 +307,18 @@ class _UsageHistoryPageState extends State<UsageHistoryPage> {
             ),
           ),
           const SizedBox(height: 3),
-          Text(
-            formatUsageYuan(bucket.totalMilli),
+          WaterAnimatedNumber(
+            value: bucket.totalMilli.toDouble(),
+            formatter: (v) => formatUsageYuan(v.round()),
             style: theme.textTheme.titleLarge?.copyWith(
               fontWeight: FontWeight.w700,
             ),
           ),
           if (showWater) ...[
             const SizedBox(height: 2),
-            Text(
-              formatEstimatedWater(bucket.waterMillilitres),
+            WaterAnimatedNumber(
+              value: bucket.waterMillilitres.toDouble(),
+              formatter: (v) => formatEstimatedWater(v.round()),
               style: theme.textTheme.bodySmall?.copyWith(
                 color: theme.colorScheme.onSurfaceVariant,
               ),

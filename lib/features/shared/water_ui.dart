@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:ionicons/ionicons.dart';
 
+import '../../core/theme/water_motion.dart';
 import '../home/home_palette.dart';
+import 'water_motion.dart';
 
 /// 记录页与钱包页共用的水主题表面。
 ///
@@ -95,9 +97,9 @@ class WaterCard extends StatelessWidget {
     final base =
         color ?? (selected && p.selectionTintsFill ? p.selected : p.card);
     final border = borderColor ?? (selected ? p.brandInk : p.hairline);
-    return AnimatedContainer(
-      duration: const Duration(milliseconds: 200),
-      curve: Curves.easeOutCubic,
+    final card = AnimatedContainer(
+      duration: WaterMotion.resolve(context, WaterMotion.normal),
+      curve: WaterMotion.standard,
       decoration: BoxDecoration(
         color: base,
         borderRadius: BorderRadius.circular(radius),
@@ -124,6 +126,8 @@ class WaterCard extends StatelessWidget {
         ),
       ),
     );
+    if (onTap == null) return card;
+    return WaterPressable(child: card);
   }
 }
 
@@ -162,9 +166,11 @@ class WaterSelectionMark extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = HomePalette.of(context);
+    final reduce = WaterMotion.reduceMotionOf(context);
+    final motion = WaterMotion.resolve(context, WaterMotion.fast);
     return AnimatedContainer(
-      duration: const Duration(milliseconds: 180),
-      curve: Curves.easeOutCubic,
+      duration: motion,
+      curve: WaterMotion.standard,
       width: size,
       height: size,
       decoration: BoxDecoration(
@@ -175,10 +181,19 @@ class WaterSelectionMark extends StatelessWidget {
           width: 1.4,
         ),
       ),
-      child: AnimatedOpacity(
-        duration: const Duration(milliseconds: 180),
-        opacity: selected ? 1 : 0,
-        child: Icon(Ionicons.checkmark, size: size * 0.62, color: p.markerInk),
+      child: AnimatedScale(
+        duration: motion,
+        curve: WaterMotion.standard,
+        scale: selected || reduce ? 1 : 0.6,
+        child: AnimatedOpacity(
+          duration: motion,
+          opacity: selected ? 1 : 0,
+          child: Icon(
+            Ionicons.checkmark,
+            size: size * 0.62,
+            color: p.markerInk,
+          ),
+        ),
       ),
     );
   }
@@ -489,10 +504,16 @@ class WaterPillTabs<T> extends StatelessWidget {
                     onTap:
                         onChanged == null
                             ? null
-                            : () => onChanged!(option.value),
+                            : () {
+                              WaterHaptics.selection();
+                              onChanged!(option.value);
+                            },
                     child: AnimatedContainer(
-                      duration: const Duration(milliseconds: 180),
-                      curve: Curves.easeOutCubic,
+                      duration: WaterMotion.resolve(
+                        context,
+                        WaterMotion.fast,
+                      ),
+                      curve: WaterMotion.standard,
                       padding: const EdgeInsets.symmetric(
                         horizontal: 4,
                         vertical: 8,
@@ -600,24 +621,36 @@ class WaterDetailRow extends StatelessWidget {
   }
 }
 
-/// 统一的水主题底部弹层：圆角、顶部拖拽条、标题与可滚动内容。
+/// 统一的水主题底部弹层：圆角、顶部拖拽条、可选标题与可滚动内容。
+///
+/// 全项目的底部弹层（设备管理、设备详情、设置、预估水量、钱包确认）都从
+/// 这里打开，圆角、遮罩、拖拽条与进出场时长保持一致。
 Future<T?> showWaterSheet<T>({
   required BuildContext context,
-  required String title,
+  String? title,
+  Key? surfaceKey,
+  Key? grabberKey,
+  bool showGrabber = true,
   required Widget child,
 }) {
   final p = HomePalette.of(context);
+  final duration = WaterMotion.resolve(context, WaterMotion.sheet);
   return showModalBottomSheet<T>(
     context: context,
     isScrollControlled: true,
     useSafeArea: true,
     backgroundColor: Colors.transparent,
     barrierColor: Colors.black.withValues(alpha: 0.45),
+    sheetAnimationStyle: AnimationStyle(
+      duration: duration,
+      reverseDuration: duration,
+    ),
     builder: (sheetContext) {
       final viewInsets = MediaQuery.viewInsetsOf(sheetContext).bottom;
       return Padding(
         padding: EdgeInsets.only(bottom: viewInsets),
         child: Material(
+          key: surfaceKey,
           color: p.card,
           clipBehavior: Clip.antiAlias,
           borderRadius: const BorderRadius.vertical(
@@ -631,27 +664,32 @@ Future<T?> showWaterSheet<T>({
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Center(
-                    child: Container(
-                      width: 40,
-                      height: 4,
-                      decoration: BoxDecoration(
-                        color: p.hairline,
-                        borderRadius: BorderRadius.circular(999),
+                  if (showGrabber) ...[
+                    Center(
+                      child: Container(
+                        key: grabberKey,
+                        width: 40,
+                        height: 4,
+                        decoration: BoxDecoration(
+                          color: p.tint,
+                          borderRadius: BorderRadius.circular(999),
+                        ),
                       ),
                     ),
-                  ),
-                  const SizedBox(height: 16),
-                  Text(
-                    title,
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontSize: 17,
-                      fontWeight: FontWeight.w700,
-                      color: p.ink,
+                    const SizedBox(height: 16),
+                  ],
+                  if (title != null) ...[
+                    Text(
+                      title,
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: 17,
+                        fontWeight: FontWeight.w700,
+                        color: p.ink,
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: 14),
+                    const SizedBox(height: 14),
+                  ],
                   child,
                 ],
               ),
@@ -661,6 +699,93 @@ Future<T?> showWaterSheet<T>({
       );
     },
   );
+}
+
+/// 弹层/设置里的水主题行：圆角底、左图标、标题与副标题、右侧操作区。
+///
+/// 替代默认 [ListTile]，保留整行可点与读屏语义。
+class WaterSheetRow extends StatelessWidget {
+  const WaterSheetRow({
+    super.key,
+    required this.title,
+    this.subtitle,
+    this.leading,
+    this.trailing,
+    this.onTap,
+    this.titleWidget,
+    this.titleColor,
+    this.subtitleColor,
+    this.padding = const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+    this.fill,
+    this.borderRadius,
+  });
+
+  final String title;
+  final String? subtitle;
+  final Widget? leading;
+  final Widget? trailing;
+  final VoidCallback? onTap;
+  final Widget? titleWidget;
+  final Color? titleColor;
+  final Color? subtitleColor;
+  final EdgeInsetsGeometry padding;
+  final Color? fill;
+  final BorderRadius? borderRadius;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = HomePalette.of(context);
+    final radius = borderRadius ?? BorderRadius.circular(HomeT.radiusTile);
+    final row = Padding(
+      padding: padding,
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          if (leading != null) ...[leading!, const SizedBox(width: 12)],
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                titleWidget ??
+                    Text(
+                      title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w600,
+                        color: titleColor ?? p.ink,
+                      ),
+                    ),
+                if (subtitle != null) ...[
+                  const SizedBox(height: 2),
+                  Text(
+                    subtitle!,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 13,
+                      color: subtitleColor ?? p.inkSecondary,
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          if (trailing != null) ...[const SizedBox(width: 8), trailing!],
+        ],
+      ),
+    );
+    return Material(
+      color: fill ?? Colors.transparent,
+      borderRadius: radius,
+      clipBehavior: Clip.antiAlias,
+      child: onTap == null
+          ? row
+          : InkWell(onTap: onTap, borderRadius: radius, child: row),
+    );
+  }
 }
 
 /// 主操作按钮样式：品牌深蓝底，深浅色下都保持足够对比度。

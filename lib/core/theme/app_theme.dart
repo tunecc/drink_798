@@ -2,10 +2,14 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 class AppTheme {
-  // 主题色
-  static const Color primaryColor = Color(0xFF2196F3);
+  // 主题色：与清水主题令牌对齐（accentStart / brandInkDark），
+  // 浅色主色配白字 ≥ 4.5:1，深色主色配深色字 ≥ 4.5:1。
+  static const Color primaryColor = Color(0xFF0277BD);
   static const Color primaryLight = Color(0xFF64B5F6);
-  static const Color primaryDark = Color(0xFF1976D2);
+  static const Color primaryDark = Color(0xFF01579B);
+
+  // 深色主题下实心按钮的前景色（清水页面本体色），配合 primaryLight 保对比度。
+  static const Color _onPrimaryDark = Color(0xFF0A0F14);
   
   // 渐变色
   static const Color gradientStart = Color(0xFF00D4FF);
@@ -155,7 +159,7 @@ class AppTheme {
     elevatedButtonTheme: ElevatedButtonThemeData(
       style: ElevatedButton.styleFrom(
         backgroundColor: primaryLight,
-        foregroundColor: Colors.white,
+        foregroundColor: _onPrimaryDark,
         elevation: 0,
         padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 16),
         shape: RoundedRectangleBorder(
@@ -166,7 +170,7 @@ class AppTheme {
     filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(
         backgroundColor: primaryLight,
-        foregroundColor: Colors.white,
+        foregroundColor: _onPrimaryDark,
         padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 16),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(16),

@@ -8,11 +8,15 @@ import '../../core/models/wallet.dart';
 import '../../core/models/water_usage.dart';
 import '../account/account_page.dart';
 import '../home/home_palette.dart';
+import '../shared/water_animated_number.dart';
+import '../shared/water_motion.dart';
+import '../shared/water_skeleton.dart';
 import '../shared/water_ui.dart';
 import 'wallet_controller.dart';
 
 /// 钱包页测试锚点。
 const walletPageKey = Key('walletPage');
+const walletSkeletonKey = Key('walletSkeleton');
 const walletAccountsKey = Key('walletAccounts');
 const walletRetryKey = Key('walletRetry');
 const walletProductsRetryKey = Key('walletProductsRetry');
@@ -107,7 +111,12 @@ class _WalletPageState extends State<WalletPage> {
           return _buildMissingAppToken(p);
         }
         if (_controller.isLoading.value && _controller.wallets.isEmpty) {
-          return Center(child: CircularProgressIndicator(color: p.brandInk));
+          return WaterListSkeleton(
+            key: walletSkeletonKey,
+            itemCount: 3,
+            summaryHeight: 78,
+            itemHeight: 66,
+          );
         }
         return RefreshIndicator(
           color: p.brandInk,
@@ -118,24 +127,24 @@ class _WalletPageState extends State<WalletPage> {
             padding: const EdgeInsets.fromLTRB(16, 4, 16, 28),
             children: [
               if (_controller.account != null) ...[
-                _buildAccountSummary(p),
+                WaterStaggeredEntrance(index: 0, child: _buildAccountSummary(p)),
                 const SizedBox(height: 12),
               ],
-              _buildWallets(p),
+              WaterStaggeredEntrance(index: 1, child: _buildWallets(p)),
               if (_controller.selectedWallet != null) ...[
                 const SizedBox(height: 14),
-                _buildRechargeSection(p),
+                WaterStaggeredEntrance(index: 2, child: _buildRechargeSection(p)),
               ],
               if (_controller.pendingOrderId.value != null) ...[
                 const SizedBox(height: 14),
-                _buildPendingOrder(p),
+                WaterStaggeredEntrance(index: 3, child: _buildPendingOrder(p)),
               ],
               if (_controller.message.value.isNotEmpty) ...[
                 const SizedBox(height: 14),
-                _buildMessage(p),
+                WaterStaggeredEntrance(index: 4, child: _buildMessage(p)),
               ],
               const SizedBox(height: 16),
-              _buildExchangeSection(p),
+              WaterStaggeredEntrance(index: 5, child: _buildExchangeSection(p)),
             ],
           ),
         );
@@ -152,7 +161,8 @@ class _WalletPageState extends State<WalletPage> {
         key: walletAccountsKey,
         style: waterFilledButtonStyle(p),
         onPressed: () async {
-          await Get.to(() => const AccountPage());
+          WaterHaptics.light();
+          await waterPush(context, const AccountPage());
           if (mounted) await _controller.load();
         },
         icon: const Icon(Ionicons.people_outline, size: 18),
@@ -259,7 +269,10 @@ class _WalletPageState extends State<WalletPage> {
       onTap:
           _controller.busy
               ? null
-              : () => _controller.selectWallet(wallet.identity),
+              : () {
+                  WaterHaptics.selection();
+                  _controller.selectWallet(wallet.identity);
+                },
       child: Row(
         children: [
           WaterSelectionMark(selected: selected),
@@ -300,8 +313,9 @@ class _WalletPageState extends State<WalletPage> {
                 '余额',
                 style: TextStyle(fontSize: 10.5, color: p.inkSecondary),
               ),
-              Text(
-                wallet.balanceText,
+              WaterAnimatedNumber(
+                value: wallet.balance,
+                formatter: (v) => formatUsageYuan((v * 1000).round()),
                 style: TextStyle(
                   fontSize: 16,
                   fontWeight: FontWeight.w700,
@@ -421,7 +435,12 @@ class _WalletPageState extends State<WalletPage> {
       radius: HomeT.radiusTile,
       padding: const EdgeInsets.fromLTRB(12, 11, 12, 11),
       onTap:
-          _controller.busy ? null : () => _controller.selectProduct(product.id),
+          _controller.busy
+              ? null
+              : () {
+                  WaterHaptics.selection();
+                  _controller.selectProduct(product.id);
+                },
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -507,6 +526,7 @@ class _WalletPageState extends State<WalletPage> {
   }
 
   Future<void> _confirmRecharge() async {
+    WaterHaptics.medium();
     final wallet = _controller.selectedWallet;
     final product = _controller.selectedProduct;
     if (wallet == null || product == null) return;

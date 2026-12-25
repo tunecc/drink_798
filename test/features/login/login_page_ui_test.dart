@@ -10,6 +10,7 @@ import 'package:drink_water_app/core/theme/app_theme.dart';
 import 'package:drink_water_app/core/widgets/app_form_fields.dart';
 import 'package:drink_water_app/features/home/home_controller.dart';
 import 'package:drink_water_app/features/home/home_page.dart';
+import 'package:drink_water_app/features/home/home_palette.dart';
 import 'package:drink_water_app/features/login/login_controller.dart';
 import 'package:drink_water_app/features/login/login_page.dart';
 import 'package:drink_water_app/features/shared/water_notice.dart';
@@ -223,11 +224,11 @@ void main() {
         await pumpLoginPage(tester, brightness: brightness);
         addTearDown(Get.reset);
 
-        // Scaffold 自己也不能另设底色，否则底色盲区就回到测试外面了。
+        // 页面底色由外层水主题渐变铺底，Scaffold 保持透明让渐变透出来。
         expect(
           tester.widget<Scaffold>(find.byType(Scaffold)).backgroundColor,
-          isNull,
-          reason: 'the page must inherit the theme surface',
+          Colors.transparent,
+          reason: 'the water gradient must show through the scaffold',
         );
 
         final offenders = <String>{
@@ -246,7 +247,7 @@ void main() {
       }
     });
 
-    testWidgets('keeps one brand tint that fades out before the form', (
+    testWidgets('paints the water idle background from top band to page', (
       tester,
     ) async {
       await pumpLoginPage(tester);
@@ -256,30 +257,41 @@ void main() {
           if (d.gradient case final LinearGradient g) g,
       ];
 
-      expect(gradients, hasLength(1), reason: 'the header keeps exactly one tint');
-      final band = gradients.single;
-      expect(band.colors.last.a, 0, reason: 'the tint must fade, not cut off');
       expect(
-        band.colors.first.a,
-        greaterThan(0),
-        reason: 'and it must actually be visible at the top',
+        gradients,
+        hasLength(1),
+        reason: 'the water idle background is the single page gradient',
+      );
+      final palette = HomePalette.of(
+        tester.element(find.byType(LoginPage)),
+      );
+      final band = gradients.single;
+      expect(
+        band.colors,
+        palette.idleBackground.colors,
+        reason: 'login must reuse the shared water idle gradient',
+      );
+      expect(
+        band.colors.first,
+        isNot(band.colors.last),
+        reason: 'the band must fade into the page, not be one flat fill',
       );
     });
 
-    testWidgets('header tint ends on the page surface color', (
+    testWidgets('water background ends on the page surface color', (
       tester,
     ) async {
       await pumpLoginPage(tester);
 
-      final scaffoldColor = Theme.of(
+      final palette = HomePalette.of(
         tester.element(find.byType(LoginPage)),
-      ).scaffoldBackgroundColor;
+      );
       final band = [
         for (final d in paintedDecorations(tester))
           if (d.gradient case final LinearGradient g) g,
       ].single;
-      // 渐隐带的终点必须就是页面底色（只是透明化），否则交界处会有色相跳变。
-      expect(band.colors.last.withValues(alpha: 1), scaffoldColor);
+      // 渐隐带的终点必须就是页面本体色，否则交界处会有色相跳变。
+      expect(band.colors.last.withValues(alpha: 1), palette.page);
     });
 
     testWidgets('header colors come from the theme, not hardcoded literals', (
@@ -669,6 +681,25 @@ void main() {
       await tester.pump();
       expect(find.byKey(waterNoticeKey), findsNothing);
       expect(find.text('输入验证码'), findsNothing, reason: '空手机号不该发出请求');
+    });
+  });
+
+  group('水主题登录页', () {
+    testWidgets('step changes animate inside a fade + slide switcher', (
+      tester,
+    ) async {
+      await pumpLoginPage(tester);
+      final switcher = find.byType(AnimatedSwitcher);
+      expect(switcher, findsWidgets);
+
+      await tester.tap(find.byKey(tokenEntryKey));
+      await tester.pump();
+      expect(switcher, findsWidgets);
+
+      await tester.pumpAndSettle();
+      expect(find.text('Token 登录'), findsOneWidget);
+      expect(find.byType(AppTextField), findsWidgets);
+      expect(tester.takeException(), isNull);
     });
   });
 }

@@ -1,13 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-import '../theme/app_theme.dart';
+import '../../features/home/home_palette.dart';
 
 /// 登录页与其它页面共用的表单控件。
 ///
-/// 输入框颜色一律从主题取，深浅色模式无需调用方传参；主按钮则固定
-/// 用 [AppTheme.primaryColor]，因为暗色主题下 `filledButtonTheme` 换成
-/// `primaryLight` 配白字，对比度会从 2.9:1 掉到 2.2:1。
+/// 颜色与圆角统一走清水主题令牌（[HomePalette] / [HomeT]）：输入框填充取
+/// 页面本体色、描边取 hairline、聚焦取品牌墨，明暗两套都保持 4.5:1 对比度；
+/// 主按钮用品牌深一档的实色底，避免白字在浅色主题下掉到 4.5 以下。
 class AppTextField extends StatelessWidget {
   const AppTextField({
     super.key,
@@ -52,17 +52,10 @@ class AppTextField extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
-    final outline = isDark
-        ? Colors.white.withValues(alpha: 0.16)
-        : Colors.black.withValues(alpha: 0.12);
-    final fill = isDark
-        ? Colors.white.withValues(alpha: 0.08)
-        : Colors.black.withValues(alpha: 0.04);
+    final p = HomePalette.of(context);
     final resolvedStyle =
         textStyle ??
-        theme.textTheme.bodyLarge?.copyWith(color: theme.colorScheme.onSurface);
+        TextStyle(fontSize: 16, color: p.ink, fontWeight: FontWeight.w500);
 
     final field = TextField(
       controller: controller,
@@ -77,8 +70,9 @@ class AppTextField extends StatelessWidget {
       style: resolvedStyle,
       decoration: InputDecoration(
         hintText: hintText,
-        hintStyle: resolvedStyle?.copyWith(
-          color: theme.colorScheme.onSurfaceVariant,
+        hintStyle: resolvedStyle.copyWith(
+          color: p.inkSecondary,
+          fontWeight: FontWeight.w400,
           // copyWith 会忽略 null 参数，必须显式给 0，否则 hint 会继承
           // 验证码那种大字距，占位符看起来像已输入内容。
           letterSpacing: 0,
@@ -86,28 +80,25 @@ class AppTextField extends StatelessWidget {
         counterText: '',
         prefixIcon: prefixIcon == null
             ? null
-            : Icon(
-                prefixIcon,
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
+            : Icon(prefixIcon, color: p.neutralGlyph),
         suffixIcon: suffixIcon,
         filled: true,
-        fillColor: fill,
+        fillColor: p.page,
         contentPadding: const EdgeInsets.symmetric(
           horizontal: 16,
           vertical: 16,
         ),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(cornerRadius),
-          borderSide: BorderSide(color: outline),
+          borderSide: BorderSide(color: p.hairline),
         ),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(cornerRadius),
-          borderSide: BorderSide(color: outline),
+          borderSide: BorderSide(color: p.hairline),
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(cornerRadius),
-          borderSide: BorderSide(color: theme.colorScheme.primary, width: 2),
+          borderSide: BorderSide(color: p.brandInk, width: 2),
         ),
       ),
     );
@@ -133,12 +124,13 @@ class AppFieldLabel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    final p = HomePalette.of(context);
     return Text(
       text,
-      style: theme.textTheme.labelLarge?.copyWith(
+      style: TextStyle(
+        fontSize: 13,
         fontWeight: FontWeight.w600,
-        color: theme.colorScheme.onSurface,
+        color: p.ink,
       ),
     );
   }
@@ -161,14 +153,17 @@ class AppPrimaryButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final p = HomePalette.of(context);
     return SizedBox(
       width: double.infinity,
       height: height,
       child: FilledButton(
         onPressed: loading ? null : onPressed,
         style: FilledButton.styleFrom(
-          backgroundColor: AppTheme.primaryColor,
-          foregroundColor: Colors.white,
+          backgroundColor: p.isDark ? p.brandInk : HomeT.accentStart,
+          foregroundColor: p.isDark ? p.page : Colors.white,
+          disabledBackgroundColor: p.disabled,
+          disabledForegroundColor: p.disabledInk,
           minimumSize: Size(0, height),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(AppTextField.cornerRadius),
@@ -177,12 +172,12 @@ class AppPrimaryButton extends StatelessWidget {
         child: DefaultTextStyle.merge(
           style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
           child: loading
-              ? const SizedBox(
+              ? SizedBox(
                   width: 24,
                   height: 24,
                   child: CircularProgressIndicator(
                     strokeWidth: 2,
-                    color: Colors.white,
+                    color: p.isDark ? p.page : Colors.white,
                   ),
                 )
               : child,

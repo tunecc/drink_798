@@ -4,7 +4,6 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:ionicons/ionicons.dart';
-import 'package:modal_bottom_sheet/modal_bottom_sheet.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/app_info.dart';
@@ -12,10 +11,16 @@ import '../../core/models/device_model.dart';
 import '../../core/models/water_estimate.dart';
 import '../../core/models/water_usage.dart';
 import '../../core/services/diagnostic_log.dart';
+import '../../core/theme/water_motion.dart';
 import '../../core/utils/score_money.dart';
 import '../account/account_page.dart';
 import '../records/score_records_page.dart';
+import '../shared/water_animated_number.dart';
+import '../shared/water_dialog.dart';
+import '../shared/water_motion.dart';
 import '../shared/water_notice.dart';
+import '../shared/water_skeleton.dart';
+import '../shared/water_ui.dart';
 import '../usage/usage_history_page.dart';
 import '../wallet/wallet_page.dart';
 import 'device_detail_sheet.dart';
@@ -27,6 +32,7 @@ import 'water_refresh_indicator.dart';
 /// 页面结构锚点。widget 测试靠这些 key 取"实际绘制的表面与文字颜色"，
 /// 所以改名或删掉会直接让验收断言失效，不是可选装饰。
 const homeBackgroundKey = Key('homeBackground');
+const homeSkeletonKey = Key('homeSkeleton');
 const statusPillKey = Key('statusPill');
 const statusPillIconKey = Key('statusPillIcon');
 const statusProgressKey = Key('statusProgress');
@@ -102,10 +108,15 @@ class HomePage extends StatelessWidget {
             )),
           ),
 
-          // 气泡动画
-          Obx(() => controller.isDrinking.value
-              ? const _BubbleAnimation()
-              : const SizedBox.shrink()),
+          // 气泡动画：接水时淡入，结算后淡出
+          Obx(() => AnimatedSwitcher(
+                duration: WaterMotion.resolve(context, WaterMotion.normal),
+                switchInCurve: WaterMotion.enter,
+                switchOutCurve: WaterMotion.exit,
+                child: controller.isDrinking.value
+                    ? const _BubbleAnimation(key: ValueKey('drinkingBubbles'))
+                    : const SizedBox.shrink(key: ValueKey('idleBubbles')),
+              )),
 
           // 主要内容
           SafeArea(
@@ -115,7 +126,12 @@ class HomePage extends StatelessWidget {
                 Expanded(
                   child: Obx(() {
                     if (controller.isLoading.value) {
-                      return const Center(child: CircularProgressIndicator());
+                      return WaterListSkeleton(
+                        key: homeSkeletonKey,
+                        itemCount: 4,
+                        summaryHeight: 84,
+                        itemHeight: 58,
+                      );
                     }
                     final content = _buildContent(context, controller);
                     if (controller.isReordering.value) {
@@ -194,7 +210,8 @@ class HomePage extends StatelessWidget {
   ) {
     return AnimatedContainer(
       key: statusPillKey,
-      duration: const Duration(milliseconds: 300),
+      duration: WaterMotion.resolve(context, WaterMotion.normal),
+      curve: WaterMotion.standard,
       height: _topControlHeight,
       alignment: Alignment.center,
       padding: EdgeInsets.symmetric(horizontal: compact ? 10 : 12),
@@ -207,19 +224,29 @@ class HomePage extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(
-            isDrinking ? Ionicons.water : Ionicons.water_outline,
-            key: statusPillIconKey,
-            size: compact ? 16 : 18,
-            color: isDrinking ? Colors.white : p.brandInk,
+          AnimatedRotation(
+            turns: isDrinking ? 0.04 : 0,
+            duration: WaterMotion.resolve(context, WaterMotion.normal),
+            curve: WaterMotion.standard,
+            child: Icon(
+              isDrinking ? Ionicons.water : Ionicons.water_outline,
+              key: statusPillIconKey,
+              size: compact ? 16 : 18,
+              color: isDrinking ? Colors.white : p.brandInk,
+            ),
           ),
           const SizedBox(width: 6),
-          Text(
-            isDrinking ? '正在接水中' : '准备就绪',
-            style: TextStyle(
-              fontSize: compact ? 14 : 15,
-              fontWeight: FontWeight.w700,
-              color: isDrinking ? Colors.white : p.ink,
+          AnimatedSize(
+            duration: WaterMotion.resolve(context, WaterMotion.fast),
+            curve: WaterMotion.standard,
+            alignment: Alignment.centerLeft,
+            child: Text(
+              isDrinking ? '正在接水中' : '准备就绪',
+              style: TextStyle(
+                fontSize: compact ? 14 : 15,
+                fontWeight: FontWeight.w700,
+                color: isDrinking ? Colors.white : p.ink,
+              ),
             ),
           ),
         ],
@@ -244,7 +271,10 @@ class HomePage extends StatelessWidget {
         child: InkWell(
           key: accountEntryKey,
           customBorder: const CircleBorder(),
-          onTap: () => Get.to(() => const AccountPage()),
+          onTap: () {
+            WaterHaptics.light();
+            waterPush(context, const AccountPage());
+          },
           child: Stack(
             clipBehavior: Clip.none,
             children: [
@@ -343,6 +373,11 @@ class HomePage extends StatelessWidget {
       final score = controller.scoreBalance.value;
       final labelSize = compact ? 10.0 : 11.0;
       final valueSize = compact ? 15.0 : 17.0;
+      final valueStyle = TextStyle(
+        fontSize: valueSize,
+        fontWeight: FontWeight.bold,
+        color: p.ink,
+      );
 
       Widget cell(
         String label,
@@ -377,16 +412,17 @@ class HomePage extends StatelessWidget {
         );
       }
 
-      Widget number(String text) => Text(
-        text,
-        style: TextStyle(
-          fontSize: valueSize,
-          fontWeight: FontWeight.bold,
-          color: p.ink,
-        ),
+      Widget number(String text) => Text(text, style: valueStyle);
+
+      Widget animatedNumber(
+        double value,
+        String Function(double value) formatter,
+      ) => WaterAnimatedNumber(
+        value: value,
+        formatter: formatter,
+        style: valueStyle,
       );
 
-      final scoreText = score == null ? '--' : '$score';
       final scoreMoney = score == null ? null : formatScoreMoney(score);
 
       final strip = Container(
@@ -404,7 +440,12 @@ class HomePage extends StatelessWidget {
           children: [
             cell(
               '钱包余额',
-              number(wallet == null ? '--' : '¥${wallet.toStringAsFixed(2)}'),
+              wallet == null
+                  ? number('--')
+                  : animatedNumber(
+                      wallet,
+                      (v) => '¥${v.toStringAsFixed(2)}',
+                    ),
             ),
             Container(
               width: 1,
@@ -419,7 +460,12 @@ class HomePage extends StatelessWidget {
                 runSpacing: 0,
                 crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
-                  number(scoreText),
+                  score == null
+                      ? number('--')
+                      : animatedNumber(
+                          score.toDouble(),
+                          (v) => v.round().toString(),
+                        ),
                   if (scoreMoney != null)
                     Text(
                       scoreMoney,
@@ -432,7 +478,8 @@ class HomePage extends StatelessWidget {
               ),
               key: homeScoreEntryKey,
               onTap: () async {
-                await Get.to(() => const ScoreRecordsPage());
+                WaterHaptics.light();
+                await waterPush(context, const ScoreRecordsPage());
                 unawaited(controller.refreshBalances());
                 unawaited(controller.refreshUsageSummary());
               },
@@ -471,7 +518,8 @@ class HomePage extends StatelessWidget {
       final showWater = controller.waterEstimate.value.visible;
 
       Future<void> openHistory() async {
-        await Get.to(() => const UsageHistoryPage());
+        WaterHaptics.light();
+        await waterPush(context, const UsageHistoryPage());
         unawaited(controller.refreshUsageSummary());
       }
 
@@ -605,26 +653,45 @@ class HomePage extends StatelessWidget {
                             runSpacing: 2,
                             crossAxisAlignment: WrapCrossAlignment.center,
                             children: [
-                              Text(
-                                today == null
-                                    ? '--'
-                                    : formatUsageYuan(today.totalMilli),
-                                style: TextStyle(
-                                  fontSize: compact ? 18 : 21,
-                                  fontWeight: FontWeight.w700,
-                                  color: p.ink,
-                                ),
-                              ),
-                              if (showWater)
+                              if (today == null)
                                 Text(
-                                  today == null
-                                      ? '估算 --'
-                                      : '估算 ${formatEstimatedWater(today.waterMillilitres)}',
+                                  '--',
                                   style: TextStyle(
-                                    fontSize: compact ? 11 : 12,
-                                    color: p.inkSecondary,
+                                    fontSize: compact ? 18 : 21,
+                                    fontWeight: FontWeight.w700,
+                                    color: p.ink,
+                                  ),
+                                )
+                              else
+                                WaterAnimatedNumber(
+                                  value: today.totalMilli.toDouble(),
+                                  formatter: (v) =>
+                                      formatUsageYuan(v.round()),
+                                  style: TextStyle(
+                                    fontSize: compact ? 18 : 21,
+                                    fontWeight: FontWeight.w700,
+                                    color: p.ink,
                                   ),
                                 ),
+                              if (showWater)
+                                today == null
+                                    ? Text(
+                                        '估算 --',
+                                        style: TextStyle(
+                                          fontSize: compact ? 11 : 12,
+                                          color: p.inkSecondary,
+                                        ),
+                                      )
+                                    : WaterAnimatedNumber(
+                                        value: today.waterMillilitres
+                                            .toDouble(),
+                                        formatter: (v) =>
+                                            '估算 ${formatEstimatedWater(v.round())}',
+                                        style: TextStyle(
+                                          fontSize: compact ? 11 : 12,
+                                          color: p.inkSecondary,
+                                        ),
+                                      ),
                             ],
                           ),
                           if (controller.usageScoreUnavailable.value) ...[
@@ -805,9 +872,12 @@ class HomePage extends StatelessWidget {
       padding: const EdgeInsets.only(bottom: 8),
       itemCount: controller.deviceList.length,
       itemBuilder: (context, index) {
-        return Padding(
-          padding: const EdgeInsets.only(bottom: 6),
-          child: _buildCompactDeviceItem(context, controller, index),
+        return WaterStaggeredEntrance(
+          index: index,
+          child: Padding(
+            padding: const EdgeInsets.only(bottom: 6),
+            child: _buildCompactDeviceItem(context, controller, index),
+          ),
         );
       },
     );
@@ -825,10 +895,15 @@ class HomePage extends StatelessWidget {
       final isSelected = controller.selectedDeviceIndex.value == index;
       final p = HomePalette.of(context);
 
-      return GestureDetector(
+      return WaterPressable(
+        enabled: !controller.isReordering.value,
+        child: GestureDetector(
         onTap: controller.isReordering.value
             ? null
-            : () => controller.selectDevice(index),
+            : () {
+                WaterHaptics.selection();
+                controller.selectDevice(index);
+              },
         onLongPress: controller.isReordering.value
             ? null
             : () => _showNoteEditDialog(context, controller, device),
@@ -956,6 +1031,7 @@ class HomePage extends StatelessWidget {
             ],
           ),
         ),
+      ),
       );
     });
   }
@@ -976,7 +1052,10 @@ class HomePage extends StatelessWidget {
       ),
       itemCount: controller.deviceList.length,
       itemBuilder: (context, index) {
-        return _buildGridDeviceItem(context, controller, index);
+        return WaterStaggeredEntrance(
+          index: index,
+          child: _buildGridDeviceItem(context, controller, index),
+        );
       },
     );
   }
@@ -991,8 +1070,12 @@ class HomePage extends StatelessWidget {
       final isSelected = controller.selectedDeviceIndex.value == index;
       final p = HomePalette.of(context);
 
-      return GestureDetector(
-        onTap: () => controller.selectDevice(index),
+      return WaterPressable(
+        child: GestureDetector(
+        onTap: () {
+          WaterHaptics.selection();
+          controller.selectDevice(index);
+        },
         onLongPress: () =>
             _showNoteEditDialog(context, controller, device),
         child: Container(
@@ -1061,6 +1144,7 @@ class HomePage extends StatelessWidget {
             ],
           ),
         ),
+      ),
       );
     });
   }
@@ -1134,9 +1218,10 @@ class HomePage extends StatelessWidget {
     HomeController controller,
     DeviceModel device,
   ) {
-    showDialog(
+    WaterHaptics.light();
+    showWaterDialog<void>(
       context: context,
-      builder: (context) =>
+      builder: (dialogContext) =>
           _NoteEditDialog(device: device, controller: controller),
     );
   }
@@ -1185,16 +1270,28 @@ class HomePage extends StatelessWidget {
 
       final labelColor = hasDevice ? Colors.white : p.disabledInk;
 
-      return DecoratedBox(
-        key: primaryActionKey,
-        decoration: decoration,
-        child: SizedBox(
-          width: double.infinity,
-          height: compact ? 56 : 64,
-          child: FilledButton(
-            onPressed: hasDevice
-                ? (isDrinking ? controller.stopDrinking : controller.startDrinking)
-                : null,
+      return WaterPressable(
+        enabled: hasDevice,
+        child: AnimatedContainer(
+          key: primaryActionKey,
+          duration: WaterMotion.resolve(context, WaterMotion.normal),
+          curve: WaterMotion.standard,
+          decoration: decoration,
+          child: SizedBox(
+            width: double.infinity,
+            height: compact ? 56 : 64,
+            child: FilledButton(
+              onPressed: hasDevice
+                  ? () {
+                      if (isDrinking) {
+                        WaterHaptics.success();
+                        controller.stopDrinking();
+                      } else {
+                        WaterHaptics.medium();
+                        controller.startDrinking();
+                      }
+                    }
+                  : null,
             // 圆角必须与外层一致，否则 ripple 会按主题默认的 16 被裁掉一角。
             style: FilledButton.styleFrom(
                   backgroundColor: Colors.transparent,
@@ -1233,6 +1330,7 @@ class HomePage extends StatelessWidget {
             ),
           ),
         ),
+      ),
       );
     });
   }
@@ -1268,190 +1366,159 @@ class HomePage extends StatelessWidget {
 
   /// 打开只读设备详情弹层。数据取自首页已加载的列表，不发新请求。
   void _showDeviceDetailSheet(BuildContext context, DeviceModel device) {
-    showCupertinoModalBottomSheet(
+    WaterHaptics.light();
+    showWaterSheet<void>(
       context: context,
-      backgroundColor: Colors.transparent,
-      builder: (context) => DeviceDetailSheet(device: device),
+      showGrabber: true,
+      child: DeviceDetailSheet(device: device),
     );
   }
 
-  /// 显示设备管理弹窗
+  /// 显示设备管理弹层：经统一的水主题弹层入口打开。
   void _showDeviceManageSheet(BuildContext context, HomeController controller) {
     final p = HomePalette.of(context);
 
-    showCupertinoModalBottomSheet(
+    showWaterSheet<void>(
       context: context,
-      backgroundColor: Colors.transparent,
-      builder: (context) => Material(
-        key: deviceManageSheetKey,
-        // 抽屉面 = 卡片面：沿用全局 scaffold 底（#F5F9FF）离新本体色只有 1.111。
-        color: p.card,
-        borderRadius: const BorderRadius.only(
-          topLeft: Radius.circular(24),
-          topRight: Radius.circular(24),
-        ),
-        child: SafeArea(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const SizedBox(height: 12),
-              Container(
-                key: sheetGrabberKey,
-                width: 40,
-                height: 4,
-                decoration: BoxDecoration(
-                  // 拖拽条走 tint：比抽屉面深 1.214（深色 1.390）。
-                  // 它当初定下来时 hairline 压在白卡上只有 1.133，肉眼看不见；
-                  // round 3 把 hairline 提到 1.34 之后 tint 仍是更深的那一档。
-                  color: p.tint,
-                  borderRadius: BorderRadius.circular(2),
-                ),
-              ),
-              const SizedBox(height: 20),
-              Text(
-                '设备管理',
-                style: TextStyle(
-                  fontSize: 17,
-                  fontWeight: FontWeight.w700,
-                  color: p.ink,
-                ),
-              ),
-              const SizedBox(height: 16),
-              Obx(() {
-                if (controller.deviceList.isEmpty) {
-                  return Padding(
-                    padding: const EdgeInsets.all(40),
-                    child: Column(
-                      children: [
-                        Icon(
-                          Ionicons.hardware_chip_outline,
-                          size: 48,
-                          color: p.neutralGlyph,
-                        ),
-                        const SizedBox(height: 16),
-                        Text(
-                          '暂无设备',
-                          style: TextStyle(fontSize: 15, color: p.ink),
-                        ),
-                      ],
-                    ),
-                  );
-                }
-
-                return ConstrainedBox(
-                  constraints: BoxConstraints(
-                    maxHeight: MediaQuery.of(context).size.height * 0.4,
-                  ),
-                  child: ListView.builder(
-                    shrinkWrap: true,
-                    itemCount: controller.deviceList.length,
-                    itemBuilder: (context, index) {
-                      final device = controller.deviceList[index];
-
-                      return ListTile(
-                        leading: Container(
-                          padding: const EdgeInsets.all(10),
-                          decoration: BoxDecoration(
-                            color: p.tint,
-                            borderRadius: BorderRadius.circular(HomeT.radiusChip),
-                          ),
-                          child: Icon(
-                            Ionicons.hardware_chip_outline,
-                            color: p.neutralGlyph,
-                          ),
-                        ),
-                        title: Row(
-                          children: [
-                            Expanded(
-                              child: Text(
-                                device.formattedName,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  fontSize: 15,
-                                  fontWeight: FontWeight.w600,
-                                  color: p.ink,
-                                ),
-                              ),
-                            ),
-                            if (controller.defaultDeviceId.value == device.id)
-                              Padding(
-                                padding: const EdgeInsets.only(left: 6),
-                                child: Text(
-                                  '默认设备',
-                                  style: TextStyle(
-                                    fontSize: 12,
-                                    color: p.brandInk,
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                ),
-                              ),
-                          ],
-                        ),
-                        subtitle: Text(
-                          device.note?.isNotEmpty == true
-                              ? '${device.note} · ID: ${device.id}'
-                              : 'ID: ${device.id}',
-                          style: TextStyle(fontSize: 13, color: p.inkSecondary),
-                        ),
-                        trailing: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          crossAxisAlignment: CrossAxisAlignment.end,
-                          children: [
-                            Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                TextButton(
-                                  onPressed: () async {
-                                    if (controller.defaultDeviceId.value ==
-                                        device.id) {
-                                      await controller.clearDefaultDevice();
-                                    } else {
-                                      await controller.setDefaultDevice(device);
-                                    }
-                                  },
-                                  child: Text(
-                                    controller.defaultDeviceId.value == device.id
-                                        ? '取消默认'
-                                        : '设为默认',
-                                  ),
-                                ),
-                                IconButton(
-                                  tooltip: '删除设备',
-                                  icon: Icon(
-                                    Ionicons.trash_outline,
-                                    color: p.destructive,
-                                  ),
-                                  onPressed: () {
-                                    _showDeleteConfirm(context, controller, device);
-                                  },
-                                ),
-                              ],
-                            ),
-                          ],
-                        ),
-                      );
-                    },
+      title: '设备管理',
+      surfaceKey: deviceManageSheetKey,
+      grabberKey: sheetGrabberKey,
+      child: Builder(
+        builder: (sheetContext) => Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Obx(() {
+              if (controller.deviceList.isEmpty) {
+                return Padding(
+                  padding: const EdgeInsets.all(40),
+                  child: Column(
+                    children: [
+                      Icon(
+                        Ionicons.hardware_chip_outline,
+                        size: 48,
+                        color: p.neutralGlyph,
+                      ),
+                      const SizedBox(height: 16),
+                      Text(
+                        '暂无设备',
+                        style: TextStyle(fontSize: 15, color: p.ink),
+                      ),
+                    ],
                   ),
                 );
-              }),
-              Padding(
-                padding: const EdgeInsets.all(16),
-                child: FilledButton.icon(
-                  onPressed: () {
-                    Navigator.pop(context);
-                    controller.scanAndAddDevice();
+              }
+
+              return ConstrainedBox(
+                constraints: BoxConstraints(
+                  maxHeight: MediaQuery.of(sheetContext).size.height * 0.4,
+                ),
+                child: ListView.builder(
+                  shrinkWrap: true,
+                  itemCount: controller.deviceList.length,
+                  itemBuilder: (context, index) {
+                    final device = controller.deviceList[index];
+                    final isDefault =
+                        controller.defaultDeviceId.value == device.id;
+
+                    return WaterSheetRow(
+                      leading: Container(
+                        padding: const EdgeInsets.all(10),
+                        decoration: BoxDecoration(
+                          color: p.tint,
+                          borderRadius: BorderRadius.circular(
+                            HomeT.radiusChip,
+                          ),
+                        ),
+                        child: Icon(
+                          Ionicons.hardware_chip_outline,
+                          color: p.neutralGlyph,
+                        ),
+                      ),
+                      title: device.formattedName,
+                      titleWidget: Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              device.formattedName,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 15,
+                                fontWeight: FontWeight.w600,
+                                color: p.ink,
+                              ),
+                            ),
+                          ),
+                          if (isDefault)
+                            Padding(
+                              padding: const EdgeInsets.only(left: 6),
+                              child: Text(
+                                '默认设备',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  color: p.brandInk,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
+                      subtitle: device.note?.isNotEmpty == true
+                          ? '${device.note} · ID: ${device.id}'
+                          : 'ID: ${device.id}',
+                      trailing: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          TextButton(
+                            onPressed: () async {
+                              WaterHaptics.selection();
+                              if (isDefault) {
+                                await controller.clearDefaultDevice();
+                              } else {
+                                await controller.setDefaultDevice(device);
+                              }
+                            },
+                            child: Text(isDefault ? '取消默认' : '设为默认'),
+                          ),
+                          IconButton(
+                            tooltip: '删除设备',
+                            icon: Icon(
+                              Ionicons.trash_outline,
+                              color: p.destructive,
+                            ),
+                            onPressed: () {
+                              WaterHaptics.light();
+                              _showDeleteConfirm(
+                                sheetContext,
+                                controller,
+                                device,
+                              );
+                            },
+                          ),
+                        ],
+                      ),
+                    );
                   },
-                  icon: const Icon(Ionicons.add),
-                  label: const Text('添加新设备'),
-                  style: FilledButton.styleFrom(
-                    // 主题的 primary 底配白字只有 3.12:1，实色按钮统一深一档。
-                    backgroundColor: HomeT.accentStart,
-                    minimumSize: const Size(double.infinity, 50),
-                  ),
+                ),
+              );
+            }),
+            Padding(
+              padding: const EdgeInsets.all(16),
+              child: FilledButton.icon(
+                onPressed: () {
+                  WaterHaptics.medium();
+                  Navigator.pop(sheetContext);
+                  controller.scanAndAddDevice();
+                },
+                icon: const Icon(Ionicons.add),
+                label: const Text('添加新设备'),
+                style: FilledButton.styleFrom(
+                  // 主题的 primary 底配白字只有 3.12:1，实色按钮统一深一档。
+                  backgroundColor: HomeT.accentStart,
+                  minimumSize: const Size(double.infinity, 50),
                 ),
               ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );
@@ -1459,143 +1526,112 @@ class HomePage extends StatelessWidget {
 
   /// 删除确认
   void _showDeleteConfirm(BuildContext context, HomeController controller, device) {
-    showDialog(
+    showWaterDialog<void>(
       context: context,
-      builder: (context) => AlertDialog(
-        // 对话框底色取自页面 token：主题的 surface 是全局 #F5F9FF，
-        // 在新的本体色旁边会露出第三层灰。
-        backgroundColor: HomePalette.of(context).card,
-        title: const Text('确认删除'),
-        content: Text('确定要删除设备 "${device.formattedName}" 吗？'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            // 不吃主题 primary（#2196F3 压在白色对话框面上只有 3.12），
-            // 统一到页面自己的品牌墨：浅色 6.97，深色 6.67。
-            style: TextButton.styleFrom(
-              foregroundColor: HomePalette.of(context).brandInk,
-            ),
-            child: const Text('取消'),
+      builder: (dialogContext) {
+        final p = HomePalette.of(dialogContext);
+        return WaterDialog(
+          title: '确认删除',
+          content: Text(
+            '确定要删除设备 "${device.formattedName}" 吗？',
+            style: waterDialogBodyStyle(p),
           ),
-          TextButton(
-            onPressed: () {
-              Navigator.pop(context);
-              controller.removeDevice(device);
-            },
-            style: TextButton.styleFrom(
-              foregroundColor: HomePalette.of(context).destructive,
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              // 不吃主题 primary（#2196F3 压在白色对话框面上只有 3.12），
+              // 统一到页面自己的品牌墨：浅色 6.97，深色 6.67。
+              style: waterDialogPrimaryTextStyle(p),
+              child: const Text('取消'),
             ),
-            child: const Text('删除'),
-          ),
-        ],
-      ),
+            TextButton(
+              onPressed: () {
+                WaterHaptics.warning();
+                Navigator.pop(dialogContext);
+                controller.removeDevice(device);
+              },
+              style: waterDialogDestructiveTextStyle(p),
+              child: const Text('删除'),
+            ),
+          ],
+        );
+      },
     );
   }
 
-  /// 显示设置弹窗
+  /// 显示设置弹层：经统一的水主题弹层入口打开。
   void _showSettingsSheet(BuildContext context, HomeController controller) {
-    final p = HomePalette.of(context);
+    final pageContext = context;
 
-    showCupertinoModalBottomSheet(
+    showWaterSheet<void>(
       context: context,
-      backgroundColor: Colors.transparent,
-      builder: (context) => Material(
-        key: settingsSheetKey,
-        color: p.card,
-        borderRadius: const BorderRadius.only(
-          topLeft: Radius.circular(24),
-          topRight: Radius.circular(24),
-        ),
-        child: SafeArea(
-          child: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-              const SizedBox(height: 12),
-              Container(
-                key: sheetGrabberKey,
-                width: 40,
-                height: 4,
-                decoration: BoxDecoration(
-                  // 拖拽条走 tint：比抽屉面深 1.214（深色 1.390）。
-                  // 它当初定下来时 hairline 压在白卡上只有 1.133，肉眼看不见；
-                  // round 3 把 hairline 提到 1.34 之后 tint 仍是更深的那一档。
-                  color: p.tint,
-                  borderRadius: BorderRadius.circular(2),
-                ),
-              ),
-              const SizedBox(height: 20),
-              Text(
-                '设置',
-                style: TextStyle(
-                  fontSize: 17,
-                  fontWeight: FontWeight.w700,
-                  color: p.ink,
-                ),
-              ),
-              const SizedBox(height: 16),
-              _buildSettingsRow(
-                context,
-                key: settingsAccountsKey,
-                icon: Ionicons.people_outline,
-                label: '账号管理',
-                onTap: () {
-                  Navigator.pop(context);
-                  Get.to(() => const AccountPage());
-                },
-              ),
-              const SizedBox(height: 8),
-              _buildSettingsRow(
-                context,
-                key: settingsRecordsKey,
-                icon: Ionicons.receipt_outline,
-                label: '积分与消费记录',
-                onTap: () async {
-                  Navigator.pop(context);
-                  await Get.to(() => const ScoreRecordsPage());
-                  unawaited(controller.refreshBalances());
-                  unawaited(controller.refreshUsageSummary());
-                },
-              ),
-              const SizedBox(height: 8),
-              _buildSettingsRow(
-                context,
-                key: settingsWalletKey,
-                icon: Ionicons.card_outline,
-                label: '钱包与充值',
-                onTap: () async {
-                  Navigator.pop(context);
-                  await Get.to(() => const WalletPage());
-                  unawaited(controller.refreshBalances());
-                  unawaited(controller.refreshUsageSummary());
-                },
-              ),
-              const SizedBox(height: 8),
-              _buildSettingsRow(
-                context,
-                key: settingsDiagnosticsKey,
-                icon: Ionicons.bug_outline,
-                label: '故障诊断',
-                onTap: () {
-                  Navigator.pop(context);
-                  _showDiagnosticsDialog(context);
-                },
-              ),
-              const SizedBox(height: 8),
-              _buildSettingsRow(
-                context,
-                key: settingsAboutKey,
-                icon: Ionicons.information_circle_outline,
-                label: '关于',
-                onTap: () {
-                  Navigator.pop(context);
-                  _showAboutDialog(context);
-                },
-              ),
-              const SizedBox(height: 20),
-              ],
+      title: '设置',
+      surfaceKey: settingsSheetKey,
+      grabberKey: sheetGrabberKey,
+      child: Builder(
+        builder: (sheetContext) => Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            _buildSettingsRow(
+              pageContext,
+              key: settingsAccountsKey,
+              icon: Ionicons.people_outline,
+              label: '账号管理',
+              onTap: () {
+                Navigator.pop(sheetContext);
+                waterPush(pageContext, const AccountPage());
+              },
             ),
-          ),
+            const SizedBox(height: 8),
+            _buildSettingsRow(
+              pageContext,
+              key: settingsRecordsKey,
+              icon: Ionicons.receipt_outline,
+              label: '积分与消费记录',
+              onTap: () async {
+                Navigator.pop(sheetContext);
+                await waterPush(pageContext, const ScoreRecordsPage());
+                unawaited(controller.refreshBalances());
+                unawaited(controller.refreshUsageSummary());
+              },
+            ),
+            const SizedBox(height: 8),
+            _buildSettingsRow(
+              pageContext,
+              key: settingsWalletKey,
+              icon: Ionicons.card_outline,
+              label: '钱包与充值',
+              onTap: () async {
+                Navigator.pop(sheetContext);
+                await waterPush(pageContext, const WalletPage());
+                unawaited(controller.refreshBalances());
+                unawaited(controller.refreshUsageSummary());
+              },
+            ),
+            const SizedBox(height: 8),
+            _buildSettingsRow(
+              pageContext,
+              key: settingsDiagnosticsKey,
+              icon: Ionicons.bug_outline,
+              label: '故障诊断',
+              onTap: () {
+                Navigator.pop(sheetContext);
+                _showDiagnosticsDialog(pageContext);
+              },
+            ),
+            const SizedBox(height: 8),
+            _buildSettingsRow(
+              pageContext,
+              key: settingsAboutKey,
+              icon: Ionicons.information_circle_outline,
+              label: '关于',
+              onTap: () {
+                Navigator.pop(sheetContext);
+                _showAboutDialog(pageContext);
+              },
+            ),
+            const SizedBox(height: 20),
+          ],
         ),
       ),
     );
@@ -1613,36 +1649,41 @@ class HomePage extends StatelessWidget {
     final p = HomePalette.of(context);
 
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16),
-      child: Material(
-        key: key,
-        color: p.tint,
-        borderRadius: BorderRadius.circular(HomeT.radiusTile),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
-            child: Row(
-              children: [
-                Icon(icon, size: 20, color: p.brandInk),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Text(
-                    label,
-                    style: TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w600,
-                      color: p.ink,
+      padding: EdgeInsets.zero,
+      child: WaterPressable(
+        child: Material(
+          key: key,
+          color: p.tint,
+          borderRadius: BorderRadius.circular(HomeT.radiusTile),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: () {
+              WaterHaptics.light();
+              onTap();
+            },
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+              child: Row(
+                children: [
+                  Icon(icon, size: 20, color: p.brandInk),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Text(
+                      label,
+                      style: TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w600,
+                        color: p.ink,
+                      ),
                     ),
                   ),
-                ),
-                Icon(
-                  Ionicons.chevron_forward_outline,
-                  size: 16,
-                  color: p.neutralGlyph,
-                ),
-              ],
+                  Icon(
+                    Ionicons.chevron_forward_outline,
+                    size: 16,
+                    color: p.neutralGlyph,
+                  ),
+                ],
+              ),
             ),
           ),
         ),
@@ -1657,76 +1698,83 @@ class HomePage extends StatelessWidget {
 
   /// 关于对话框
   void _showAboutDialog(BuildContext context) {
-    final p = HomePalette.of(context);
-
-    showDialog(
+    showWaterDialog<void>(
       context: context,
-      builder: (context) => AlertDialog(
-        // 对话框底色取自页面 token：主题的 surface 是全局 #F5F9FF，
-        // 在新的本体色旁边会露出第三层灰。
-        backgroundColor: p.card,
-        title: Row(
-          children: [
-            Container(
-              key: aboutAppIconKey,
-              padding: const EdgeInsets.all(8),
-              decoration: BoxDecoration(
-                color: p.tint,
-                borderRadius: BorderRadius.circular(HomeT.radiusChip),
+      builder: (dialogContext) {
+        final p = HomePalette.of(dialogContext);
+        return WaterDialog(
+          titleWidget: Row(
+            children: [
+              Container(
+                key: aboutAppIconKey,
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(
+                  color: p.tint,
+                  borderRadius: BorderRadius.circular(HomeT.radiusChip),
+                ),
+                child: Icon(
+                  Icons.water_drop_rounded,
+                  color: p.brandInk,
+                ),
               ),
-              child: Icon(
-                Icons.water_drop_rounded,
-                color: p.brandInk,
+              const SizedBox(width: 12),
+              Text(
+                '智能饮水',
+                style: TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.w700,
+                  color: p.ink,
+                ),
               ),
-            ),
-            const SizedBox(width: 12),
-            const Text('智能饮水'),
-          ],
-        ),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text('版本: ${AppInfo.version}'),
-            const SizedBox(height: 8),
-            const Text('惠生活798喝水功能的第三方客户端'),
-            const SizedBox(height: 4),
-            Text(
-              '官方广告太多，所以做了这个简洁版',
-              style: TextStyle(
-                fontSize: 13,
-                color: p.inkSecondary,
-              ),
-            ),
-            const SizedBox(height: 16),
-            InkWell(
-              onTap: () => _launchUrl('https://github.com/tunecc/drink_798'),
-              child: Row(
-                children: [
-                  Icon(Ionicons.logo_github, size: 18, color: p.brandInk),
-                  const SizedBox(width: 8),
-                  Text(
-                    'GitHub 开源地址',
-                    style: TextStyle(
-                      color: p.brandInk,
-                      decoration: TextDecoration.underline,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            style: TextButton.styleFrom(
-              foregroundColor: HomePalette.of(context).brandInk,
-            ),
-            child: const Text('确定'),
+            ],
           ),
-        ],
-      ),
+          content: DefaultTextStyle(
+            style: TextStyle(fontSize: 14, color: p.ink, height: 1.45),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('版本: ${AppInfo.version}'),
+                const SizedBox(height: 8),
+                const Text('惠生活798喝水功能的第三方客户端'),
+                const SizedBox(height: 4),
+                Text(
+                  '官方广告太多，所以做了这个简洁版',
+                  style: TextStyle(
+                    fontSize: 13,
+                    color: p.inkSecondary,
+                  ),
+                ),
+                const SizedBox(height: 16),
+                InkWell(
+                  onTap: () =>
+                      _launchUrl('https://github.com/tunecc/drink_798'),
+                  child: Row(
+                    children: [
+                      Icon(Ionicons.logo_github, size: 18, color: p.brandInk),
+                      const SizedBox(width: 8),
+                      Text(
+                        'GitHub 开源地址',
+                        style: TextStyle(
+                          color: p.brandInk,
+                          decoration: TextDecoration.underline,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              style: waterDialogPrimaryTextStyle(p),
+              child: const Text('确定'),
+            ),
+          ],
+        );
+      },
     );
   }
 
@@ -1774,11 +1822,8 @@ class _NoteEditDialogState extends State<_NoteEditDialog> {
       borderSide: BorderSide(color: p.hairline),
     );
 
-    return AlertDialog(
-      // 对话框底色取自页面 token：主题的 surface 是全局 #F5F9FF，
-      // 在新的本体色旁边会露出第三层灰。
-      backgroundColor: p.card,
-      title: Text(
+    return WaterDialog(
+      titleWidget: Text(
         '编辑备注 - ${widget.device.formattedName}',
         style: TextStyle(
           fontSize: 17,
@@ -1808,13 +1853,14 @@ class _NoteEditDialogState extends State<_NoteEditDialog> {
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(context),
-          style: TextButton.styleFrom(foregroundColor: p.brandInk),
+          style: waterDialogPrimaryTextStyle(p),
           child: const Text('取消'),
         ),
         FilledButton(
           // 主题的 primary 底配白字只有 3.12:1，实色按钮统一走深一档的品牌蓝。
-          style: FilledButton.styleFrom(backgroundColor: HomeT.accentStart),
+          style: waterDialogFilledStyle(p),
           onPressed: () {
+            WaterHaptics.success();
             widget.controller.saveDeviceNote(widget.device.id, _text.text);
             Navigator.pop(context);
             WaterNotice.success('备注已保存');
@@ -1828,7 +1874,7 @@ class _NoteEditDialogState extends State<_NoteEditDialog> {
 
 /// 气泡动画组件
 class _BubbleAnimation extends StatefulWidget {
-  const _BubbleAnimation();
+  const _BubbleAnimation({super.key});
 
   @override
   State<_BubbleAnimation> createState() => _BubbleAnimationState();
@@ -1839,6 +1885,11 @@ class _BubbleAnimationState extends State<_BubbleAnimation>
   final List<_Bubble> _bubbles = [];
   Timer? _timer;
   final Random _random = Random();
+  late final AnimationController _enter = AnimationController(
+    vsync: this,
+    duration: WaterMotion.slow,
+  );
+  bool _enterStarted = false;
 
   @override
   void initState() {
@@ -1846,15 +1897,33 @@ class _BubbleAnimationState extends State<_BubbleAnimation>
     _startAnimation();
   }
 
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_enterStarted) return;
+    _enterStarted = true;
+    if (WaterMotion.reduceMotionOf(context)) {
+      _enter.value = 1;
+    } else {
+      _enter.forward();
+    }
+  }
+
   void _startAnimation() {
     _timer = Timer.periodic(const Duration(milliseconds: 200), (timer) {
-      if (mounted && _bubbles.length < 30) {
+      if (mounted && _bubbles.length < 34) {
         setState(() {
           _bubbles.add(_Bubble(
             x: _random.nextDouble() * (MediaQuery.of(context).size.width - 50),
-            size: _random.nextDouble() * 30 + 10,
+            size: _random.nextDouble() * 28 + 8,
             controller: AnimationController(
-              duration: Duration(seconds: (_random.nextInt(3) + 2)),
+              duration: Duration(
+                milliseconds:
+                    WaterMotion.bubbleMinMs +
+                    _random.nextInt(
+                      WaterMotion.bubbleMaxMs - WaterMotion.bubbleMinMs,
+                    ),
+              ),
               vsync: this,
             )..forward(),
           ));
@@ -1875,6 +1944,7 @@ class _BubbleAnimationState extends State<_BubbleAnimation>
   @override
   void dispose() {
     _timer?.cancel();
+    _enter.dispose();
     for (var bubble in _bubbles) {
       bubble.controller.dispose();
     }
@@ -1883,43 +1953,160 @@ class _BubbleAnimationState extends State<_BubbleAnimation>
 
   @override
   Widget build(BuildContext context) {
-    return Stack(
-      children: _bubbles.map((bubble) {
-        return AnimatedBuilder(
-          animation: bubble.controller,
-          builder: (context, child) {
-            final progress = bubble.controller.value;
-            return Positioned(
-              left: bubble.x + sin(progress * 4 * pi) * 20,
-              bottom: progress * MediaQuery.of(context).size.height,
-              child: Opacity(
-                opacity: 1 - progress,
-                child: Container(
-                  width: bubble.size,
-                  height: bubble.size,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    // 气泡压在新的深水渐变上，用白色系才读得出"水里冒泡"；
-                    // 旧的 primary 蓝半透明在新底色上几乎看不见。
-                    gradient: RadialGradient(
-                      colors: [
-                        Colors.white.withValues(alpha: 0.34),
-                        Colors.white.withValues(alpha: 0.14),
-                      ],
+    final reduce = WaterMotion.reduceMotionOf(context);
+    final opacity = CurvedAnimation(parent: _enter, curve: WaterMotion.enter);
+    return IgnorePointer(
+      child: FadeTransition(
+        opacity: opacity,
+        child: Stack(
+          children: [
+            Positioned(
+              left: 0,
+              right: 0,
+              bottom: 0,
+              height: 150,
+              child: _WaterWaveBand(reduce: reduce),
+            ),
+            ..._bubbles.map((bubble) {
+              return AnimatedBuilder(
+                animation: bubble.controller,
+                builder: (context, child) {
+                  final progress = bubble.controller.value;
+                  return Positioned(
+                    left: bubble.x + sin(progress * 4 * pi) * 20,
+                    bottom: progress * MediaQuery.of(context).size.height,
+                    child: Opacity(
+                      opacity: (1 - progress) * 0.95,
+                      child: Container(
+                        width: bubble.size,
+                        height: bubble.size,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          // 气泡压在新的深水渐变上，用白色系才读得出"水里冒泡"；
+                          // 旧的 primary 蓝半透明在新底色上几乎看不见。
+                          gradient: RadialGradient(
+                            colors: [
+                              Colors.white.withValues(alpha: 0.44),
+                              Colors.white.withValues(alpha: 0.16),
+                              Colors.white.withValues(alpha: 0.06),
+                            ],
+                            stops: const [0.0, 0.55, 1.0],
+                          ),
+                          border: Border.all(
+                            color: Colors.white.withValues(alpha: 0.46),
+                            width: 1,
+                          ),
+                        ),
+                        child: Align(
+                          alignment: const Alignment(-0.35, -0.4),
+                          child: Container(
+                            width: bubble.size * 0.24,
+                            height: bubble.size * 0.24,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              color: Colors.white.withValues(alpha: 0.55),
+                            ),
+                          ),
+                        ),
+                      ),
                     ),
-                    border: Border.all(
-                      color: Colors.white.withValues(alpha: 0.42),
-                      width: 1,
-                    ),
-                  ),
-                ),
-              ),
-            );
-          },
-        );
-      }).toList(),
+                  );
+                },
+              );
+            }),
+          ],
+        ),
+      ),
     );
   }
+}
+
+/// 接水态底部水波：两层错相的正弦波缓慢起伏，循环周期来自动效令牌。
+class _WaterWaveBand extends StatefulWidget {
+  const _WaterWaveBand({required this.reduce});
+
+  final bool reduce;
+
+  @override
+  State<_WaterWaveBand> createState() => _WaterWaveBandState();
+}
+
+class _WaterWaveBandState extends State<_WaterWaveBand>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _wave = AnimationController(
+    vsync: this,
+    duration: WaterMotion.ambient,
+  );
+  bool _started = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_started) return;
+    _started = true;
+    if (widget.reduce) {
+      _wave.value = 0.5;
+    } else {
+      _wave.repeat();
+    }
+  }
+
+  @override
+  void dispose() {
+    _wave.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: _wave,
+      builder: (context, _) => CustomPaint(
+        painter: _WaterWavePainter(progress: _wave.value),
+        size: Size.infinite,
+      ),
+    );
+  }
+}
+
+class _WaterWavePainter extends CustomPainter {
+  _WaterWavePainter({required this.progress});
+
+  final double progress;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    for (final layer in const [
+      (shift: 0.0, alpha: 0.06, height: 0.55),
+      (shift: 1.6, alpha: 0.09, height: 0.78),
+    ]) {
+      final path = Path();
+      final phase = progress * 2 * pi + layer.shift;
+      for (double x = 0; x <= size.width; x += 4) {
+        final t = x / size.width;
+        final y =
+            size.height * (1 - layer.height) +
+            sin(phase + t * 2 * pi) * 6;
+        if (x == 0) {
+          path.moveTo(x, y);
+        } else {
+          path.lineTo(x, y);
+        }
+      }
+      path
+        ..lineTo(size.width, size.height)
+        ..lineTo(0, size.height)
+        ..close();
+      canvas.drawPath(
+        path,
+        Paint()..color = Colors.white.withValues(alpha: layer.alpha),
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _WaterWavePainter oldDelegate) =>
+      oldDelegate.progress != progress;
 }
 
 class _Bubble {

@@ -1,15 +1,32 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
 
 import 'package:drink_water_app/core/models/wallet.dart';
+import 'package:drink_water_app/core/services/drink_api_service.dart';
 import 'package:drink_water_app/core/theme/app_theme.dart';
+import 'package:drink_water_app/core/theme/water_motion.dart';
 import 'package:drink_water_app/features/home/home_palette.dart';
 import 'package:drink_water_app/features/shared/water_ui.dart';
 import 'package:drink_water_app/features/wallet/wallet_controller.dart';
 import 'package:drink_water_app/features/wallet/wallet_page.dart';
 
 import 'fake_wallet_services.dart';
+
+/// 永远不会完成的钱包接口：把页面钉在首屏加载态，用来断言骨架屏。
+class _PendingWalletApi extends FakeWalletApiService {
+  _PendingWalletApi() : super(walletData: walletData());
+
+  @override
+  Future<ApiDataResult> walletOwnerForToken(String appToken) =>
+      Completer<ApiDataResult>().future;
+
+  @override
+  Future<ApiDataResult> appScoreForToken(String appToken) =>
+      Completer<ApiDataResult>().future;
+}
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -63,6 +80,32 @@ void main() {
     await tester.pumpAndSettle();
     return controller;
   }
+
+  testWidgets('first load shows the water skeleton instead of a spinner', (
+    tester,
+  ) async {
+    final api = _PendingWalletApi();
+    final controller = WalletController(
+      apiService: api,
+      accountService: FakeWalletAccountService(walletAccount()),
+      alipayService: FakeAlipayService(
+        const AlipayOutcome(AlipayResultKind.success, '充值成功'),
+      ),
+    );
+    await tester.pumpWidget(
+      GetMaterialApp(
+        theme: AppTheme.lightTheme,
+        home: WalletPage(controller: controller),
+      ),
+    );
+    await tester.pump();
+
+    expect(find.byKey(walletSkeletonKey), findsOneWidget);
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+    await tester.pumpAndSettle();
+    expect(find.byKey(walletSkeletonKey), findsOneWidget);
+    controller.onClose();
+  });
 
   testWidgets('shows wallet, products and score exchange', (tester) async {
     await pumpPage(tester);
@@ -125,7 +168,7 @@ void main() {
           .descendant(of: productCard, matching: find.byType(AnimatedContainer))
           .first,
     );
-    expect(animated.duration, const Duration(milliseconds: 200));
+    expect(animated.duration, WaterMotion.normal);
   });
 
   testWidgets('recharge confirmation is a bottom sheet with the full summary', (

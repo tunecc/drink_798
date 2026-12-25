@@ -7,7 +7,11 @@ import '../../core/utils/account_display.dart';
 import '../../core/utils/score_money.dart';
 import '../home/home_palette.dart';
 import '../login/login_page.dart';
+import '../shared/water_animated_number.dart';
+import '../shared/water_dialog.dart';
+import '../shared/water_motion.dart';
 import '../shared/water_notice.dart';
+import '../shared/water_skeleton.dart';
 import 'account_controller.dart';
 
 const accountPageKey = Key('accountPage');
@@ -60,6 +64,24 @@ List<BoxShadow> _cardShadow(HomePalette p) => [
   ),
 ];
 
+/// 对话框内输入框的统一样式：页面本体底、hairline 描边、品牌墨聚焦。
+InputDecoration _dialogFieldDecoration(HomePalette p, {String? hintText}) {
+  OutlineInputBorder border(Color color, [double width = 1]) =>
+      OutlineInputBorder(
+        borderRadius: BorderRadius.circular(HomeT.radiusChip),
+        borderSide: BorderSide(color: color, width: width),
+      );
+  return InputDecoration(
+    hintText: hintText,
+    hintStyle: TextStyle(color: p.inkSecondary),
+    filled: true,
+    fillColor: p.page,
+    border: border(p.hairline),
+    enabledBorder: border(p.hairline),
+    focusedBorder: border(p.brandInk, 1.6),
+  );
+}
+
 class AccountPage extends StatefulWidget {
   const AccountPage({super.key, this.loginPageBuilder});
 
@@ -105,18 +127,32 @@ class _AccountPageState extends State<AccountPage> {
                     if (accounts.isEmpty)
                       _buildEmptyCard(context, p)
                     else
-                      for (final account in accounts) ...[
-                        _AccountTile(
-                          account: account,
-                          balance: _controller.balances[account.id],
-                          isCurrent:
-                              account.id == _controller.currentAccountId,
-                          onSelect: () => _controller.select(account.id),
-                          onCopy: () => _controller.copyToken(account),
-                          onRename: () => _showRenameDialog(context, account),
-                          onRecheck: () => _recheck(account.id),
-                          onDelete: () =>
-                              _showDeleteDialog(context, account),
+                      for (final (index, account) in accounts.indexed) ...[
+                        WaterStaggeredEntrance(
+                          index: index,
+                          child: _AccountTile(
+                            account: account,
+                            balance: _controller.balances[account.id],
+                            isCurrent:
+                                account.id == _controller.currentAccountId,
+                            onSelect: () {
+                              WaterHaptics.selection();
+                              _controller.select(account.id);
+                            },
+                            onCopy: () {
+                              WaterHaptics.light();
+                              _controller.copyToken(account);
+                            },
+                            onRename: () {
+                              WaterHaptics.light();
+                              _showRenameDialog(context, account);
+                            },
+                            onRecheck: () => _recheck(account.id),
+                            onDelete: () {
+                              WaterHaptics.light();
+                              _showDeleteDialog(context, account);
+                            },
+                          ),
                         ),
                         const SizedBox(height: 12),
                       ],
@@ -136,16 +172,21 @@ class _AccountPageState extends State<AccountPage> {
       padding: const EdgeInsets.fromLTRB(12, 8, 16, 8),
       child: Row(
         children: [
-          IconButton(
-            key: accountBackKey,
-            tooltip: '返回',
-            onPressed: () => Navigator.of(context).maybePop(),
-            style: IconButton.styleFrom(
-              backgroundColor: p.tint,
-              foregroundColor: p.brandInk,
-              minimumSize: const Size(40, 40),
+          WaterPressable(
+            child: IconButton(
+              key: accountBackKey,
+              tooltip: '返回',
+              onPressed: () {
+                WaterHaptics.light();
+                Navigator.of(context).maybePop();
+              },
+              style: IconButton.styleFrom(
+                backgroundColor: p.tint,
+                foregroundColor: p.brandInk,
+                minimumSize: const Size(40, 40),
+              ),
+              icon: const Icon(Ionicons.chevron_back_outline, size: 20),
             ),
-            icon: const Icon(Ionicons.chevron_back_outline, size: 20),
           ),
           const SizedBox(width: 8),
           Text(
@@ -195,7 +236,7 @@ class _AccountPageState extends State<AccountPage> {
             children: [
               FilledButton.icon(
                 key: accountPhoneAddKey,
-                onPressed: _openPhoneLogin,
+                onPressed: () => _openPhoneLogin(context),
                 style: FilledButton.styleFrom(
                   backgroundColor: p.markerFill,
                   foregroundColor: p.markerInk,
@@ -212,7 +253,10 @@ class _AccountPageState extends State<AccountPage> {
               ),
               OutlinedButton.icon(
                 key: accountImportButtonKey,
-                onPressed: () => _showImportDialog(context),
+                onPressed: () {
+                  WaterHaptics.light();
+                  _showImportDialog(context);
+                },
                 style: OutlinedButton.styleFrom(
                   foregroundColor: p.ink,
                   side: BorderSide(color: p.hairline),
@@ -279,11 +323,12 @@ class _AccountPageState extends State<AccountPage> {
     );
   }
 
-  void _openPhoneLogin() {
+  void _openPhoneLogin(BuildContext context) {
+    WaterHaptics.light();
     final page =
         widget.loginPageBuilder?.call(_handleLoginSuccess) ??
         LoginPage(onLoginSuccess: _handleLoginSuccess);
-    Get.to(() => page);
+    waterPush(context, page);
   }
 
   void _handleLoginSuccess() {
@@ -299,28 +344,36 @@ class _AccountPageState extends State<AccountPage> {
     Account account,
   ) async {
     final field = TextEditingController(text: account.name);
-    final name = await showDialog<String>(
+    final name = await showWaterDialog<String>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('重命名账号'),
-        content: TextField(
-          key: accountRenameFieldKey,
-          controller: field,
-          autofocus: true,
-          decoration: const InputDecoration(hintText: '账号名称'),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(),
-            child: const Text('取消'),
+      builder: (dialogContext) {
+        final p = HomePalette.of(dialogContext);
+        return WaterDialog(
+          title: '重命名账号',
+          content: TextField(
+            key: accountRenameFieldKey,
+            controller: field,
+            autofocus: true,
+            style: TextStyle(color: p.ink),
+            decoration: _dialogFieldDecoration(p, hintText: '账号名称'),
           ),
-          FilledButton(
-            onPressed: () =>
-                Navigator.of(dialogContext).pop(field.text.trim()),
-            child: const Text('保存'),
-          ),
-        ],
-      ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(),
+              style: waterDialogPrimaryTextStyle(p),
+              child: const Text('取消'),
+            ),
+            FilledButton(
+              style: waterDialogFilledStyle(p),
+              onPressed: () {
+                WaterHaptics.success();
+                Navigator.of(dialogContext).pop(field.text.trim());
+              },
+              child: const Text('保存'),
+            ),
+          ],
+        );
+      },
     );
     if (name == null || name.isEmpty) return;
     await _controller.rename(account.id, name);
@@ -330,27 +383,33 @@ class _AccountPageState extends State<AccountPage> {
     BuildContext context,
     Account account,
   ) async {
-    final confirmed = await showDialog<bool>(
+    final confirmed = await showWaterDialog<bool>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('删除账号'),
-        content: Text(
-          '确定删除 ${account.displayName} 吗？此操作不可撤销。',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: const Text('取消'),
+      builder: (dialogContext) {
+        final p = HomePalette.of(dialogContext);
+        return WaterDialog(
+          title: '删除账号',
+          content: Text(
+            '确定删除 ${account.displayName} 吗？此操作不可撤销。',
+            style: waterDialogBodyStyle(p),
           ),
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(true),
-            style: TextButton.styleFrom(
-              foregroundColor: Theme.of(context).colorScheme.error,
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(false),
+              style: waterDialogPrimaryTextStyle(p),
+              child: const Text('取消'),
             ),
-            child: const Text('删除'),
-          ),
-        ],
-      ),
+            TextButton(
+              onPressed: () {
+                WaterHaptics.warning();
+                Navigator.of(dialogContext).pop(true);
+              },
+              style: waterDialogDestructiveTextStyle(p),
+              child: const Text('删除'),
+            ),
+          ],
+        );
+      },
     );
     if (confirmed == true) {
       await _controller.remove(account.id);
@@ -358,6 +417,7 @@ class _AccountPageState extends State<AccountPage> {
   }
 
   Future<void> _recheck(String id) async {
+    WaterHaptics.light();
     await _controller.recheck(id);
     final message = _controller.lastRecheckMessage.value;
     if (message.isEmpty) return;
@@ -368,30 +428,40 @@ class _AccountPageState extends State<AccountPage> {
 
   Future<void> _showImportDialog(BuildContext context) async {
     final field = TextEditingController();
-    final submitted = await showDialog<bool>(
+    final submitted = await showWaterDialog<bool>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('导入 Token'),
-        content: TextField(
-          key: accountImportFieldKey,
-          controller: field,
-          maxLines: 6,
-          autofocus: true,
-          decoration: const InputDecoration(
-            hintText: '每行一个 Token，或 手机号#主Token#应用Token',
+      builder: (dialogContext) {
+        final p = HomePalette.of(dialogContext);
+        return WaterDialog(
+          title: '导入 Token',
+          content: TextField(
+            key: accountImportFieldKey,
+            controller: field,
+            maxLines: 6,
+            autofocus: true,
+            style: TextStyle(color: p.ink),
+            decoration: _dialogFieldDecoration(
+              p,
+              hintText: '每行一个 Token，或 手机号#主Token#应用Token',
+            ),
           ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: const Text('取消'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: const Text('导入'),
-          ),
-        ],
-      ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(false),
+              style: waterDialogPrimaryTextStyle(p),
+              child: const Text('取消'),
+            ),
+            FilledButton(
+              style: waterDialogFilledStyle(p),
+              onPressed: () {
+                WaterHaptics.success();
+                Navigator.of(dialogContext).pop(true);
+              },
+              child: const Text('导入'),
+            ),
+          ],
+        );
+      },
     );
     final raw = field.text.trim();
     if (submitted != true || raw.isEmpty) return;
@@ -511,34 +581,36 @@ class _AccountTile extends StatelessWidget {
         ? '?'
         : String.fromCharCode(account.displayName.runes.first);
 
-    return Material(
-      key: accountTileKey(account.id),
-      color: surface,
-      elevation: isCurrent ? 2 : 1,
-      surfaceTintColor: Colors.transparent,
-      shadowColor: isCurrent
-          ? HomeT.accentStart.withValues(alpha: 0.22)
-          : p.ink.withValues(alpha: 0.06),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(HomeT.radiusCard),
-        side: BorderSide(
-          color: isCurrent ? p.brandInk : p.hairline,
-          width: isCurrent ? 1.5 : 1,
+    return WaterPressable(
+      enabled: !isCurrent,
+      child: Material(
+        key: accountTileKey(account.id),
+        color: surface,
+        elevation: isCurrent ? 2 : 1,
+        surfaceTintColor: Colors.transparent,
+        shadowColor: isCurrent
+            ? HomeT.accentStart.withValues(alpha: 0.22)
+            : p.ink.withValues(alpha: 0.06),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(HomeT.radiusCard),
+          side: BorderSide(
+            color: isCurrent ? p.brandInk : p.hairline,
+            width: isCurrent ? 1.5 : 1,
+          ),
         ),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: isCurrent ? null : onSelect,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(14, 12, 14, 4),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Container(
-                    key: accountAvatarKey(account.id),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: isCurrent ? null : onSelect,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(14, 12, 14, 4),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Container(
+                      key: accountAvatarKey(account.id),
                     width: 40,
                     height: 40,
                     alignment: Alignment.center,
@@ -676,6 +748,7 @@ class _AccountTile extends StatelessWidget {
           ),
         ),
       ),
+      ),
     );
   }
 
@@ -707,6 +780,22 @@ class _AccountTile extends StatelessWidget {
       fit: BoxFit.scaleDown,
       alignment: Alignment.centerLeft,
       child: Text(key: key, text, maxLines: 1, style: valueStyle),
+    );
+
+    Widget animatedValue(
+      double number,
+      String Function(double) formatter, {
+      required Key key,
+    }) => FittedBox(
+      fit: BoxFit.scaleDown,
+      alignment: Alignment.centerLeft,
+      child: WaterAnimatedNumber(
+        value: number,
+        formatter: formatter,
+        textKey: key,
+        maxLines: 1,
+        style: valueStyle,
+      ),
     );
 
     Widget metric(String label, Widget content) => Column(
@@ -742,10 +831,13 @@ class _AccountTile extends StatelessWidget {
           Expanded(
             child: metric(
               '钱包余额',
-              value(
-                wallet == null ? '--' : '¥${wallet.toStringAsFixed(2)}',
-                key: accountWalletBalanceKey(account.id),
-              ),
+              wallet == null
+                  ? value('--', key: accountWalletBalanceKey(account.id))
+                  : animatedValue(
+                      wallet,
+                      (v) => '¥${v.toStringAsFixed(2)}',
+                      key: accountWalletBalanceKey(account.id),
+                    ),
             ),
           ),
           Container(
@@ -762,10 +854,16 @@ class _AccountTile extends StatelessWidget {
                 runSpacing: 0,
                 crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
-                  value(
-                    score == null ? '--' : _formatScore(score),
-                    key: accountScoreBalanceKey(account.id),
-                  ),
+                  score == null
+                      ? value(
+                          '--',
+                          key: accountScoreBalanceKey(account.id),
+                        )
+                      : animatedValue(
+                          score.toDouble(),
+                          (v) => _formatScore(v.round()),
+                          key: accountScoreBalanceKey(account.id),
+                        ),
                   if (scoreMoney != null)
                     Text(scoreMoney, maxLines: 1, style: moneyStyle),
                 ],
@@ -774,13 +872,12 @@ class _AccountTile extends StatelessWidget {
           ),
           if (loading) ...[
             const SizedBox(width: 6),
-            SizedBox(
-              key: accountBalanceLoadingKey(account.id),
-              width: 12,
-              height: 12,
-              child: CircularProgressIndicator(
-                strokeWidth: 1.6,
-                color: p.inkSecondary,
+            WaterSkeleton(
+              child: WaterSkeletonBox(
+                key: accountBalanceLoadingKey(account.id),
+                width: 24,
+                height: 8,
+                radius: 4,
               ),
             ),
           ],
